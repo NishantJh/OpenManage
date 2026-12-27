@@ -43,7 +43,6 @@ export function AddressModeChoice({
 
 export default function EasyApStep1({
   plan,
-  simple,
   addressMode,
   onAddressModeChange,
   disconnect,
@@ -60,7 +59,6 @@ export default function EasyApStep1({
   onNext,
 }: {
   plan: FirstContactPlan;
-  simple: boolean;
   addressMode: FirstContactAddressMode;
   onAddressModeChange: (mode: FirstContactAddressMode) => void;
   disconnect: DisconnectPlan;
@@ -82,9 +80,7 @@ export default function EasyApStep1({
   return (
     <>
       <h3 className="easy-step-title">Copy this line</h3>
-      {!simple && (
-        <AddressModeChoice addressMode={addressMode} busy={busy} onChange={onAddressModeChange} />
-      )}
+      {<AddressModeChoice addressMode={addressMode} busy={busy} onChange={onAddressModeChange} />}
 
       {disconnect.needsOverlapQuestion && (
         <fieldset className="easy-question">

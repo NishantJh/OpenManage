@@ -45,7 +45,7 @@ Each feature has its own page in [docs/features](docs/features/).
 
 ## Screenshots
 
-Current UI with demo data. Light and dark, Simple and Expert, phone-friendly.
+Current UI with demo data. Light and dark, phone-friendly.
 
 ![Home on white, gray, navy, and black backgrounds](docs/images/backgrounds.webp)
 

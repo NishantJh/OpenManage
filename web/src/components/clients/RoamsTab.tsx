@@ -80,7 +80,7 @@ export function summarizeRoams(
   return `${topPart}, with ${moveWord}.`;
 }
 
-export default function RoamsTab({ clientId, simple }: { clientId: string; simple: boolean }) {
+export default function RoamsTab({ clientId }: { clientId: string }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [data, setData] = useState<ClientRoamsResponse | null>(() => {
     const hit = roamsCache.get(clientId);
@@ -163,7 +163,7 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
       <div className="ui-stack">
         {data.roams.map((r) => {
           const parts = [timeAgo(r.at)];
-          if (!simple && r.signal_dbm != null) parts.push(`${r.signal_dbm} dBm`);
+          if (r.signal_dbm != null) parts.push(`${r.signal_dbm} dBm`);
           return (
             <ListRow
               key={`${r.at}:${r.from_device_id ?? ""}:${r.to_device_id ?? ""}`}
@@ -185,15 +185,13 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
             label: "Move",
             render: (r) => `${r.from_device_name || "Unknown"} → ${r.to_device_name || "Unknown"}`,
           },
-          ...(!simple
-            ? [
-                {
-                  key: "sig",
-                  label: "Signal",
-                  render: (r: RoamItem) => (r.signal_dbm != null ? `${r.signal_dbm} dBm` : "—"),
-                },
-              ]
-            : []),
+          ...[
+            {
+              key: "sig",
+              label: "Signal",
+              render: (r: RoamItem) => (r.signal_dbm != null ? `${r.signal_dbm} dBm` : "—"),
+            },
+          ],
           {
             key: "flag",
             label: "Note",
@@ -220,7 +218,7 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
         )}
         <span className="muted">Last {data.window_days} days</span>
       </div>
-      {simple ? (
+      {
         <>
           <p>{summarizeRoams(data)}</p>
           {(data.time_on_ap.length > 0 || data.roams.length > 0) && (
@@ -232,12 +230,7 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
             </Disclosure>
           )}
         </>
-      ) : (
-        <>
-          {timeOnApBlock}
-          {roamsListBlock}
-        </>
-      )}
+      }
     </div>
   );
 }

@@ -29,12 +29,12 @@ export function lookText(s: { color: string; pattern: string }, canColor: boolea
 
 // Status light (docs/dev/design/led-status.md): the device light shows the network state. It is
 // opt-in per device. OpenManage sets the light while it runs and writes nothing to flash.
-export default function StatusLightCard(props: { deviceId: string; simple: boolean }) {
+export default function StatusLightCard(props: { deviceId: string }) {
   const gates = useFeatureGates();
   return gates?.led_status ? <StatusLightBody {...props} /> : null;
 }
 
-function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boolean }) {
+function StatusLightBody({ deviceId }: { deviceId: string }) {
   const base = "/api/devices/" + encodeURIComponent(deviceId) + "/led-status";
   const [view, setView] = useState<LedStatus | null>(null);
   const [error, setError] = useState("");
@@ -149,7 +149,7 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
           <small>{s.help}</small>
         </span>
         <span className="status-light-act">
-          {!simple && view.enabled && canChange ? (
+          {view.enabled && canChange ? (
             <span className="status-light-pick">
               {group.can_color && (
                 <Select
@@ -237,7 +237,7 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
               This light has one color, so the states differ by how it blinks.
             </p>
           )}
-          {!simple && canChange && (
+          {canChange && (
             <div className="status-light-expert">
               {view.groups.length > 1 && (
                 <Select

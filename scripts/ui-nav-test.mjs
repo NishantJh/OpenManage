@@ -79,7 +79,7 @@ try {
     const res = await fetch("/api/preferences/ui", {
       method: "PUT",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({ simple_mode: false }),
+      body: JSON.stringify({ fine_tune_open: true }),
     });
     if (!res.ok) throw new Error("could not leave simple mode");
   });

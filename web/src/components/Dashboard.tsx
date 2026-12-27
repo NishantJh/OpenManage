@@ -56,9 +56,7 @@ export default function Dashboard({
   const routerSetupUnlocked = useRouterSetupUnlocked(role);
   const uiPrefs = useUIPrefs();
   useAutoClear(Boolean(notice), () => setNotice(""), 9000);
-  // A failed Simple/Expert save used to surface on the Settings page's toggle; the toggle is
-  // gone (the top bar owns the switch), so the save error rides the app-wide notice line.
-  // The switch itself still snaps back to the saved value.
+  // A failed preference save rides the app-wide notice line; the setting snaps back to the saved value.
   useEffect(() => {
     if (uiPrefs.error) setNotice(uiPrefs.error);
   }, [uiPrefs.error]);
@@ -161,9 +159,6 @@ export default function Dashboard({
         needsYou={needsYou}
         devicesNeedYou={devicesNeedYou}
         updatesReady={updatesReady}
-        simple={uiPrefs.simple}
-        onSimpleChange={(next) => void uiPrefs.setSimple(next)}
-        simpleBusy={uiPrefs.busy}
         onLogout={onLogout}
         onChangePassword={() => setChangingPassword(true)}
         onTwoStep={() => setTwoStepOpen(true)}
@@ -275,7 +270,6 @@ export default function Dashboard({
                   setShowPrepare(true);
                 }}
                 role={role}
-                simple={uiPrefs.simple}
                 onClose={() => {
                   setShowWizard(false);
                   setWizardFromRouterSetup(false);
@@ -381,7 +375,6 @@ export default function Dashboard({
               <RouterSetupFlow
                 devices={devices}
                 initialDevice={routerSetupDevice}
-                simple={uiPrefs.simple}
                 onClose={() => {
                   clearSetupRouterParam();
                   setRouterSetupOpen(false);
@@ -403,7 +396,6 @@ export default function Dashboard({
         <PageRouter
           username={username}
           role={role}
-          simple={uiPrefs.simple}
           devices={devices}
           filtered={filtered}
           loading={loading}

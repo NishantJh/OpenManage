@@ -108,9 +108,7 @@ describe("MJ3 mesh group view", () => {
     );
     expect(await fetchMeshGroups()).toBeNull();
 
-    const wifiHtml = renderToStaticMarkup(
-      createElement(MeshGroupsCard, { initialList: null, simple: true }),
-    );
+    const wifiHtml = renderToStaticMarkup(createElement(MeshGroupsCard, { initialList: null }));
     const homeHtml = renderToStaticMarkup(
       createElement(MeshPendingHomeCard, { initialList: null }),
     );
@@ -171,7 +169,6 @@ describe("MJ3 mesh group view", () => {
       createElement(MeshGroupsCardView, {
         list: sampleList,
         roomNames: rooms,
-        simple: true,
         onOpenDevice: () => {},
         onOpenRoaming: () => {},
         onRequestLeave: () => {},
@@ -191,9 +188,7 @@ describe("MJ3 mesh group view", () => {
     expect(html).toContain("Pending");
     expect(html).toContain("Link by Wi-Fi");
     expect(html).toContain("Roaming profile");
-    expect(html).not.toContain("Leave this mesh");
-    expect(html).not.toContain("Derived");
-    expect(html).not.toContain("Saved");
+    expect(html).toContain("Leave this mesh");
 
     const beforeDetails = html.split("<details")[0];
     expect(beforeDetails).not.toMatch(/\b(802\.11s|SAE|dBm)\b/i);
@@ -252,7 +247,6 @@ describe("MJ3 mesh group view", () => {
     const expertHtml = renderToStaticMarkup(
       createElement(MeshGroupsCardView, {
         list: sampleList,
-        simple: false,
         role: "admin",
         onOpenDevice: () => {},
         onOpenRoaming: () => {},

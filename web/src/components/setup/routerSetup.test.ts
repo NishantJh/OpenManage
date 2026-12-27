@@ -86,10 +86,10 @@ const netValue: NetworkStateValue = {
 };
 
 const prefsValue: UIPrefsController = {
-  prefs: { simple_mode: true, pins: [], home_order: [], home_hidden: [], table_cols: {} },
-  simple: true,
-  setSimple: async () => {},
+  prefs: { fine_tune_open: false, pins: [], home_order: [], home_hidden: [], table_cols: {} },
+
   busy: false,
+  setFineTuneOpen: async () => {},
   error: "",
   togglePin: async () => {},
   isPinned: () => false,
@@ -571,7 +571,6 @@ describe("OB3 Cards 1-4 (Prepare, Probe, Internet type, LAN & Wi-Fi)", () => {
 
     const withoutRadiosHtml = renderToStaticMarkup(
       createElement(RouterSetupStep4Network, {
-        simple: true,
         hasRadios: false,
         adoptHasWifi: false,
         existingSsids: [],
@@ -608,7 +607,6 @@ describe("OB3 Cards 1-4 (Prepare, Probe, Internet type, LAN & Wi-Fi)", () => {
 
     const withRadiosHtml = renderToStaticMarkup(
       createElement(RouterSetupStep4Network, {
-        simple: true,
         hasRadios: true,
         adoptHasWifi: false,
         existingSsids: [],
@@ -692,7 +690,6 @@ describe("OB3 Cards 5-7 (Preview refusals, Apply shown-once password, Result & r
     const blockedHtml = renderToStaticMarkup(
       createElement(RouterSetupStep5Preview, {
         device: routerDevice,
-        simple: true,
         probe: adoptProbeNoBackup,
         view: { ...samplePlan, plan: adoptPlan },
         off: {},

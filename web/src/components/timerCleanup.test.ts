@@ -74,7 +74,7 @@ describe("unmount timer cleanup (AUD-029)", () => {
     vi.spyOn(api, "apiJSON").mockImplementation((path) => {
       if (path === "/api/preferences/ui") {
         return Promise.resolve({
-          simple_mode: false,
+          fine_tune_open: true,
           pins: [],
           home_order: [],
           home_hidden: [],

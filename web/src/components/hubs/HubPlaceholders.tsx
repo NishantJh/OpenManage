@@ -25,14 +25,12 @@ export function readMapTab(
 export function MapHub({
   devices,
   role,
-  simple,
   onChanged,
   onAddRouter,
   fallback,
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   onChanged: () => void;
   onAddRouter?: () => void;
   fallback: ReactNode;
@@ -104,13 +102,12 @@ export function MapHub({
       ) : (
         <Suspense fallback={fallback}>
           {tab === "picture" ? (
-            <NetworkTopology role={role} simple={simple} />
+            <NetworkTopology role={role} />
           ) : (
             <FloorPlan
               devices={devices}
               role={role}
               onChanged={onChanged}
-              simple={simple}
               presence={<RoomPresence />}
             />
           )}

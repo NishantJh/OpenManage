@@ -60,7 +60,6 @@ export default function Sidebar({
   deviceCount,
   devicesNeedYou,
   updatesReady,
-  simple = false,
   rail = false,
   onToggleRail,
 }: {
@@ -68,15 +67,14 @@ export default function Sidebar({
   deviceCount: number;
   devicesNeedYou: number;
   updatesReady: number;
-  simple?: boolean;
   rail?: boolean;
   onToggleRail?: () => void;
 }) {
   const section = sectionOf(usePage());
   const ui = useUIPrefsContext();
   const { prefs, togglePin, isPinned } = ui;
-  const pinnedPages = simple ? [] : sections.filter((s) => isPinned("page-" + s.key));
-  const pinnedDevices = simple ? [] : devices.filter((d) => isPinned("dev-" + d.id));
+  const pinnedPages = sections.filter((s) => isPinned("page-" + s.key));
+  const pinnedDevices = devices.filter((d) => isPinned("dev-" + d.id));
   return (
     <aside className={`sidebar${rail ? " sidebar-rail" : ""}`}>
       <div className="brand">
@@ -100,7 +98,7 @@ export default function Sidebar({
         </a>
       </div>
       <nav aria-label="Main">
-        {!simple && (pinnedPages.length > 0 || pinnedDevices.length > 0) && (
+        {(pinnedPages.length > 0 || pinnedDevices.length > 0) && (
           <>
             <div className="nav-group">Pinned</div>
             {pinnedPages.map((s) => {
@@ -195,7 +193,7 @@ export default function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        {!simple && !rail && (
+        {!rail && (
           <Disclosure
             className="side-pin-editor"
             title="Pin to sidebar"

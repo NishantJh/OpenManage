@@ -2,6 +2,7 @@ import { useState } from "react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import { Button, Callout, Field, TextInput } from "./ui";
+import { usePlain } from "../useUIPrefs";
 
 // Radar rules for a country the device's regulatory database does not cover (dfs-global G4-lite).
 // "fix=available": OpenManage has a reviewed, cited rule and can set the one missing region.
@@ -27,7 +28,6 @@ export type DfsRulesCardProps = {
   country: string;
   fix: string; // "available" | "none"
   issueUrl?: string;
-  simple: boolean;
   onChanged?: () => void;
   // When set, the caller shows one combined "rules are on" line for all devices, so this card
   // does not print its own.
@@ -40,10 +40,10 @@ export function DfsRulesCard({
   country,
   fix,
   issueUrl,
-  simple,
   onChanged,
   onApplied,
 }: DfsRulesCardProps) {
+  const plain = usePlain();
   const [st, setSt] = useState<DfsRulesStatus | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,7 +91,7 @@ export function DfsRulesCard({
     return (
       <div className="dfs-rules-card">
         <small>
-          {simple
+          {plain
             ? `${deviceName}: DFS channels are off for ${country}, OpenManage has no reviewed radar rule for it yet.`
             : `${deviceName}: country ${country} has DFS-flagged channels but no radar region in the device's regulatory database, and OpenManage has no reviewed rule for it.`}{" "}
           If you know which rules your country follows, tell us and it can be added.
@@ -136,7 +136,7 @@ export function DfsRulesCard({
       {!st && !done && (
         <>
           <small>
-            {simple
+            {plain
               ? `${deviceName}: DFS channels are off for ${country} because this device has no radar rules for it. OpenManage can add them from the published rule.`
               : `${deviceName}, ${country}: no radar region in the device's regulatory database. A reviewed rule exists, so OpenManage can set it.`}
           </small>

@@ -52,15 +52,7 @@ function fmtBytes(n: number): string {
   return `${v >= 10 ? v.toFixed(0) : v.toFixed(1)} ${units[u]}`;
 }
 
-export default function DataTab({
-  clientId,
-  simple,
-  onClose,
-}: {
-  clientId: string;
-  simple: boolean;
-  onClose: () => void;
-}) {
+export default function DataTab({ clientId, onClose }: { clientId: string; onClose: () => void }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [days, setDays] = useState<"7" | "30">("7");
   const [data, setData] = useState<ClientUsageDailyResponse | null>(() => {
@@ -167,11 +159,7 @@ export default function DataTab({
                 <ListRow
                   key={r.day}
                   title={r.day}
-                  subtitle={
-                    simple
-                      ? `Down ${fmtBytes(r.down_bytes)} · Up ${fmtBytes(r.up_bytes)}`
-                      : `Down ${fmtBytes(r.down_bytes)} · Up ${fmtBytes(r.up_bytes)} · Total ${fmtBytes(r.down_bytes + r.up_bytes)}`
-                  }
+                  subtitle={`Down ${fmtBytes(r.down_bytes)} · Up ${fmtBytes(r.up_bytes)} · Total ${fmtBytes(r.down_bytes + r.up_bytes)}`}
                 />
               ))}
             </div>
@@ -184,15 +172,13 @@ export default function DataTab({
                 { key: "day", label: "Day", render: (r) => r.day },
                 { key: "down", label: "Download", render: (r) => fmtBytes(r.down_bytes) },
                 { key: "up", label: "Upload", render: (r) => fmtBytes(r.up_bytes) },
-                ...(!simple
-                  ? [
-                      {
-                        key: "total",
-                        label: "Total",
-                        render: (r: UsageDay) => fmtBytes(r.down_bytes + r.up_bytes),
-                      },
-                    ]
-                  : []),
+                ...[
+                  {
+                    key: "total",
+                    label: "Total",
+                    render: (r: UsageDay) => fmtBytes(r.down_bytes + r.up_bytes),
+                  },
+                ],
               ]}
             />
           )}

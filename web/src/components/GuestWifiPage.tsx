@@ -15,13 +15,11 @@ import VlanWizard from "./vlan/VlanWizard";
 export default function GuestWifiPage({
   devices,
   role,
-  simple = true,
   onAddRouter,
   networkState: networkStateProp,
 }: {
   devices: Device[];
   role: Role;
-  simple?: boolean;
   onAddRouter?: () => void;
   networkState?: NetworkState | null;
 }) {
@@ -100,7 +98,6 @@ export default function GuestWifiPage({
         <RouterRequiredCard
           action="preview_guest_wizard"
           role={role}
-          simple={simple}
           primaryVariant="secondary"
           onAddRouter={onAddRouter}
         />
@@ -143,14 +140,14 @@ export default function GuestWifiPage({
                 >
                   Move {activeLanGuest.ssid} to a guest VLAN
                 </Button>
-                {!simple && (
+                {
                   <Button
                     variant="secondary"
                     onClick={() => navigate("/local-network?tab=segments")}
                   >
                     Open all VLAN segments
                   </Button>
-                )}
+                }
               </div>
             </Card>
           )}

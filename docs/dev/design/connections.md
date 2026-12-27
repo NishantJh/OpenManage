@@ -2,7 +2,7 @@
 
 One module owns "what is plugged into what". Other pages read it. User page: [live connections](../../features/live-connections.md) and [connections](../../features/connections.md).
 
-Status: C0-C6, C8, C9, and the C3p probe (backend and Expert UI, N3) are built. C7 (readers move over) is open. C4 needs a check on a real network.
+Status: C0-C6, C8, C9, and the C3p probe (backend and admin UI, N3) are built. C7 (readers move over) is open. C4 needs a check on a real network.
 
 ## Rules
 
@@ -60,7 +60,7 @@ Ask cards: one question at a time, recommended answer first, "I don't know" snoo
 | C7a-d | Open | Usage, VLAN plan, path test, AP apply, mesh check, roaming still have private uplink rules. One PR each. Done when `grep` finds no FDB uplink inference outside `connections/` |
 | C8 | Built | Wired clients persisted; the usage poll writes client places (`connections_wired.go`) |
 | C9 | Built | `device_facts` and the MAC |
-| N3 | Built | Expert "Check connections" button, per-device lines, conflict table (`ConnectionsProbe.tsx`) |
+| N3 | Built | Admin "Check connections" button, per-device lines, conflict table (`ConnectionsProbe.tsx`) |
 | Later | Open | LLDP evidence (see below) |
 
 Open proofs: C3p needs swconfig ARL and `bridge fdb` shapes on a real switch; a two-node mesh pair has a Wi-Fi best-guess link under the router. C4: compare `/api/network/links` with the real wiring on the owner's network.

@@ -96,12 +96,10 @@ export default function ScheduledTasksCard({
   deviceId,
   deviceName,
   role,
-  simple,
 }: {
   deviceId: string;
   deviceName: string;
   role: string;
-  simple: boolean;
 }) {
   const base = "/api/devices/" + encodeURIComponent(deviceId);
   const admin = role === "admin";
@@ -254,12 +252,12 @@ export default function ScheduledTasksCard({
                   render: (r: CronTask) => (
                     <span>
                       {describeCron(r.schedule)}
-                      {!simple && (
+                      {
                         <small>
                           {" "}
                           <code>{r.schedule}</code>
                         </small>
-                      )}
+                      }
                     </span>
                   ),
                 },
@@ -318,7 +316,7 @@ export default function ScheduledTasksCard({
               rowKey={(r) => r.id}
               empty="No tasks yet. Add one to restart a service, run a script or restart the device on a schedule."
             />
-            {!simple && admin && (
+            {admin && (
               <p>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => openRaw()}>
                   Edit the whole list as text
@@ -332,7 +330,6 @@ export default function ScheduledTasksCard({
         <TaskModal
           base={base}
           deviceName={deviceName}
-          simple={simple}
           initial={form}
           services={services}
           scripts={tasks?.scripts ?? []}
@@ -372,7 +369,6 @@ const freqOptions: { value: Frequency; label: string }[] = [
 function TaskModal({
   base,
   deviceName,
-  simple,
   initial,
   services,
   scripts,
@@ -382,7 +378,6 @@ function TaskModal({
 }: {
   base: string;
   deviceName: string;
-  simple: boolean;
   initial: FormState;
   services: DeviceService[];
   scripts: string[];
@@ -404,7 +399,7 @@ function TaskModal({
     { value: "service", label: "Restart or start a service" },
     { value: "script", label: "Run a script on the device" },
     { value: "reboot", label: "Restart the device" },
-    ...(!simple || f.kind === "custom"
+    ...(f.kind === "custom"
       ? [{ value: "custom" as CronKind, label: "Run a custom command" }]
       : []),
   ];
@@ -534,9 +529,7 @@ function TaskModal({
           label="How often?"
           value={sched.freq}
           onChange={(v) => setSched({ freq: v })}
-          options={freqOptions.filter(
-            (o) => o.value !== "custom" || !simple || sched.freq === "custom",
-          )}
+          options={freqOptions}
         />
         {sched.freq === "minutes" && (
           <Field label="Every how many minutes (1 to 59)">
@@ -609,7 +602,7 @@ function TaskModal({
         {!customProblem && (
           <p className="field-help">
             <Clock size={13} /> {describeCron(cron)}
-            {clock ? ` (device clock now ${clock})` : ""}. {!simple && <code>{cron}</code>}
+            {clock ? ` (device clock now ${clock})` : ""}. {<code>{cron}</code>}
           </p>
         )}
         {custom && (

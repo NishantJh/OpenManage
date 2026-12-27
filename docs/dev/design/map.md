@@ -60,14 +60,14 @@ Optional `slab` per floor: concrete 15/20 dB (default), or wood 6/9. `GET /api/f
 - Read: `POST /api/floor-plan/reach/readings`, one AP at a time. Passive by default: `iw dev <if> scan dump`, which moves no radio. `{"scan": true}` is the opt-in active scan, once per phy, only when the station dump is readable and empty. Radios with clients are skipped as `busy`. Clients are never disconnected.
 - Match: each heard BSSID maps to a placed AP through the stored own addresses. Readings older than 7 days are dropped.
 - Fit: each unordered AP pair adds one point to the fit, next to the room readings.
-- UI: Expert > Walls > "Read AP signals". An unticked "Also scan for a fresh list" box. One plain line per AP. Disabled with fewer than two placed APs or without edit rights. Hidden in Simple.
+- UI: Walls > "Read AP signals". An unticked "Also scan for a fresh list" box. One plain line per AP. Disabled with fewer than two placed APs or without edit rights. Hidden in Simple.
 - Limit: the reading is the beacon level at the hearing AP, so transmit power and antenna differences sit in the error.
 
-## UI (Simple and Expert)
+## UI
 
-- Simple: door inspector with "What is it made of?" (Wood, Heavy wood, Glass, Metal or fire door, No door) and "Right now" (Open, Closed). Click a door in view mode to flip it; the range redraws. Walls tab chips: "Tinted glass" and "Metal", with hints "blocks a little / some / a lot".
-- Expert: editable loss table, fit card (`P0`, `n`, `k`, RMSE, points, "Use typical values"), free-wall tool, Read AP signals card.
-- Mockups come first (1440 and 390 widths, light and dark, Simple and Expert, a stress plan of 40 rooms and 30 doors): [ui-v3 map mockups](../../mockups/ui-v3/html/map-walls.html).
+- Door inspector with "What is it made of?" (Wood, Heavy wood, Glass, Metal or fire door, No door) and "Right now" (Open, Closed). Click a door in view mode to flip it; the range redraws. Walls tab chips: "Tinted glass" and "Metal", with hints "blocks a little / some / a lot".
+- Walls tab: editable loss table, fit card (`P0`, `n`, `k`, RMSE, points, "Use typical values"), free-wall tool, Read AP signals card.
+- Mockups come first (1440 and 390 widths, light and dark, a stress plan of 40 rooms and 30 doors): [ui-v3 map mockups](../../mockups/ui-v3/html/map-walls.html).
 
 ## Open work
 

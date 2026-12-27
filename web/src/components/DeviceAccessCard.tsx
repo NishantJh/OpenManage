@@ -21,11 +21,9 @@ import { ACCESS_WORDS as W, shortFingerprint } from "./deviceAccessWords";
 export default function DeviceAccessCard({
   deviceId,
   deviceName,
-  simple,
 }: {
   deviceId: string;
   deviceName: string;
-  simple: boolean;
 }) {
   const { confirm, dialog } = useConfirm();
   const [access, setAccess] = useState<DeviceAccess | null>(null);
@@ -202,7 +200,7 @@ export default function DeviceAccessCard({
         </>
       )}
 
-      {!simple && (
+      {
         <>
           <h4>{W.keysTitle}</h4>
           <p className="muted">{W.keysSubtitle}</p>
@@ -244,7 +242,7 @@ export default function DeviceAccessCard({
             Add key
           </Button>
         </>
-      )}
+      }
       {dialog}
     </Card>
   );

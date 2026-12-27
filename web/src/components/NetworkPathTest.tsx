@@ -44,11 +44,9 @@ function statusTone(s: string) {
 // and one wired AP, pings across, then rolls both back within 60 seconds. Admin only.
 export default function NetworkPathTest({
   role,
-  simple = false,
   onAddRouter,
 }: {
   role: Role;
-  simple?: boolean;
   onAddRouter?: () => void;
 }) {
   const isAdmin = role === "admin";
@@ -183,12 +181,7 @@ export default function NetworkPathTest({
   if (apOnly) {
     return (
       <div className="network-path-test">
-        <RouterRequiredCard
-          action="preview_vlan_path_test"
-          role={role}
-          simple={simple}
-          onAddRouter={onAddRouter}
-        />
+        <RouterRequiredCard action="preview_vlan_path_test" role={role} onAddRouter={onAddRouter} />
       </div>
     );
   }

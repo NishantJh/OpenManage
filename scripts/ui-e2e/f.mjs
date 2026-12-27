@@ -39,7 +39,7 @@ const info = async (id, desc, page, sel = "main", n = 700) => rec(id, desc, "NOT
   // F4 fleet settings
   await go("/preferences?tab=general"); await info("F4.1", "Settings > General: shared (fleet) settings", page, "main", 900);
   // F5 firmware rollouts (Expert)
-  await page.getByRole("radio", { name: "Expert" }).click().catch(() => {}); await page.waitForTimeout(800);
+  await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); await page.waitForTimeout(800);
   await go("/firmware/rollouts"); await info("F5.1", "Rollouts page with two devices (Expert)", page, "main", 900);
   await go("/firmware"); await info("F5.2", "Updates page with two devices", page, "main", 900);
   // F7 map

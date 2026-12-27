@@ -56,14 +56,14 @@ function netValue(state: NetworkState): NetworkStateValue {
 function prefsValue(simple: boolean): UIPrefsController {
   return {
     prefs: {
-      simple_mode: simple,
+      fine_tune_open: !simple,
       pins: [],
       home_order: [],
       home_hidden: [],
       table_cols: {},
     },
-    simple,
-    setSimple: async () => {},
+    setFineTuneOpen: async () => {},
+
     busy: false,
     error: "",
     togglePin: async () => {},
@@ -116,7 +116,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
       createElement(RouterRequiredCard, {
         action: "preview_vlan_apply",
         role: "admin",
-        simple: true,
       }),
     );
     expect(html).toContain("Needs an OpenWrt router");
@@ -126,13 +125,16 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     expect(html).not.toContain("ap-only-reason-list");
   });
 
-  it("renders Expert reason list without repeating the card's own reason", () => {
+  it("renders the reason list when Fine-tune is always open, without repeating the card's own reason", () => {
     const html = renderToStaticMarkup(
-      createElement(RouterRequiredCard, {
-        action: "preview_vlan_apply",
-        role: "admin",
-        simple: false,
-      }),
+      withProviders(
+        routerNetState,
+        false,
+        createElement(RouterRequiredCard, {
+          action: "preview_vlan_apply",
+          role: "admin",
+        }),
+      ),
     );
     expect(html).toContain("ap-only-reason-list");
     expect(html).toContain("Faster routing (hardware offload)");
@@ -149,7 +151,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
       createElement(RouterRequiredCard, {
         action: "preview_vlan_apply",
         role: "readonly",
-        simple: true,
       }),
     );
     expect(html).not.toMatch(/class="[^"]*ui-btn[^"]*"[^>]*>Add an OpenWrt router</);
@@ -359,7 +360,7 @@ describe("Affected router pages in router vs ap_only modes", () => {
       withProviders(
         apOnlyNetState,
         false,
-        createElement(NetworkPlan, { role: "admin", simple: false, networkState: apOnlyNetState }),
+        createElement(NetworkPlan, { role: "admin", networkState: apOnlyNetState }),
       ),
     );
     expect(apOnlyHtml).toContain("Needs an OpenWrt router");
@@ -371,7 +372,7 @@ describe("Affected router pages in router vs ap_only modes", () => {
       withProviders(
         routerNetState,
         false,
-        createElement(NetworkPlan, { role: "admin", simple: false, networkState: routerNetState }),
+        createElement(NetworkPlan, { role: "admin", networkState: routerNetState }),
       ),
     );
     expect(routerHtml).toContain("What to separate");
@@ -380,22 +381,14 @@ describe("Affected router pages in router vs ap_only modes", () => {
 
   it("NetworkPathTest shows RouterRequiredCard in ap_only and path form in router mode", () => {
     const apOnlyHtml = renderToStaticMarkup(
-      withProviders(
-        apOnlyNetState,
-        false,
-        createElement(NetworkPathTest, { role: "admin", simple: false }),
-      ),
+      withProviders(apOnlyNetState, false, createElement(NetworkPathTest, { role: "admin" })),
     );
     expect(apOnlyHtml).toContain("Tagged-path test");
     expect(apOnlyHtml).toContain("Add an OpenWrt router");
     expect(apOnlyHtml).not.toContain("Preview test");
 
     const routerHtml = renderToStaticMarkup(
-      withProviders(
-        routerNetState,
-        false,
-        createElement(NetworkPathTest, { role: "admin", simple: false }),
-      ),
+      withProviders(routerNetState, false, createElement(NetworkPathTest, { role: "admin" })),
     );
     expect(routerHtml).toContain("Test a tagged path");
     expect(routerHtml).not.toContain("Needs an OpenWrt router");
@@ -409,7 +402,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
         createElement(GuestWifiPage, {
           devices: [apDevice],
           role: "admin",
-          simple: true,
           networkState: apOnlyNetState,
         }),
       ),
@@ -425,7 +417,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
         createElement(GuestWifiPage, {
           devices: [routerDevice, apDevice],
           role: "admin",
-          simple: true,
           networkState: routerNetState,
         }),
       ),
@@ -441,7 +432,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
       createElement(FasterRoutingCard, {
         device: apDevice,
         role: "admin",
-        simple: false,
         networkState: apOnlyNetState,
       }),
     );
@@ -452,7 +442,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
       createElement(FasterRoutingCard, {
         device: routerDevice,
         role: "admin",
-        simple: false,
         networkState: routerNetState,
       }),
     );
@@ -472,12 +461,15 @@ describe("Affected router pages in router vs ap_only modes", () => {
     expect(routerHtml).not.toContain("Whole-home Internet (WAN) usage");
 
     const apOnlyHtml = renderToStaticMarkup(
-      createElement(Usage, {
-        role: "admin",
-        devices: [apDevice],
-        simple: false,
-        networkState: apOnlyNetState,
-      }),
+      withProviders(
+        apOnlyNetState,
+        false,
+        createElement(Usage, {
+          role: "admin",
+          devices: [apDevice],
+          networkState: apOnlyNetState,
+        }),
+      ),
     );
     expect(apOnlyHtml).toContain("Whole-home Internet (WAN) usage");
     expect(apOnlyHtml).toContain("Add an OpenWrt router");
@@ -537,7 +529,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
         false,
         createElement(Ipam, {
           role: "admin",
-          simple: false,
           networkState: apOnlyNetState,
           initialView: baseView,
           initialTab: "reservations",
@@ -554,7 +545,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
         false,
         createElement(Ipam, {
           role: "admin",
-          simple: false,
           networkState: apOnlyNetState,
           initialView: baseView,
           initialTab: "auto",
@@ -583,7 +573,6 @@ describe("Affected router pages in router vs ap_only modes", () => {
         false,
         createElement(Ipam, {
           role: "admin",
-          simple: false,
           networkState: routerNetState,
           initialView: routerView,
           initialTab: "reservations",

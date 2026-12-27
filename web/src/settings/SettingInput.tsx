@@ -13,7 +13,6 @@ export default function SettingInput({
   inputId,
   describedBy,
   band = "",
-  simple = false,
   dfsUnlocked = false,
   dfsAllowed = false,
   dfsRegion = "",
@@ -30,7 +29,6 @@ export default function SettingInput({
   inputId?: string;
   describedBy?: string;
   band?: string;
-  simple?: boolean;
   dfsUnlocked?: boolean;
   dfsAllowed?: boolean;
   dfsRegion?: string;
@@ -121,7 +119,6 @@ export default function SettingInput({
           band={band}
           value={value}
           disabled={disabled}
-          simple={simple}
           dfsUnlocked={dfsUnlocked}
           dfsAllowed={dfsAllowed}
           dfsRegion={dfsRegion}

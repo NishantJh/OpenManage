@@ -86,7 +86,6 @@ export default function DeviceFirmware({
   checked = true,
   singleDevice,
   onChanged,
-  simple = false,
 }: {
   view: "update" | "advanced";
   devices: Device[];
@@ -98,7 +97,6 @@ export default function DeviceFirmware({
   // Set when mounted inside one device's tab so the fleet picker is skipped (audit P5).
   singleDevice?: boolean;
   onChanged: () => void;
-  simple?: boolean;
 }) {
   const enrolled = devices.filter((d) => d.status !== "unknown");
   const scopedSingle = singleDevice ?? devices.length === 1;
@@ -543,7 +541,6 @@ export default function DeviceFirmware({
             inventory={inventory!}
             role={role}
             settings={settings}
-            simple={simple}
             onSettings={(s) => {
               setSettings(s);
               onChanged();

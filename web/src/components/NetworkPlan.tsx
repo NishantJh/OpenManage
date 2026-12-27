@@ -3,7 +3,6 @@ import { sanitizeVlanInterfaceName } from "./vlan/vlanWizardHelpers";
 import { useEffect, useRef, useState } from "react";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
-import { useUIPrefsContext } from "../useUIPrefs";
 import { startPoll } from "../useApi";
 import {
   AlertTriangle,
@@ -101,16 +100,12 @@ export default function NetworkPlan({
   role,
   onAddRouter,
   networkState: networkStateProp,
-  simple: simpleProp,
 }: {
   role: Role;
   onAddRouter?: () => void;
   networkState?: NetworkState | null;
-  simple?: boolean;
 }) {
   const isAdmin = role === "admin";
-  const uiSimple = useUIPrefsContext().simple;
-  const simple = simpleProp ?? uiSimple;
   const netCtx = useOptionalNetworkState();
   const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
   const apOnly = isApOnlyMode(netState);
@@ -522,14 +517,9 @@ export default function NetworkPlan({
   if (apOnly) {
     return (
       <div className="network-plan">
-        <RouterRequiredCard
-          action="preview_vlan_apply"
-          role={role}
-          simple={simple}
-          onAddRouter={onAddRouter}
-        />
+        <RouterRequiredCard action="preview_vlan_apply" role={role} onAddRouter={onAddRouter} />
         <WidgetBoundary name="Link by Wi-Fi">
-          <LinkByWifiCard role={role} simple={simple} />
+          <LinkByWifiCard role={role} />
         </WidgetBoundary>
       </div>
     );
@@ -540,7 +530,7 @@ export default function NetworkPlan({
       <VlanWizard isAdmin={isAdmin} />
       {/* The Link by Wi-Fi card is where the automatic Wi-Fi software swap lives. */}
       <WidgetBoundary name="Link by Wi-Fi">
-        <LinkByWifiCard role={role} simple={simple} />
+        <LinkByWifiCard role={role} />
       </WidgetBoundary>
     </>
   );

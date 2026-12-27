@@ -234,7 +234,6 @@ export function MeshPlanCard({
   plan,
   groupName,
   backhaul,
-  simple,
   loading,
   busy,
   error,
@@ -245,7 +244,6 @@ export function MeshPlanCard({
   plan: MeshGroupPlan | null;
   groupName: string;
   backhaul: "wired" | "wifi";
-  simple: boolean;
   loading: boolean;
   busy: boolean;
   error: string;
@@ -319,7 +317,7 @@ export function MeshPlanCard({
                     ))}
                   </div>
                 </Disclosure>
-                {!simple && (
+                {
                   <Disclosure title="More choices" open>
                     <div className="mesh-details-list">
                       {plan.steps.map((s) => (
@@ -330,7 +328,7 @@ export function MeshPlanCard({
                       ))}
                     </div>
                   </Disclosure>
-                )}
+                }
                 <p className="muted mesh-reassure">
                   Nothing changes on your devices until you run each next step.
                 </p>
@@ -416,7 +414,6 @@ export function MeshHandoffView({
   steps,
   stepIndex,
   role,
-  simple,
   finishLabel,
   onBackToSummary,
   onNextStep,
@@ -426,7 +423,6 @@ export function MeshHandoffView({
   steps: MeshGroupStep[];
   stepIndex: number;
   role: Role;
-  simple: boolean;
   finishLabel: string;
   onBackToSummary: () => void;
   onNextStep: () => void;
@@ -457,12 +453,7 @@ export function MeshHandoffView({
           title="Set up this access point"
           subtitle="Review the settings OpenManage will copy from your network."
         >
-          <SetupPreview
-            device={device}
-            inline
-            simple={simple}
-            onDone={next ? onNextStep : onFinish}
-          />
+          <SetupPreview device={device} inline onDone={next ? onNextStep : onFinish} />
         </Card>
       )}
       {current.step === "roaming_profile" && (
@@ -473,7 +464,7 @@ export function MeshHandoffView({
           <RoamingProfile />
         </Card>
       )}
-      {current.step === "link_by_wifi" && <LinkByWifiCard role={role} simple={simple} />}
+      {current.step === "link_by_wifi" && <LinkByWifiCard role={role} />}
     </div>
   );
 }

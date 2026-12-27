@@ -24,6 +24,7 @@ import {
 import { describeLink } from "../linkLabel";
 import { AddSwitchForm, ConnectionFixForm, type FixChild } from "./ConnectionFix";
 import { BrandBadge, brandInfo, Button, StatusPill, useToast } from "./ui";
+import { usePlain } from "../useUIPrefs";
 
 // Tiered network map: Internet -> router -> switches/access points, with the clients that sit
 // directly on each device. The uplinks come from the connections store when it is available
@@ -88,7 +89,6 @@ export default function NetworkTopologyGraph({
   connectionLinks,
   hasLinkFeed,
   canEdit,
-  simple = false,
   apOnly = false,
   routerKind = "unknown",
   focusRequest = null,
@@ -102,12 +102,12 @@ export default function NetworkTopologyGraph({
   connectionLinks: ConnectionLink[];
   hasLinkFeed: boolean;
   canEdit: boolean;
-  simple?: boolean;
   apOnly?: boolean;
   routerKind?: RouterKind;
   focusRequest?: { id: string; openFix?: boolean; seq: number } | null;
   onLinksChanged: () => void | Promise<void>;
 }) {
+  const plain = usePlain();
   const idPrefix = useId();
   const toast = useToast();
   const detailRef = useRef<HTMLDivElement>(null);
@@ -719,7 +719,7 @@ export default function NetworkTopologyGraph({
                   port: topoLink.port,
                   hops: topoLink.hops,
                 },
-                simple,
+                plain,
               )
             : null;
           // A stored link that identifies nothing (kind unknown, no port) must not replace a
@@ -729,7 +729,7 @@ export default function NetworkTopologyGraph({
             described && identifies
               ? [
                   described.label,
-                  !simple && described.port ? described.port : "",
+                  described.port ? described.port : "",
                   described.hopBadge,
                   described.slow ? "Slow" : "",
                 ]

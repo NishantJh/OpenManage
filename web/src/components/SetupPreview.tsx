@@ -13,6 +13,7 @@ import {
 } from "./setupPlainValue";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import { apHasNoCable, isMeshNode, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
+import { usePlain } from "../useUIPrefs";
 
 // "Set up this access point" (OB1, OB2). Up to a few questions, then the plan OpenManage would
 // make, item by item, each with a reason and a tick. The preview is built on the server from what
@@ -179,7 +180,6 @@ export default function SetupPreview({
   device,
   compact = false,
   inline = false,
-  simple = false,
   onDone,
   meshView: meshViewProp,
   hasCableLink,
@@ -191,7 +191,6 @@ export default function SetupPreview({
   device: Device;
   compact?: boolean;
   inline?: boolean;
-  simple?: boolean;
   onDone?: () => void;
   meshView?: MeshView | null;
   hasCableLink?: boolean;
@@ -200,6 +199,7 @@ export default function SetupPreview({
   initialStep?: number;
   initialRun?: SetupRun | null;
 }) {
+  const plain = usePlain();
   const netLinks = useOptionalNetworkState()?.state?.links;
   const [open, setOpen] = useState(inline || initialOpen);
   const [step, setStep] = useState(initialStep);
@@ -498,7 +498,7 @@ export default function SetupPreview({
                       <b>
                         {it.sealed
                           ? "asked when applying"
-                          : simple
+                          : plain
                             ? plainPlanValue(it.key, it.after)
                             : it.after}
                       </b>
@@ -506,7 +506,7 @@ export default function SetupPreview({
                         <span className="muted">
                           {it.before === it.after
                             ? " (unchanged)"
-                            : simple
+                            : plain
                               ? ` (was ${plainPlanValue(it.key, it.before)})`
                               : ` (now ${it.before})`}
                         </span>

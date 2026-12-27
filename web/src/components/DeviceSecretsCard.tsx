@@ -5,6 +5,7 @@ import { startPoll } from "../useApi";
 import type { DeviceSettings } from "../types";
 import { Button, Callout, Card, Checkbox, Field, Select, TextInput } from "./ui";
 import { listSecretTargets, validSecretInput } from "./deviceSecretsHelpers";
+import { usePlain } from "../useUIPrefs";
 
 type SecretChange = {
   id: number;
@@ -33,18 +34,17 @@ export default function DeviceSecretsCard({
   deviceId,
   deviceName,
   settings,
-  simple = false,
   wireguardOnly = false,
   onChanged,
 }: {
   deviceId: string;
   deviceName: string;
   settings: DeviceSettings | null;
-  simple?: boolean;
   // WireGuard page: show only the tunnel and peer keys, and offer "Make a key".
   wireguardOnly?: boolean;
   onChanged?: () => void;
 }) {
+  const plain = usePlain();
   const targets = useMemo(
     () =>
       listSecretTargets(settings).filter(
@@ -183,13 +183,11 @@ export default function DeviceSecretsCard({
     <Card
       icon={<KeyRound size={16} />}
       tone="violet"
-      title={
-        wireguardOnly ? "WireGuard keys" : simple ? "Change a saved password" : "Device secrets"
-      }
+      title={wireguardOnly ? "WireGuard keys" : "Device secrets"}
       subtitle={
         wireguardOnly
           ? "Make a new private key for a tunnel here, or paste your own. The private key is sealed on the server and never shown; only the public key is, and that is what the other end needs."
-          : simple
+          : plain
             ? "Replace a password or key stored on this device. It is hidden once you save it, and the change rolls back by itself if the device stops answering."
             : "Replace one sealed secret (PPPoE, WireGuard, DDNS, certificate key, SNMP, roaming keys) with a backup and the 60 second rollback. The value is never stored in change history. Wi-Fi passphrases are on the Wi-Fi page."
       }

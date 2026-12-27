@@ -14,7 +14,7 @@ Status: live (gates open): OB0, OB0b, OB1, OB2, OB4, OB5, OB6, OB6a, MJ1. Closed
 - Reads come from the store ([device-data](../device-data.md)). A live read happens only for "Check again", and it ingests.
 - Firmware is never changed. Packages install only after a visible "needs package X" line and a click. Device commands use stock OpenWrt tools only, or name the package; each has a word-list test.
 - One owner per fact: Wi-Fi name and password in Wi-Fi > Networks, SQM options on the SQM page, addresses in Addresses. Setup fills the owner.
-- Flows run in `FlowShell`. Simple shows one sentence per plan group; Expert opens "More choices". A setup run is stored, so a closed tab or restart resumes at the same step.
+- Flows run in `FlowShell`. One sentence per plan group, with "More choices" below it. A setup run is stored, so a closed tab or restart resumes at the same step.
 - Wired first. The Wi-Fi link is only for an AP with no cable.
 - A fresh device joins only inside an open setup flow, after the user confirms it is theirs. Host key pinned then. No secret is sent until the first plain apply reads back. Speed-test hosts: HTTPS only; private, loopback, link-local refused at dial time. Device password shown once, never stored.
 
@@ -91,9 +91,9 @@ Live (`sqmUnlocked`). SQM Auto stays off; setup never turns it on.
 - Path check (app-host fallback only; the on-device test crosses the WAN port by construction): Each probe reads the WAN interface's received bytes (`sqm_iface_bytes`, fixed read op; interface = queue `interface`, else the WAN device) before and after; under 8 MiB for a 64 MiB test means the traffic did not cross this device, the run stops, old values come back and the card says so. The check fails closed: if the interface (queue `interface`, else the WAN device, first one that exists) or its counter cannot be read, the run stops.
 - Never touches Wi-Fi or clients. Internet pauses a few seconds per step; the acknowledgement says so.
 - Quiet hours (`quiet_hours.go`, `sqm_tuner_settings.night_hour_auto`, default on): the start hour is the quietest three-hour stretch of the local day, from the device's WAN rows in `usage_hourly` (last 21 days, received + sent). Per hour of day the median over days is used, so the app's own tests and one-off downloads do not move it; ties go to the hour nearest 03:00; time zone is the saved one, so any country or shift pattern works. It needs 3 samples for every hour of the day (about 3 days of usage); until then the fixed `night_hour` is used and the UI says it is still learning. Re-learned every scheduler tick; runs still need the WAN-idle check and the 20 h gap.
-- Busy limit (Expert mode field, `sqm_tuner_settings.busy_limit_kbps`, 0 = automatic): overrides the automatic limit for this device, 0.1 to 1000 Mbit/s. The GET returns the limit in effect (`busy_limit_kbps`), the learned window (`quiet`) and `effective_hour`.
+- Busy limit (Fine-tune field, `sqm_tuner_settings.busy_limit_kbps`, 0 = automatic): overrides the automatic limit for this device, 0.1 to 1000 Mbit/s. The GET returns the limit in effect (`busy_limit_kbps`), the learned window (`quiet`) and `effective_hour`.
 - Admin checks (a senior admin's habits, `sqm_night.go`): **CPU before** (`sqm_probe` `@@load`): load per core over 0.7 ends the run as `skipped` before anything changes; candidates above the CPU family's shaping ceiling (`sqmCPUCeiling`) are skipped; an unreadable CPU is not a veto. **Recheck after**: when a kept rate differs from the old one by more than 2%, wait, test again with the new rates; a download under 80% of the tested result, lag more than 25 ms worse than tested, or load per core over 0.9 puts the old rates back (`failed`, note says why). A busy line or failed recheck test is inconclusive and keeps the tested rate.
-- Plan speed and far host (Expert fields `plan_down_kbps`, `plan_up_kbps`, 0 = not set, migration 129): a baseline above the plan (+5%) is capped at it; a baseline under 70% of the plan, or from a host with idle latency over 120 ms, never lowers the rate on a scheduled run: the old rates come back and the run is `suggested`. Raising is unaffected. Works on any line; with no plan entered only the far-host rule applies.
+- Plan speed and far host (Fine-tune fields `plan_down_kbps`, `plan_up_kbps`, 0 = not set, migration 129): a baseline above the plan (+5%) is capped at it; a baseline under 70% of the plan, or from a host with idle latency over 120 ms, never lowers the rate on a scheduled run: the old rates come back and the run is `suggested`. Raising is unaffected. Works on any line; with no plan entered only the far-host rule applies.
 - Stored: `sqm_tuner_settings.night_*`, `plan_*_kbps`, `sqm_night_runs` (prior and chosen rates, baseline, candidates, note). Routes: `/sqm/night` (GET, PUT), `/sqm/night/run`, `/sqm/night/apply`.
 - Rate-lowering audit & guards (2026-12-13):
   - **Tuner (`sqm_tuner.go`)**: lowering counts only the most recent 3 speed tests (at least 2 of 3 with >= 30 ms loaded latency rise) so old pre-SQM lagging tests never trigger repeated 5% cuts, and a single slow sample never lowers the rate. Auto mode stays off (`ask`) by default.
@@ -158,7 +158,7 @@ Live (`meshJoinUnlocked`). A group is a named set of APs acting as one Wi-Fi net
 | OB6a | Key matrix: right key joins; wrong key refused; partial change rolls back; `wpad-basic` refused; parent reboot; 802.11r; no key text in DB or logs | Two lab APs |
 | 8.2 | Forwarding choice: HWMP or batman-adv | Lab run |
 | MJ2 | Add-wizard join or new step, partner pick, plan and done cards | Planned. Needs MJ1, O4, AE1-AE4 |
-| MJ3 | Wi-Fi page Mesh card; Home card; Expert-only leave | Planned. Needs MJ2 |
+| MJ3 | Wi-Fi page Mesh card; Home card; leave | Planned. Needs MJ2 |
 | Not built | Switch setup, RADIUS, VLAN-carrying links, AP guest zone, batman-adv multi-hop | Not planned here |
 
 ## Decisions

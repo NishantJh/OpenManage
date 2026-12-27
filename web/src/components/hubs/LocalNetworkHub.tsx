@@ -45,14 +45,12 @@ function readLocalTab(): LocalNetworkTab {
 export default function LocalNetworkHub({
   devices,
   role,
-  simple,
   onAddRouter,
   onRefreshDevices,
   fallback,
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   onAddRouter: (address?: string) => void;
   onRefreshDevices?: () => Promise<void>;
   fallback: ReactNode;
@@ -94,9 +92,7 @@ export default function LocalNetworkHub({
       </div>
       <HubTabHeader purpose={meta.purpose} />
       <Suspense fallback={fallback}>
-        {tab === "addresses" && (
-          <Ipam role={role} simple={simple} onAddRouter={onAddRouter} embedded />
-        )}
+        {tab === "addresses" && <Ipam role={role} onAddRouter={onAddRouter} embedded />}
         {tab === "dhcp" && (
           <RouterHubShell
             hubName="DHCP and DNS"
@@ -111,7 +107,6 @@ export default function LocalNetworkHub({
                 key={`${router.id}:dhcp`}
                 devices={devices}
                 role={role}
-                simple={simple}
                 focus="dhcp"
                 initialDeviceId={router.id}
                 onAddRouter={() => onAddRouter()}
@@ -120,11 +115,9 @@ export default function LocalNetworkHub({
           </RouterHubShell>
         )}
         {tab === "segments" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
-        {tab === "path-test" && (
-          <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
-        )}
+        {tab === "path-test" && <NetworkPathTest role={role} onAddRouter={onAddRouter} />}
       </Suspense>
-      <LuciFold simple={simple} luciPath={meta.luci} />
+      <LuciFold luciPath={meta.luci} />
     </div>
   );
 }

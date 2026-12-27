@@ -8,7 +8,7 @@ How OpenManage is tested by hand, through the browser, on virtual and lab device
 2. **UI only.** Every step is a click or a typed value in the browser. SSH is allowed only to snapshot, to set up a failure, to check what the UI claims, and to restore. A step done only by API or SSH is not run.
 3. **Device lock.** A suite holds its lab devices from start to end. One holder at a time. Announce the start and the end.
 4. **Snapshot and restore.** Before the first write, take `sysupgrade -b`, `uci show` and the package list. After the run, also after a failure, restore and diff against the snapshot. Any difference is a finding.
-5. **Matrix.** Each journey runs once at 1440 px, light, Expert. Repeat the visible steps (not device writes) at 390 px, dark, Simple. Spot-check 390 light Expert and 1440 dark Simple. Screenshot every step.
+5. **Matrix.** Each journey runs once at 1440 px, light, Fine-tune open. Repeat the visible steps (not device writes) at 390 px, dark, Fine-tune closed. Spot-check 390 light open and 1440 dark closed. Screenshot every step.
 6. **Action contract**, for every action that changes something:
    - C1 Confirm first for anything that drops clients, reboots, flashes, deletes, or changes a Wi-Fi name or password. Say plainly what happens.
    - C2 Show progress. Stop or Cancel really stops and leaves nothing half-done.
@@ -16,7 +16,7 @@ How OpenManage is tested by hand, through the browser, on virtual and lab device
    - C4 Activity gets one plain entry: no raw keys, UCI paths, ids, JSON or English-only error codes.
    - C5 Undo, where promised, restores the device. Check it by SSH.
    - C6 A failure gives a plain message and a next step. Retry really re-runs.
-   - C7 Simple mode reaches the same outcome, or says it is Expert only.
+   - C7 With Fine-tune closed the journey reaches the same outcome.
 7. **Hostile values** in every name and text field: `Living Room AP`, ` lead and trail `, `Büro 2`, `AP 😀`, a 32-byte Wi-Fi name, a 63-character name, an empty value, and `"quote' $x \`cmd\``. Pass: stored and shown exactly, or refused with a reason. Never run on a device.
 8. **Finding tags.** Each finding is **General** (any user can hit it), **Device class** (some chips, releases or countries; name them) or **Lab only**. Record the OpenWrt release, target, model, Wi-Fi driver, `wpad` variant, country and internet state. Fixes detect device state. They do not match the lab.
 9. **Every click.** Click every button, link, tab, toggle and row once. Also try a double click, Back or reload mid-action, Cancel and Esc on dialogs, a second tab, and a half-filled form.
@@ -82,7 +82,7 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 - Two-device rows: no-cable mesh, fleet settings and drift, VLAN plan and path test, AP-to-AP readings.
 - External services: Discord and ntfy delivery, firmware build server. Telegram bot passed in L7.
 - Fresh-install row 6 on an access point; F5 after its fix.
-- Every-button click, double click, Back mid-action, second tab, 390 light Simple, 1440 dark Simple, 390 light Expert (all suites).
+- Every-button click, double click, Back mid-action, second tab, 390 light closed, 1440 dark closed, 390 light open (all suites).
 - Workspace (pins, Home reorder, columns), per-control role check, notification bell, gated feature tiles on Home.
 
 ## 5 Open findings

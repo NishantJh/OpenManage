@@ -32,7 +32,6 @@ function describeSectionOptions(
 export default function SectionList({
   section,
   settings,
-  simple = false,
   role,
   busy,
   sectionOps,
@@ -46,7 +45,6 @@ export default function SectionList({
 }: {
   section: CatalogSection;
   settings: DeviceSettings;
-  simple?: boolean;
   role: string;
   busy: boolean;
   sectionOps: PendingSectionOp[];
@@ -227,7 +225,7 @@ export default function SectionList({
               <div className="settings-field" key={row.name}>
                 <div className="settings-section-title">
                   <b>{title}</b>
-                  {!simple && <code>{`${section.package}.${row.name}`}</code>}
+                  {<code>{`${section.package}.${row.name}`}</code>}
                 </div>
                 {summary && <small>{summary}</small>}
                 {queuedEdit && (
@@ -350,7 +348,6 @@ export default function SectionList({
           <SectionForm
             section={section}
             settings={settings}
-            simple={simple}
             submitLabel={`Add to basket`}
             onSubmit={queueAdd}
             onCancel={() => setAddOpen(false)}
@@ -362,7 +359,6 @@ export default function SectionList({
           <SectionForm
             section={section}
             settings={settings}
-            simple={simple}
             submitLabel="Save to basket"
             initialValues={editRow.values}
             onSubmit={(values) => queueEdit(editRow.id, editRow.title, values)}

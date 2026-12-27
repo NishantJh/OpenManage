@@ -56,7 +56,6 @@ export default function InfraBoard({
   loading,
   onRefresh,
   canEdit = false,
-  simple = false,
   onLinksChanged,
 }: {
   devices: NetworkDevice[];
@@ -72,7 +71,6 @@ export default function InfraBoard({
   onRefresh: () => void;
   // Admins can move a card to another port. Writes only the connections store, never a device.
   canEdit?: boolean;
-  simple?: boolean;
   onLinksChanged?: () => Promise<void> | void;
 }) {
   const toast = useToast();
@@ -343,7 +341,6 @@ export default function InfraBoard({
             matches={matches}
             onToggle={toggle}
             onInspectLink={setDetailNode}
-            simple={simple}
           />
         ) : (
           <TreeView
@@ -352,7 +349,6 @@ export default function InfraBoard({
             matches={matches}
             onToggle={toggle}
             onInspectLink={setDetailNode}
-            simple={simple}
           />
         )}
       </DndContext.Provider>
@@ -469,7 +465,6 @@ export default function InfraBoard({
           return (
             <LinkDetailDrawer
               target={target}
-              simple={simple}
               canEdit={dnd.canEdit}
               onFixLink={() => {
                 setMoving(detailNode.id);

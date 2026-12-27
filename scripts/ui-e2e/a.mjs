@@ -38,7 +38,7 @@ async function closeHealth(page) { const c = page.locator(".health-modal").getBy
   await step("A1.7", "wrong sign-in password gives a plain message", page, async () => { const t = await bodyText(page); return { ok: /invalid username or password/i.test(t), detail: t.match(/invalid[^|]*/i)?.[0] || "" }; });
   await signIn(page); await page.waitForTimeout(2500);
   await step("A1.8", "sign in lands on Home with the welcome tour", page, async () => ({ ok: /Add your first device/i.test(await bodyText(page)) }));
-  if (env("OM_MODE", "simple") === "expert") { await page.locator("button:has-text(\"Expert\")").first().click(); await page.waitForTimeout(500); }
+  if (env("OM_MODE", "simple") === "expert") { await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); await page.waitForTimeout(500); }
   await ctx.storageState({ path: stateFile });
   await page.reload(); await page.waitForTimeout(1500);
   await step("A1.9", "reload keeps the session", page, async () => ({ ok: /Good (morning|afternoon|evening)/.test(await bodyText(page)) }));

@@ -18,11 +18,9 @@ const kindText = {
 // (conflicts, DHCP check). Shows nothing when the app knows nothing more than the address.
 export default function IpamHolders({
   holders,
-  simple = false,
   isAdmin = false,
 }: {
   holders?: IpamHolder[];
-  simple?: boolean;
   isAdmin?: boolean;
 }) {
   const [open, setOpen] = useState<IpamHolder | null>(null);
@@ -79,7 +77,6 @@ export default function IpamHolders({
           clientId={open.client_id}
           label={open.name || open.guess || open.ip}
           vendor={open.vendor}
-          simple={simple}
           isAdmin={isAdmin}
           onClose={() => setOpen(null)}
         />

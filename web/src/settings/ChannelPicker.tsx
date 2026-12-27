@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { channelChoices } from "../dfsChannels";
 import { Button } from "../components/ui";
+import { usePlain } from "../useUIPrefs";
 
 // ChannelPicker offers the common 5 GHz channels beside the free-text field. It only renders
 // when the compile-time DFS gate is open (docs/handoffs/ext-dfs.md): while it is closed the
@@ -11,7 +12,6 @@ export type ChannelPickerProps = {
   band: string;
   value: string;
   disabled: boolean;
-  simple: boolean;
   dfsUnlocked: boolean;
   dfsAllowed: boolean;
   // Radar region from `iw reg get` (docs/dfs-india.md IN1). UNSET or unknown means the
@@ -27,13 +27,15 @@ export type ChannelPickerProps = {
   // Reads the radar rules again. Offered when they could not be read (not when the country has none).
   onRecheckDfs?: () => void;
   onChange: (value: string) => void;
+  // Plain wording, and DFS channels hidden until they can be used. False shows the technical view.
+  plain?: boolean;
 };
 
 export function ChannelPickerView({
+  plain = true,
   band,
   value,
   disabled,
-  simple,
   dfsUnlocked,
   dfsAllowed,
   dfsRegion = "",
@@ -50,7 +52,7 @@ export function ChannelPickerView({
   const noRules = dfsRegion === "UNSET" || dfsRegion === "unknown";
   const allow = dfsAllowed && !noRules;
   const needsSwitch = !noRules && !dfsAllowed;
-  const shown = choices.filter((c) => !c.dfs || allow || !simple);
+  const shown = choices.filter((c) => !c.dfs || allow || !plain);
   const reason = noRules
     ? dfsNote ||
       (dfsRegion === "UNSET"
@@ -94,7 +96,7 @@ export function ChannelPickerView({
       </div>
       {noRules && !rulesSlot && (
         <small className="field-help">
-          {simple
+          {plain
             ? dfsRegion === "UNSET"
               ? "DFS is not available with your country setting."
               : "OpenManage could not read this device's radar rules, so DFS channels are off. Check that the device is online, then check again."
@@ -131,5 +133,5 @@ export function ChannelPickerView({
 }
 
 export default function ChannelPicker(props: ChannelPickerProps) {
-  return <ChannelPickerView {...props} />;
+  return <ChannelPickerView plain={usePlain()} {...props} />;
 }

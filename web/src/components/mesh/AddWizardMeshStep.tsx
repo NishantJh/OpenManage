@@ -29,7 +29,6 @@ export default function AddWizardMeshStep({
   device,
   cablePresent = false,
   role = "admin",
-  simple = true,
   finishLabel = "Finish",
   initialList,
   initialPhase,
@@ -47,7 +46,6 @@ export default function AddWizardMeshStep({
   device: Device;
   cablePresent?: boolean;
   role?: Role;
-  simple?: boolean;
   finishLabel?: string;
   initialList?: MeshGroupList | null;
   initialPhase?: MeshStepPhase;
@@ -290,7 +288,6 @@ export default function AddWizardMeshStep({
         plan={plan}
         groupName={selection === "new" ? groupName : (pickedGroup?.name ?? groupName)}
         backhaul={backhaul}
-        simple={simple}
         loading={busy && !plan}
         busy={busy}
         error={error}
@@ -324,7 +321,6 @@ export default function AddWizardMeshStep({
         steps={commitResult.steps}
         stepIndex={handoffIndex}
         role={role}
-        simple={simple}
         finishLabel={finishLabel}
         onBackToSummary={() => {
           setPhase("done");

@@ -140,7 +140,6 @@ function renderDevicePage(
         savedSettings: null,
         healthBusy: false,
         attentionItems: [],
-        simple: true,
         onHealthCheck: () => {},
         onEnroll: () => {},
         onRemove: () => {},

@@ -62,7 +62,7 @@ Bundled release files and an ordered `releases.json`, verified in CI. Accept onl
 ### India editor and auto channel (IN1, IN2)
 
 - IN1: `iw reg get` is parsed per phy into a region (`ETSI`, `FCC`, `JP`, `UNSET`, `unknown`) and stored with the radio state. `UNSET` or `unknown` refuses DFS (fails closed). Auto channel skips DFS channels on those radios. Migration 113.
-- IN2: Simple shows one calm line ("DFS is not available with your country setting. A fix is planned."). Expert shows the fact and disables the DFS chips with the reason. No raw `iw` text.
+- IN2: with Always open Fine-tune off, one calm line ("DFS is not available with your country setting."). With it on, the fact is shown. The page disables the DFS chips with the reason. No raw `iw` text.
 
 ## 6. India apply window (the 150 s drop)
 

@@ -135,7 +135,7 @@ function DiagnosisPanel({
   );
 }
 
-function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) {
+function SignalTab({ clientId }: { clientId: string }) {
   const [range, setRange] = useState<SignalRange>("24h");
   const [points, setPoints] = useState<ClientSignalPoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -219,7 +219,7 @@ function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) 
             <StatusPill tone={tone}>{summary.label}</StatusPill>
             <span>{summary.sentence}</span>
           </div>
-          {!simple && (
+          {
             <>
               <svg
                 viewBox="0 0 320 96"
@@ -254,7 +254,7 @@ function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) 
                 ]}
               />
             </>
-          )}
+          }
         </>
       )}
     </div>
@@ -266,7 +266,6 @@ export default function DeviceDetailDrawer({
   label,
   type,
   vendor,
-  simple = false,
   isAdmin = false,
   initialTab = "signal",
   onClose,
@@ -275,7 +274,6 @@ export default function DeviceDetailDrawer({
   label: string;
   type?: string;
   vendor?: string;
-  simple?: boolean;
   isAdmin?: boolean;
   initialTab?: DetailTab;
   onClose: () => void;
@@ -302,9 +300,9 @@ export default function DeviceDetailDrawer({
           { value: "diagnosis", label: "Why & health" },
         ]}
       />
-      {tab === "signal" && <SignalTab clientId={clientId} simple={simple} />}
-      {tab === "roams" && <RoamsTab clientId={clientId} simple={simple} />}
-      {tab === "data" && <DataTab clientId={clientId} simple={simple} onClose={onClose} />}
+      {tab === "signal" && <SignalTab clientId={clientId} />}
+      {tab === "roams" && <RoamsTab clientId={clientId} />}
+      {tab === "data" && <DataTab clientId={clientId} onClose={onClose} />}
       {tab === "sites" && canSeeSites && (
         <SitesTab clientId={clientId} isAdmin={canManageSites} onClose={onClose} />
       )}

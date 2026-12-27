@@ -16,7 +16,11 @@ import (
 const uiPrefsBodyLimit = 4096
 
 type uiPrefs struct {
+	// SimpleMode is the old Simple | Expert choice. The UI no longer sets it; it stays so a
+	// stored value and an old client still read and write.
 	SimpleMode bool `json:"simple_mode"`
+	// FineTuneOpen opens every Fine-tune section and keeps technical errors and names.
+	FineTuneOpen *bool `json:"fine_tune_open,omitempty"`
 	// UX14 workspace preferences: pinned pages, Home card order and hidden cards, and the
 	// visible columns per table. Values are short ids from the UI, never free text.
 	Pins       []string            `json:"pins,omitempty"`
@@ -49,6 +53,12 @@ func checkUIPrefs(raw map[string]json.RawMessage) (uiPrefs, string) {
 			if err := json.Unmarshal(value, &out.SimpleMode); err != nil {
 				return out, "simple_mode must be true or false"
 			}
+		case "fine_tune_open":
+			var on bool
+			if err := json.Unmarshal(value, &on); err != nil {
+				return out, "fine_tune_open must be true or false"
+			}
+			out.FineTuneOpen = &on
 		case "pins", "home_order", "home_hidden":
 			var ids []string
 			if err := json.Unmarshal(value, &ids); err != nil || !validPrefIDs(ids, 100) {

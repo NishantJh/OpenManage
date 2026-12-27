@@ -68,7 +68,6 @@ export default function UpgradePlan({
   settings,
   onSettings,
   onStep,
-  simple = false,
 }: {
   deviceId: string;
   deviceName: string;
@@ -77,7 +76,6 @@ export default function UpgradePlan({
   role: Role;
   settings: FirmwareSettings | null;
   onSettings: (s: FirmwareSettings) => void;
-  simple?: boolean;
   // Reports 1 (choose) while no plan exists; once a plan exists UpgradeJob reports 2 to 4.
   onStep?: (step: number) => void;
 }) {
@@ -259,7 +257,7 @@ export default function UpgradePlan({
               ) : (
                 <p>Ask an administrator to turn it on.</p>
               )}
-              {!simple && role === "admin" && addressForm}
+              {role === "admin" && addressForm}
               {error && <p>{error}</p>}
               <span>OPT-IN</span>
             </div>
@@ -386,7 +384,7 @@ export default function UpgradePlan({
         {enabled && role === "admin" && (
           <Disclosure title={"Build server: " + host} className="build-server-settings">
             <div className="ui-stack">
-              {!simple && addressForm}
+              {addressForm}
               <p>Turning it off stops release lists and new images. Nothing on a device changes.</p>
               <Button variant="secondary" onClick={() => turnOff()} disabled={busy}>
                 Turn off the build server

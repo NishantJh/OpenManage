@@ -40,14 +40,12 @@ import {
 export default function RouterSetupFlow({
   devices,
   initialDevice,
-  simple,
   onClose,
   onNeedAddRouter,
   onChanged,
 }: {
   devices: Device[];
   initialDevice: Device | null;
-  simple: boolean;
   onClose: () => void;
   onNeedAddRouter: (address: string) => void;
   onChanged: () => void;
@@ -612,7 +610,6 @@ export default function RouterSetupFlow({
       )}
       {step === 4 && (
         <RouterSetupStep4Network
-          simple={simple}
           hasRadios={hasRadios}
           adoptHasWifi={adoptHasWifi}
           existingSsids={existingSsids}
@@ -648,7 +645,6 @@ export default function RouterSetupFlow({
       {step === 5 && selectedDevice && (
         <RouterSetupStep5Preview
           device={selectedDevice}
-          simple={simple}
           probe={probe}
           view={planView}
           off={off}

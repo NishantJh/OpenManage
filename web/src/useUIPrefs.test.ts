@@ -16,7 +16,7 @@ function deferred<T>() {
 }
 
 const basePrefs: UIPrefs = {
-  simple_mode: false,
+  fine_tune_open: false,
   pins: [],
   home_order: [],
   home_hidden: [],
@@ -40,28 +40,28 @@ describe("useUIPrefs race handling", () => {
     });
 
     const { result } = renderHook(() => useUIPrefs());
-    await waitFor(() => expect(result.current.prefs.simple_mode).toBe(false));
+    await waitFor(() => expect(result.current.prefs.fine_tune_open).toBe(false));
 
     let p1!: Promise<void>;
     let p2!: Promise<void>;
     act(() => {
-      p1 = result.current.setSimple(true);
-      p2 = result.current.setSimple(false);
+      p1 = result.current.setFineTuneOpen(true);
+      p2 = result.current.setFineTuneOpen(false);
     });
 
-    // Second save completes first with simple_mode=false.
+    // Second save completes first with fine_tune_open=false.
     await act(async () => {
-      secondPut.resolve({ ...basePrefs, simple_mode: false });
+      secondPut.resolve({ ...basePrefs, fine_tune_open: false });
       await p2;
     });
-    expect(result.current.prefs.simple_mode).toBe(false);
+    expect(result.current.prefs.fine_tune_open).toBe(false);
 
-    // First (stale) save resolves later with simple_mode=true; must NOT overwrite newer state.
+    // First (stale) save resolves later with fine_tune_open=true; must NOT overwrite newer state.
     await act(async () => {
-      firstPut.resolve({ ...basePrefs, simple_mode: true });
+      firstPut.resolve({ ...basePrefs, fine_tune_open: true });
       await p1;
     });
-    expect(result.current.prefs.simple_mode).toBe(false);
+    expect(result.current.prefs.fine_tune_open).toBe(false);
   });
 
   it("does not roll back newer state when an older save fails", async () => {
@@ -76,25 +76,25 @@ describe("useUIPrefs race handling", () => {
     });
 
     const { result } = renderHook(() => useUIPrefs());
-    await waitFor(() => expect(result.current.prefs.simple_mode).toBe(false));
+    await waitFor(() => expect(result.current.prefs.fine_tune_open).toBe(false));
 
     let p1!: Promise<void>;
     let p2!: Promise<void>;
     act(() => {
-      p1 = result.current.setSimple(true);
-      p2 = result.current.setSimple(true);
+      p1 = result.current.setFineTuneOpen(true);
+      p2 = result.current.setFineTuneOpen(true);
     });
 
     await act(async () => {
-      secondPut.resolve({ ...basePrefs, simple_mode: true });
+      secondPut.resolve({ ...basePrefs, fine_tune_open: true });
       await p2;
     });
-    expect(result.current.prefs.simple_mode).toBe(true);
+    expect(result.current.prefs.fine_tune_open).toBe(true);
 
     await act(async () => {
       firstPut.reject(new Error("stale failure"));
       await p1;
     });
-    expect(result.current.prefs.simple_mode).toBe(true);
+    expect(result.current.prefs.fine_tune_open).toBe(true);
   });
 });

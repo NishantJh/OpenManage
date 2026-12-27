@@ -15,10 +15,8 @@ const label = {
 export default function MeshWpadCard({
   view,
   onUpgrade,
-  simple = false,
 }: {
   view: MeshWpad;
-  simple?: boolean;
   onUpgrade?: (deviceID: string, target: string) => void;
 }) {
   // OpenManage always picks the target build; the user is never asked to choose one.
@@ -40,15 +38,11 @@ export default function MeshWpadCard({
                 <small>{n.detail}</small>
               </span>
               <StatusPill tone={tone[n.state]}>{label[n.state]}</StatusPill>
-              {!view.ready &&
-                n.state === "basic_or_mini" &&
-                !simple &&
-                onUpgrade &&
-                effectiveTarget && (
-                  <Button variant="link" onClick={() => onUpgrade(n.device_id, effectiveTarget)}>
-                    Change to {effectiveTarget}
-                  </Button>
-                )}
+              {!view.ready && n.state === "basic_or_mini" && onUpgrade && effectiveTarget && (
+                <Button variant="link" onClick={() => onUpgrade(n.device_id, effectiveTarget)}>
+                  Change to {effectiveTarget}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

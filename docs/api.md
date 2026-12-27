@@ -35,8 +35,8 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - `GET /api/users`, `POST /api/users`: list users, or create one from `username`, `role` (`admin`, `operator`, `readonly`) and `password`. Admin.
 - `PATCH /api/users/{id}`: changes `role` or `disabled`. Either change signs the user out. The last active administrator cannot be demoted or disabled. Users are disabled, never deleted, so the audit trail keeps names. Admin.
 - `POST /api/users/{id}/password`: sets a user's password and signs them out. Admin.
-- `GET /api/preferences/ui`: the caller's `{simple_mode}`. Any signed-in role, own row only.
-- `PUT /api/preferences/ui`: body `{simple_mode: true|false}`. Merges the key into the caller's preferences. Unknown fields and bodies over 1 KB are refused with `400`. Not audited.
+- `GET /api/preferences/ui`: the caller's `{fine_tune_open, pins, home_order, home_hidden, table_cols}`; an old `simple_mode` value is kept and ignored. Any signed-in role, own row only.
+- `PUT /api/preferences/ui`: body `{fine_tune_open: true|false}` (or any other known key). Merges the key into the caller's preferences. Unknown fields and bodies over 1 KB are refused with `400`. Not audited.
 
 ## Devices and inventory
 

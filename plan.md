@@ -52,7 +52,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 25 | Windows app and release | Built W1, W2, W4-W6. Open W3 (owner PC check). Planned updater, signing, tray, winget |
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
 | 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
-| 28 | UI | Built Simple/Expert, Ctrl+K, PWA. One interface: all tabs, Fine-tune and card conversion built; next remove the switch. Open NB4 leftovers (UX11, UX12, UX15) |
+| 28 | UI | Built one interface (no Simple/Expert switch), Ctrl+K, PWA. All tabs, Fine-tune and card conversion built; switch removed 2026-12-27 (Always open Fine-tune in Appearance). Open NB4 leftovers (UX11, UX12, UX15) |
 | 29 | Dual WAN | D1, D3, D4 built. Open D5 (lab UI run). Planned D2 |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
@@ -261,7 +261,7 @@ Scope: AP-to-AP throughput test. User page: [features/ap-speed-test.md](docs/fea
 
 Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/ui.md](docs/dev/ui.md). Mockups: [docs/mockups](docs/mockups/).
 
-- Status: Built. Simple and Expert, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
+- Status: Built. One interface with Fine-tune, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Task hubs (option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).

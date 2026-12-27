@@ -91,7 +91,6 @@ const coach: Partial<Record<PageKey, string>> = {
 export default function PageRouter({
   username,
   role,
-  simple,
   devices,
   filtered,
   loading,
@@ -128,7 +127,6 @@ export default function PageRouter({
 }: {
   username: string;
   role: Role;
-  simple: boolean;
   devices: Device[];
   filtered: Device[];
   loading: boolean;
@@ -195,10 +193,7 @@ export default function PageRouter({
     </Callout>
   ) : null;
   const heading = headings[page];
-  const coachText =
-    page === "appSettings" && simple
-      ? "Notifications, appearance and people live here."
-      : coach[page];
+  const coachText = coach[page];
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (
@@ -237,7 +232,6 @@ export default function PageRouter({
             healthBusy={healthBusy}
             healthDetail={healthDetails[deviceRoute.id]}
             attentionItems={attentionItems}
-            simple={simple}
             onHealthCheck={onHealthCheck}
             onEnroll={onEnroll}
             onRemove={onRemove}
@@ -295,22 +289,15 @@ export default function PageRouter({
           />
         )}
         {page === "wifi" && (
-          <WifiPage
-            devices={devices}
-            role={role}
-            simple={simple}
-            onAddDevice={onAdd}
-            onChanged={onChanged}
-          />
+          <WifiPage devices={devices} role={role} onAddDevice={onAdd} onChanged={onChanged} />
         )}
         {page === "guestWifi" && (
-          <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
+          <GuestWifiPage devices={devices} role={role} onAddRouter={onAddRouter} />
         )}
         {page === "internet" && (
           <InternetHub
             devices={devices}
             role={role}
-            simple={simple}
             onAddRouter={() => onAddRouter()}
             onRefreshDevices={onRefreshDevices}
           />
@@ -319,7 +306,6 @@ export default function PageRouter({
           <LocalNetworkHub
             devices={devices}
             role={role}
-            simple={simple}
             onAddRouter={onAddRouter}
             onRefreshDevices={onRefreshDevices}
             fallback={
@@ -333,19 +319,15 @@ export default function PageRouter({
           <SecurityHub
             devices={devices}
             role={role}
-            simple={simple}
             onAddRouter={() => onAddRouter()}
             onRefreshDevices={onRefreshDevices}
           />
         )}
-        {page === "usage" && (
-          <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
-        )}
+        {page === "usage" && <Usage role={role} devices={devices} onAddRouter={onAddRouter} />}
         {page === "floorplan" && (
           <MapHub
             devices={devices}
             role={role}
-            simple={simple}
             onChanged={onChanged}
             onAddRouter={onAddRouter}
             fallback={
@@ -359,7 +341,6 @@ export default function PageRouter({
           <HealthHub
             devices={devices}
             role={role}
-            simple={simple}
             monitorError={monitorError}
             monitorHistory={monitorHistory}
             onReloadMonitoring={onReloadMonitoring}
@@ -396,7 +377,6 @@ export default function PageRouter({
             ready={firmwareReady}
             checked={firmwareChecked}
             onChanged={onChanged}
-            simple={simple}
           />
         )}
         {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
@@ -411,9 +391,7 @@ export default function PageRouter({
           <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
         )}
       </Suspense>
-      {coachText && (
-        <CoachMark page={page} text={coachText} enabled={simple && devices.length > 0} />
-      )}
+      {coachText && <CoachMark page={page} text={coachText} enabled={devices.length > 0} />}
       <footer>
         OpenManage{" "}
         <span>
