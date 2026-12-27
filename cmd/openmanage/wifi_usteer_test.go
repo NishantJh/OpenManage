@@ -389,3 +389,14 @@ func TestPinnedNrsyncdOpsAndVerification(t *testing.T) {
 		t.Fatalf("invalid pinned SHA-256 length: %d", len(nrsyncdPinnedSHA256))
 	}
 }
+
+func TestParseUsteerSetupOutputGuardReasons(t *testing.T) {
+	out := "INSTALL_ERR:usteer:feed INSTALL_ERR:nrsyncd:simulate usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0 config_applied=0"
+	res := parseUsteerSetupOutput(out)
+	if !strings.Contains(res.Detail, "usteer (the device could not reach its package feed") {
+		t.Fatalf("detail hides reason: %q", res.Detail)
+	}
+	if strings.Contains(res.Detail, "nrsyncd (the package cannot") {
+		t.Fatalf("nrsyncd feed miss must not be reported: %q", res.Detail)
+	}
+}

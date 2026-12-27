@@ -20,12 +20,12 @@ const feedGuardFn = `om_guard() { ` +
 	`[ "${F:-0}" -ge 2048 ] || { echo "OM_GUARD:space" >&2; return 3; }; ` +
 	`[ "${M:-0}" -ge 8192 ] || { echo "OM_GUARD:memory" >&2; return 3; }; ` +
 	`if command -v opkg >/dev/null 2>&1; then ` +
-	`opkg update >/dev/null 2>&1 || { echo "OM_GUARD:feed" >&2; return 3; }; ` +
+	`{ [ -n "$OM_FEED_UPDATED" ] || opkg update >/dev/null 2>&1; } || { echo "OM_GUARD:feed" >&2; return 3; }; ` +
 	`S=$(opkg install --noaction "$@" 2>&1) || { echo "OM_GUARD:simulate" >&2; return 3; }; ` +
 	`echo "$S" | grep -Eq '^(Upgrading|Downgrading) ' && { echo "OM_GUARD:upgrade" >&2; return 3; }; ` +
 	`N=$(echo "$S" | grep -c '^Installing '); ` +
 	`elif command -v apk >/dev/null 2>&1; then ` +
-	`apk update >/dev/null 2>&1 || { echo "OM_GUARD:feed" >&2; return 3; }; ` +
+	`{ [ -n "$OM_FEED_UPDATED" ] || apk update >/dev/null 2>&1; } || { echo "OM_GUARD:feed" >&2; return 3; }; ` +
 	`S=$(apk add --simulate "$@" 2>&1 </dev/null) || { echo "OM_GUARD:simulate" >&2; return 3; }; ` +
 	`echo "$S" | grep -Eqi '^[[:space:]]*(\([0-9]+/[0-9]+\)[[:space:]]+)?(upgrading|downgrading|replacing|purging)' && { echo "OM_GUARD:upgrade" >&2; return 3; }; ` +
 	`N=$(echo "$S" | grep -ciE '^[[:space:]]*(\([0-9]+/[0-9]+\)[[:space:]]+)?installing'); ` +
