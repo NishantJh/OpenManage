@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Home, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
@@ -192,6 +193,8 @@ export default function SharedGuestNetwork({
           </Button>
         </Callout>
       ) : null}
+      <LongJobProgress kind="guest_apply" active={busy} />
+      <LongJobProgress kind="guest_undo" active={busy} />
       {inEffect ? (
         <Card
           icon={<Wifi size={17} />}

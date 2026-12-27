@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { apiJSON } from "../api";
@@ -85,6 +86,7 @@ export default function SettingsPackageCard({
               Install
             </Button>
           </div>
+          <LongJobProgress kind="settings_package" target={deviceId} active={busy} />
         </>
       ) : (
         <p>An administrator can install it.</p>

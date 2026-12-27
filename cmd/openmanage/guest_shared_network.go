@@ -591,6 +591,8 @@ func (a *app) applyGuestNetwork(w http.ResponseWriter, r *http.Request) {
 	applyCtx, cancel := detachedApplyContext(ctx)
 	defer cancel()
 	passphrase, perr := a.guestNetworkSecret(applyCtx, run.ID)
+	job := a.startGuestJob(applyCtx, "guest_apply", run.Entries, "ready")
+	defer job.finish()
 	for i := range run.Entries {
 		if run.Entries[i].Status != "ready" {
 			continue
@@ -599,12 +601,15 @@ func (a *app) applyGuestNetwork(w http.ResponseWriter, r *http.Request) {
 			run.Entries[i].Status, run.Entries[i].Detail = "failed", "the guest passphrase could not be read"
 			break
 		}
+		job.step(run.Entries[i].DeviceID, "Creating the guest network")
 		outcome, detail := a.runGuestOnDevice(applyCtx, run.SSID, passphrase, &run.Entries[i], user.ID)
 		run.Entries[i].Detail = detail
 		if outcome == "applied" {
 			run.Entries[i].Status = "applied"
+			job.done(run.Entries[i].DeviceID, "ok", "")
 			continue
 		}
+		job.done(run.Entries[i].DeviceID, "failed", detail)
 		run.Entries[i].Status = "failed"
 		break
 	}
@@ -816,7 +821,9 @@ func (a *app) undoGuestNetwork(w http.ResponseWriter, r *http.Request) {
 	}
 	undoCtx, cancel := detachedApplyContext(ctx)
 	defer cancel()
-	failed := a.runGuestNetworkRemoval(undoCtx, &run, user.ID)
+	job := a.startGuestJob(undoCtx, "guest_undo", run.Entries, "applied")
+	defer job.finish()
+	failed := a.runGuestNetworkRemoval(withJobStep(undoCtx, job), &run, user.ID)
 	if failed == "" {
 		run.Status = "undone"
 		run.Detail = ""
@@ -881,6 +888,7 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 		if entry.Status != "applied" {
 			continue
 		}
+		jobStep(ctx, entry.DeviceID, "Removing the guest network")
 		release, busy, lerr := claimDirectOp(ctx, a.db, entry.DeviceID, "guest_network")
 		if lerr != nil {
 			return entry.DeviceName + ": could not lock the device"
@@ -950,6 +958,7 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 			return entry.DeviceName + ": the guest label could not be cleared"
 		}
 		entry.Status = "ready"
+		jobDone(ctx, entry.DeviceID, "ok", "")
 	}
 	return ""
 }
@@ -1051,4 +1060,17 @@ func deviceReason(res operationResult) string {
 		text = text[:160]
 	}
 	return text
+}
+
+// startGuestJob records progress for the devices in one state. The run's own claim already
+// keeps two applies apart, so a running job never blocks here.
+func (a *app) startGuestJob(ctx context.Context, kind string, entries []guestDevicePlan, status string) *longJob {
+	var devices []jobDevice
+	for _, e := range entries {
+		if e.Status == status {
+			devices = append(devices, jobDevice{ID: e.DeviceID, Name: e.DeviceName})
+		}
+	}
+	job, _ := a.startLongJob(ctx, kind, "", devices)
+	return job
 }

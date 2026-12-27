@@ -530,6 +530,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	}
 	dctx, cancel := context.WithTimeout(ctx, usteerDeviceTimeout)
 	defer cancel()
+	jobStep(ctx, deviceID, "Connecting")
 
 	target, err := a.loadDeviceTarget(dctx, deviceID)
 	if err != nil {
@@ -551,6 +552,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		a.saveUsteerDeviceSetup(ctx, setup)
 		return setup, errors.New(setup.Detail)
 	}
+	jobStep(ctx, deviceID, "Installing and setting up usteer and nrsyncd")
 	op := usteerSetupOperation(usteerConfigValues(set), steerOnly...)
 	res := session.runWriteFixed(op)
 	if res.Status != "ok" {
@@ -570,6 +572,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	// nrsyncd comes from the server, so it installs without the feed when its
 	// dependencies are already on the device.
 	if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
+		jobStep(ctx, deviceID, "Installing nrsyncd")
 		installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
 		if !installed && reason == "" {
 			installed, reason = installPinnedNrsyncd(dctx, session)
@@ -603,6 +606,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		})
 		return setup, nil
 	}
+	jobStep(ctx, deviceID, "Checking the result")
 	if setup.ConfigApplied {
 		// Read back the live export as OpenManage's own change so the outside-change check
 		// never flags /etc/config/usteer drift on the next status poll.
@@ -797,10 +801,36 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	var failed []string
 	var notes []string
+	progress := make([]jobDevice, len(targets))
+	for i, d := range targets {
+		progress[i] = jobDevice{ID: d.ID, Name: d.Name}
+	}
+	job, err := a.startLongJob(r.Context(), "usteer_setup", in.DeviceID, progress)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	defer job.finish()
+	// Leaving the page must not cancel the work: keep the route's time limit only.
+	ctx, cancel := outlivingBrowser(r.Context())
+	defer cancel()
+	r = r.WithContext(ctx)
 	setups := make([]usteerDeviceSetup, len(targets))
 	errs := make([]error, len(targets))
 	eachInParallel(len(targets), func(i int) {
-		setups[i], errs[i] = a.setupOneUsteerDevice(r.Context(), targets[i].ID, targets[i].Name, ingestSourceManual, user.ID, set)
+		id := targets[i].ID
+		setups[i], errs[i] = a.setupOneUsteerDevice(withJobStep(ctx, job), id, targets[i].Name, ingestSourceManual, user.ID, set)
+		// Show each result as soon as its access point finishes.
+		switch {
+		case setups[i].NoWifiRadios:
+			job.done(id, "skipped", "No Wi-Fi radios.")
+		case in.ApplyWireless11k && (errs[i] == nil || usteerRunsDespite(setups[i])):
+			job.step(id, "Waiting to turn on 802.11k/v")
+		case errs[i] != nil:
+			job.done(id, "failed", setups[i].Detail)
+		default:
+			job.done(id, "ok", "")
+		}
 	})
 	// The 802.11k/v edits reload Wi-Fi, so they stay one access point at a time.
 	for i, d := range targets {
@@ -810,16 +840,24 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			failed = append(failed, d.Name)
-			if !(setup.Status == "partial" && setup.UsteerInstalled && setup.UsteerRunning && setup.ConfigApplied) {
+			if !usteerRunsDespite(setup) {
 				continue
 			}
 		}
 		if in.ApplyWireless11k {
+			job.step(d.ID, "Turning on 802.11k/v")
 			note, err := a.apply11kWirelessOptIn(r.Context(), d.ID, user.ID)
 			if err != nil {
 				failed = append(failed, d.Name)
+				job.done(d.ID, "failed", "Could not turn on 802.11k/v: "+err.Error())
+				continue
 			} else if note != "" {
 				notes = append(notes, d.Name+": "+note)
+			}
+			if setup.Status == "ok" {
+				job.done(d.ID, "ok", "")
+			} else {
+				job.done(d.ID, "failed", setup.Detail)
 			}
 		}
 	}
@@ -1148,4 +1186,9 @@ func (a *app) maybeRunUsteerAutoTune(ctx context.Context) {
 			log.Printf("usteer auto-tune step failed: %v", err)
 		}
 	}()
+}
+
+// usteerRunsDespite is a partly set up access point that still steers.
+func usteerRunsDespite(s usteerDeviceSetup) bool {
+	return s.Status == "partial" && s.UsteerInstalled && s.UsteerRunning && s.ConfigApplied
 }

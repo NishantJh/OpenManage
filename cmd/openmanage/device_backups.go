@@ -195,6 +195,11 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, backupOperations) {
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "backup", deviceID, "", "Reading the configuration")
+	if !tracked {
+		return
+	}
+	defer end()
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx, cancel := context.WithTimeout(r.Context(), backupJobTimeout)
 	defer cancel()

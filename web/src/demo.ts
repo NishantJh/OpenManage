@@ -2674,6 +2674,33 @@ if (demoStress) {
 // P18: one place shapes the demo profiles for every page. ?stress adds the 2 extra access points
 // (30-character names) to clients, usage, map, topology and guest Wi-Fi; ?empty empties every list.
 const demoHas = (k: string) => typeof location !== "undefined" && location.search.includes(k);
+// ?long_job shows the progress view of a long action midway (docs/dev/ui.md, "Waits").
+const demoLongJob = () => {
+  const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+  const job = demoHas("long_job")
+    ? {
+        id: "demo",
+        status: "running",
+        started_at: at(140),
+        devices: [
+          { id: "1", name: "Office AP", state: "ok", started_at: at(140), finished_at: at(92) },
+          {
+            id: "2",
+            name: "Living room AP",
+            state: "running",
+            step: "Installing and setting up usteer and nrsyncd",
+            started_at: at(92),
+          },
+          { id: "3", name: "Router", state: "waiting" },
+        ],
+      }
+    : null;
+  return {
+    now: at(0),
+    job,
+    usual: demoHas("long_job") ? { runs: 8, low_seconds: 40, high_seconds: 55 } : null,
+  };
+};
 const firmwareSettings: T.FirmwareSettings = {
   build_server_enabled: !demoHas("fw-off"),
   build_server_url: "https://sysupgrade.openwrt.org",
@@ -7905,6 +7932,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.SmartHomeApplyResult,
     ];
   }
+  if (p === "/api/long-jobs") return [200, demoLongJob()];
   if (p === "/api/wifi/usteer") {
     if (method === "PUT" && body) {
       const hardKick = Boolean(body.hard_kick);

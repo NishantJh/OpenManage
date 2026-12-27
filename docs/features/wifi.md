@@ -28,6 +28,7 @@ Advice never works against itself: an access point that devices should move to i
    If only `nrsyncd` is missing and `umdns` and `iwinfo` are installed, the device does not use its package feed: OpenManage sends `nrsyncd`.
    Devices are set up side by side, each with its own time limit. `nrsyncd` starts only when every enabled Wi-Fi network is broadcasting; if one is not (for example it is on a switched-off radio), the device shows the counts and the network names, and nothing waits for it.
    **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
+   While it applies, each access point shows its step, result and time taken, with the usual time once OpenManage has three earlier runs. You can leave the page and come back. Mesh links, guest networks, speed tests, backups and package installs show the same view.
 
 ## Networks that must not roam
 

@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { apiJSON } from "../api";
@@ -110,6 +111,7 @@ export default function FeedInstallCard({
                 Install
               </Button>
             </div>
+            <LongJobProgress kind="feed_install" target={device.id} active={busy} />
           </>
         )}
       </div>

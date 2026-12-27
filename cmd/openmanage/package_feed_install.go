@@ -76,6 +76,11 @@ func (a *app) installFeedPackages(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "feed_install", deviceID, target.Name, "Installing packages")
+	if !tracked {
+		return
+	}
+	defer end()
 	releaseOp, claimed := a.claimOpsOrReply(w, r, "feed_package", deviceID)
 	if !claimed {
 		return

@@ -27,6 +27,7 @@ var permissions = map[string][]string{
 	"manage_own_two_step":                       rolesAll,
 	"revoke_api_token":                          rolesAdmin,
 	"view_own_two_step":                         rolesAll,
+	"view_long_jobs":                            rolesAll,
 	"add_calibration":                           rolesOperate,
 	"adopt_shared_setting":                      rolesAdmin,
 	"advance_firmware_rollout":                  rolesAdmin,

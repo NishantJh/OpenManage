@@ -135,3 +135,7 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 - Apply suggestion: `POST /api/wifi/usteer/tune/apply` decodes only `setting`, `new_value`, `reason` (unknown fields rejected); the UI must not post the whole suggestion.
 - 7c: one opt-in switch for usteer. Not built.
 - Non-goals: 2.4 GHz channel changes, channel width, transmit power auto-tuning (except the advisor power step), per-client steering, any device that is not an enrolled AP.
+
+## Progress while applying
+
+Apply to APs records a `long_jobs` row with one entry per access point and its current step. `LongJobProgress` reads it, so the view survives a reload.
