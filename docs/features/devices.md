@@ -46,3 +46,5 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 - **Status** and **Tools** tabs show in both modes. A **Degraded** device says its read-only checks failed; run a check for details.
 
 Design notes: ../dev/device-data.md
+
+The device **Health** card shows processor, memory, storage and, when the device has a sensor, its hottest temperature in °C (red from 80 °C). A device with no sensor shows no temperature tile. Run a check to read it.

@@ -8,6 +8,8 @@ export type HealthNumbers = {
   processor: number | null;
   memory: number | null;
   storage: number | null;
+  // Hottest sensor in °C, or null when the device reports none (no thermal zone or hwmon sensor).
+  temperature: number | null;
 };
 
 const percent = (value: number | undefined) =>
@@ -53,5 +55,9 @@ export function healthNumbers(detail?: HealthDetail | null): HealthNumbers {
     processor: load !== undefined && cores > 0 ? percent((load / cores) * 100) : null,
     memory: detail?.mem_total_kb ? percent(detail.mem_used_percent) : null,
     storage: percent(detail?.overlay?.used_percent ?? detail?.tmp?.used_percent),
+    temperature:
+      detail?.temperature_c !== undefined && Number.isFinite(detail.temperature_c)
+        ? Math.round(detail.temperature_c)
+        : null,
   };
 }

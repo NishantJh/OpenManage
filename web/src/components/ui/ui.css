@@ -3191,8 +3191,11 @@ details.table-card > .ui-table-wrap {
 /* Health: three big numbers from the last check, then the stored check count. */
 .ui-health-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   gap: 10px;
+}
+.ui-health-hot b {
+  color: var(--danger, #c0392b);
 }
 .ui-health-tile {
   display: grid;

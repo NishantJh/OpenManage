@@ -4,6 +4,7 @@ import { healthNumbers } from "./deviceHealth";
 import { Button, Card, timeAgo } from "./ui";
 
 const show = (value: number | null) => (value === null ? "—" : value + "%");
+const HOT_C = 80; // matches the server warning in device_health_detail.go
 
 // The device Health card: three numbers from the last health check this session, plus the stored
 // check history count. The processor, memory and storage values are not yet exposed by the store
@@ -41,6 +42,14 @@ export default function DeviceHealthCard({
             <small>{label}</small>
           </div>
         ))}
+        {numbers.temperature !== null && (
+          <div
+            className={"ui-health-tile" + (numbers.temperature >= HOT_C ? " ui-health-hot" : "")}
+          >
+            <b className="num">{numbers.temperature} °C</b>
+            <small>Temperature</small>
+          </div>
+        )}
       </div>
       <div className="ui-health-foot">
         <span>{checks.length ? "Checks, last 24 hours" : "No checks recorded yet."}</span>

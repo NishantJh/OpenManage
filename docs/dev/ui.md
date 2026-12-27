@@ -267,7 +267,7 @@ The PR body carries the element checklist, the layout guard result, a manual key
 | UX12 | Wording and card-heading pass on pages the layout guard has not checked | Listed open in the v3 plan; not verified |
 | Map | Icon tool rail and "Weak Wi-Fi in the corner" suggestion card | New backend data |
 | Wi-Fi | "Air around you" channel chart | Stored channel scans |
-| Device | Health numbers (processor, memory, storage) and uptime | Stored-health read route; uptime is not stored |
+| Device | Health numbers (processor, memory, storage, temperature when a sensor exists) and uptime | Stored-health read route; uptime is not stored |
 | Device | Software tab | Not built |
 | Mockups | Usage, Connections, Roaming, Addresses, Updates, Guest Wi-Fi, Activity | Designs. Until then use before | after |
 
