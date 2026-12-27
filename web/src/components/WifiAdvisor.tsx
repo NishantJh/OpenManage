@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { focusAttr } from "../focus";
 import {
   BrandBadge,
@@ -315,6 +316,7 @@ function SyncSetup({ onDone }: { onDone: () => void }) {
           {off ? "Turn on phone guiding and set up" : "Set up neighbour sharing"}
         </Button>
       </div>
+      <LongJobProgress kind="usteer_setup" active={busy} />
     </>
   );
 }
