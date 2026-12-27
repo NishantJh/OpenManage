@@ -54,11 +54,11 @@ type rawRoamEvent struct {
 }
 
 // roamingRoams are the moves that count for bounce findings.
-func roamingRoams(sorted []rawRoamEvent) []advisorRoam {
+func roamingRoams(clientID string, sorted []rawRoamEvent) []advisorRoam {
 	out := []advisorRoam{}
 	for _, e := range sorted {
 		if e.Kind == "roam" && e.FromID != "" && e.ToID != "" && !e.NoRoam {
-			out = append(out, advisorRoam{From: e.FromID, To: e.ToID, At: e.At})
+			out = append(out, advisorRoam{ClientID: clientID, From: e.FromID, To: e.ToID, At: e.At})
 		}
 	}
 	return out
@@ -174,7 +174,7 @@ func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays 
 		WindowDays:    windowDays,
 		RoamCount:     len(advisorRoams),
 		RoamsPerDay:   roamsPerDay,
-		PingPongCount: learnedBounces(roamingRoams(sorted), map[string]string{clientID: clientType}),
+		PingPongCount: learnedBounces(roamingRoams(clientID, sorted), map[string]string{clientID: clientType}),
 		Drops:         countDrops(diagEvents, since),
 		TimeOnAP:      timeOnAP,
 		Roams:         roams,

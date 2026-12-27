@@ -31,10 +31,10 @@ func TestRoamingFindingsSkipExcludedNetwork(t *testing.T) {
 	for h := 1; h <= 3; h++ {
 		at := now.Add(-time.Duration(h) * time.Hour)
 		for range 2 {
-			if err := a.applySignalPoll(ctx, ids["AP1"], []signalObs{{MAC: p.MAC, SSID: "Guest", Signal: -82, Connected: true}}, at); err != nil {
+			if err := a.applySignalPoll(ctx, ids["AP1"], []signalObs{{MAC: p.MAC, SSID: "Guest", Signal: -82, Connected: true, Source: "hostapd"}}, at); err != nil {
 				t.Fatal(err)
 			}
-			if err := a.applySignalPoll(ctx, ids["AP2"], []signalObs{{MAC: p.MAC, Signal: -55}}, at); err != nil {
+			if err := a.applySignalPoll(ctx, ids["AP2"], []signalObs{{MAC: p.MAC, Signal: -55, Source: "usteer"}}, at); err != nil {
 				t.Fatal(err)
 			}
 		}
