@@ -608,8 +608,8 @@ export default function Home({
                         </span>
                         <span className="home-dev-name">
                           <b title={d.name}>{d.name}</b>
-                          <small className="ui-device-sub" title={d.model || undefined}>
-                            <span>
+                          <small className="ui-device-sub">
+                            <span title={d.model || undefined}>
                               {d.model || (d.role === "router" ? "Router" : "Access point")}
                             </span>
                             <DeviceTemp device={d} />

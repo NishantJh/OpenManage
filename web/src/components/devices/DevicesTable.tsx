@@ -240,7 +240,7 @@ export default function DevicesTable({
                   <span>
                     <b>{d.name}</b>
                     <small className="ui-device-sub">
-                      <span>{d.model || "Model not set"}</span>
+                      <span title={d.model || undefined}>{d.model || "Model not set"}</span>
                       <DeviceTemp device={d} />
                     </small>
                   </span>
