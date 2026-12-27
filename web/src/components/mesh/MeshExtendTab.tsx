@@ -1,3 +1,4 @@
+import { statusText, statusTone } from "../../deviceStatus";
 import { useEffect, useState } from "react";
 import { Cable, Network, Radio, Router, Wifi } from "lucide-react";
 import type { Device, RoamingReport, Role } from "../../types";
@@ -258,9 +259,7 @@ export default function MeshExtendTab({
               key: "status",
               label: "Status",
               render: (d: Device) => (
-                <StatusPill tone={d.status === "online" ? "ok" : "warn"}>
-                  {d.status === "online" ? "Online" : "Offline"}
-                </StatusPill>
+                <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
               ),
             },
           ],
