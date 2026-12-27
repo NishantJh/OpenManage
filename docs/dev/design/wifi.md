@@ -77,6 +77,18 @@ The DFS gate `dfsUnlocked` is open. Regulatory design and India detail are in [d
 
 Client makers come from the bundled IEEE OUI database (`oui.go`, `oui_data.tsv.gz`: MA-L, MA-M and MA-S, no network call). The server resolves the maker from the sealed full MAC when the key is available, so MA-M and MA-S prefixes work, and falls back to the masked hint and a clear device name. The server returns a short maker name; `BrandBadge` shows the brand logo for common makers and a neutral initial badge for unknown ones. The same maker and badge appear on Wi-Fi clients, Home connected devices, device pages, Usage, the Map device list, the topology graph, IPAM holders and the ping sweep.
 
+### Networks marked "Never add roaming" (`wifi_roaming_excluded`)
+
+Every roaming finding, count and writer obeys the mark:
+
+- Poll rows keep the network name (`ssid` on state, events and hourly signal). `loadRoamSkip` (`roaming_skip.go`) says which client hours and roams are on a marked network; rows without a name count as the client's current network.
+- The advisor's roaming rules run on `Input.RoamingOnly()` (sticky, overlap, ping-pong, device types, learned settings, usteer auto-tune). Coverage, channel and radar rules use everything.
+- Per-client diagnosis, the digest's Wi-Fi trouble list, the Wi-Fi score's ping-pong and the Roams tab skip the same rows.
+- The roaming check drops the network's issues. Setup, roaming profile and the 802.11k/v opt-in leave it alone.
+- usteer setup writes `ssid_list` with the other networks (and `om_ssid_list=1`, so only a list OpenManage wrote is removed later).
+
+Neighbour report sync is reported as not running only when every access point's stored fact says so; never read means no claim.
+
 ### Room calibration (R6)
 
 An admin or operator calibrates a tracked device heard by two or more APs while standing in a room. Three samples make a room Ready. Samples are stored as fingerprints in `wifi_room_samples` with no MAC, at most 30 per room. A match needs 3 fingerprints per room, at most 9 dB distance and a 2 dB margin. A manual room pin wins over calibration. The UI is on the map page ([map.md](map.md)).
@@ -99,7 +111,7 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 `WhyDrawer` (Wi-Fi & mesh > Clients > **Why?**) opens `DeviceDetailDrawer`: Signal, Roams, Data, Why & health tabs. Drawer on desktop, bottom sheet on phone. All reads come from the store, with a 60 s browser cache per client and tab, and no new poll or device read.
 
 - **Signal**: `GET /api/wifi-clients/{id}/signal?range=24h|7d` (`client_signal.go`) merges `wifi_signal_hourly` into at most 168 hourly points (median dBm from the histogram, min and max, link rate, retry %). Simple shows a sentence and band. Expert adds the chart and numbers.
-- **Roams**: `GET /api/wifi-clients/{id}/roams` (`client_roams.go`) returns the newest 50 roams from `wifi_client_events` inside `roam_history_days`, roams per day, ping-pong count, time on each AP. Excluded clients (`wifi_roaming_excluded`) show a notice.
+- **Roams**: `GET /api/wifi-clients/{id}/roams` (`client_roams.go`) returns the newest 50 roams from `wifi_client_events` inside `roam_history_days`, roams per day, ping-pong count, time on each AP. Clients now on a marked network show a notice and no bounces.
 - **Data**: `GET /api/wifi-clients/{id}/usage?days=7|30` (`client_usage_daily.go`) sums `usage_client_hourly` or `usage_device_hourly` into at most 30 days. Without nlbwmon the tab says so and links to Usage.
 - **Sites** (B4): opt-in `site_history_enabled` (Settings > General > Sites visited, default off). `GET /api/wifi-clients/{id}/sites` reads `usage_site_daily` (main domain only, HMAC client key, top 20 per device per day, 14 days, 5,000-row cap) and needs `get_client_usage`. Per-device exclude in `usage_site_excluded`; `DELETE /api/usage/sites` clears all. Rows are folded from the existing flows read, never an extra poll.
 - Build screenshots: `designs/ui-v3/device-detail/`. Lab UI run open for Sites.

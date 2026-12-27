@@ -176,6 +176,7 @@ type scoreEvent struct {
 	From     string
 	To       string
 	At       time.Time
+	NoRoam   bool
 }
 
 func scoreDay(t time.Time) time.Time {
@@ -293,7 +294,7 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 		if !isMobileClientType(types[client]) {
 			var roams []advisorRoam
 			for _, e := range list {
-				if e.Kind == "roam" && e.From != "" && e.To != "" {
+				if e.Kind == "roam" && e.From != "" && e.To != "" && !e.NoRoam {
 					roams = append(roams, advisorRoam{From: e.From, To: e.To, At: e.At})
 				}
 			}
@@ -441,6 +442,12 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the roaming history")
 		return
 	}
+	skip, err := a.loadRoamSkip(r.Context(), from)
+	if err != nil {
+		eventRows.Close()
+		writeError(w, http.StatusInternalServerError, "could not read the roaming history")
+		return
+	}
 	var events []scoreEvent
 	for eventRows.Next() {
 		var e scoreEvent
@@ -449,6 +456,7 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not read the roaming history")
 			return
 		}
+		e.NoRoam = skip.event(e.ClientID, e.At)
 		events = append(events, e)
 	}
 	eventRows.Close()

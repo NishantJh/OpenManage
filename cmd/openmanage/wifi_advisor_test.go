@@ -421,6 +421,7 @@ func TestAdvisorSuggestionsNeverHaveNullArrays(t *testing.T) {
 	in := advisorInput{
 		Devices:     []roamingDevice{{ID: "d1", Name: "A", Cfg: cfg()}, {ID: "d2", Name: "B", Cfg: cfg()}},
 		DeviceNames: map[string]string{"d1": "A", "d2": "B"},
+		NeighSync:   map[string]bool{"d1": false, "d2": false},
 	}
 	rep := analyzeAdvisor(in, advBase)
 	found := false

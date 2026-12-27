@@ -48,6 +48,7 @@ type diagHour struct {
 	DeviceID string
 	Hour     time.Time
 	Stats    hourSummary
+	NoRoam   bool // on a network marked "Never add roaming"
 }
 
 type diagInput struct {
@@ -77,6 +78,7 @@ func diagnoseClient(in diagInput, now time.Time) []diagVerdict {
 	out := []diagVerdict{}
 
 	hours := map[time.Time]map[string]hourSummary{}
+	noRoam := map[time.Time]bool{}
 	for _, h := range in.Hours {
 		if h.Hour.Before(from) {
 			continue
@@ -85,9 +87,15 @@ func diagnoseClient(in diagInput, now time.Time) []diagVerdict {
 			hours[h.Hour] = map[string]hourSummary{}
 		}
 		hours[h.Hour][h.DeviceID] = h.Stats
+		if h.NoRoam {
+			noRoam[h.Hour] = true
+		}
 	}
 	farHours := 0
-	for _, byAP := range hours {
+	for hour, byAP := range hours {
+		if noRoam[hour] {
+			continue
+		}
 		if _, _, _, _, ok := stickyHour(byAP); ok {
 			farHours++
 		}
@@ -223,6 +231,10 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 	}
 
 	from := now.Add(-7 * 24 * time.Hour)
+	skip, err := a.loadRoamSkip(ctx, from)
+	if err != nil {
+		return d, http.StatusInternalServerError, "could not read the client's signal history"
+	}
 	hrows, err := a.db.Query(ctx, `SELECT device_id::text, hour, samples, connected_samples,
 			min_dbm, max_dbm, histogram
 		FROM wifi_signal_hourly
@@ -244,7 +256,7 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 		for i := 0; i < len(hist) && i < signalBins; i++ {
 			st.Hist[i] = int(hist[i])
 		}
-		hours = append(hours, diagHour{DeviceID: deviceID, Hour: hour, Stats: st.summary()})
+		hours = append(hours, diagHour{DeviceID: deviceID, Hour: hour, Stats: st.summary(), NoRoam: skip.hour(id, hour)})
 	}
 	hrows.Close()
 	if err := hrows.Err(); err != nil {
@@ -265,6 +277,7 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 			erows.Close()
 			return d, http.StatusInternalServerError, "could not read the client's event history"
 		}
+		e.NoRoam = skip.event(id, e.At)
 		events = append(events, e)
 	}
 	erows.Close()
@@ -303,16 +316,17 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 }
 
 type diagEvent struct {
-	Kind string
-	From string
-	To   string
-	At   time.Time
+	Kind   string
+	From   string
+	To     string
+	At     time.Time
+	NoRoam bool
 }
 
 func diagRoams(events []diagEvent, since time.Time) []advisorRoam {
 	out := []advisorRoam{}
 	for _, e := range events {
-		if e.Kind != "roam" || e.At.Before(since) || e.From == "" || e.To == "" {
+		if e.Kind != "roam" || e.At.Before(since) || e.From == "" || e.To == "" || e.NoRoam {
 			continue
 		}
 		out = append(out, advisorRoam{From: e.From, To: e.To, At: e.At})

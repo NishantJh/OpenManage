@@ -215,6 +215,12 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	in.WifiAbsent = a.deviceWifiAbsent(ctx, id)
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
+		return
+	}
+	in.NoRoam = excluded
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
@@ -561,6 +567,11 @@ func (a *app) setupLeftovers(ctx context.Context, deviceID, role string, in setu
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	in.WifiAbsent = a.deviceWifiAbsent(ctx, deviceID)
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		return nil, "could not read the excluded networks"
+	}
+	in.NoRoam = excluded
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}

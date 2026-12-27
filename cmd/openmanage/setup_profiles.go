@@ -52,28 +52,29 @@ type setupPlan struct {
 
 // setupAnswers holds what the person typed. There is no password field on purpose.
 type setupAnswers struct {
-	Country       string `json:"country"`
-	SSID          string `json:"ssid"`
-	Name          string `json:"name"`           // hostname and room label
-	Timezone      string `json:"timezone"`       // POSIX zone string
-	ZoneName      string `json:"zone_name"`      // for example Europe/London
-	Address       string `json:"address"`        // management or LAN address from the IPAM plan
-	GatewayDNS    string `json:"gateway_dns"`    // the router's address, for an access point
-	Channel24     string `json:"channel_24"`     // optional override of the 2.4 GHz channel
-	Channel5      string `json:"channel_5"`      // optional override of the 5 GHz channel
-	SecondAPNear  bool   `json:"second_ap_near"` // another AP can be heard: use 40 MHz on 5 GHz
-	WANType       string `json:"wan_type"`       // router: dhcp, pppoe or static
-	WANUsername   string `json:"wan_username"`   // router, PPPoE: the login name; the password is sealed
-	LANNetmask    string `json:"lan_netmask"`
-	DHCPStart     string `json:"dhcp_start"`
-	DHCPLimit     string `json:"dhcp_limit"`
-	CPUCores      int    `json:"cpu_cores"`      // router: from stored facts
-	SQMChosen     bool   `json:"sqm_chosen"`     // router: keeps flow offloading off
-	FullWpad      bool   `json:"full_wpad"`      // wpad supports 11k/11v/11r
-	Mesh          bool   `json:"mesh"`           // this AP will join a mesh; all nodes need one full wpad
-	UplinkInWAN   bool   `json:"uplink_in_wan"`  // an AP cabled into its WAN port
-	UplinkChecked bool   `json:"uplink_checked"` // false: the check has not been made
-	WifiAbsent    bool   `json:"-"`              // the user hides Wi-Fi for this device; set from the device row
+	Country       string          `json:"country"`
+	SSID          string          `json:"ssid"`
+	Name          string          `json:"name"`           // hostname and room label
+	Timezone      string          `json:"timezone"`       // POSIX zone string
+	ZoneName      string          `json:"zone_name"`      // for example Europe/London
+	Address       string          `json:"address"`        // management or LAN address from the IPAM plan
+	GatewayDNS    string          `json:"gateway_dns"`    // the router's address, for an access point
+	Channel24     string          `json:"channel_24"`     // optional override of the 2.4 GHz channel
+	Channel5      string          `json:"channel_5"`      // optional override of the 5 GHz channel
+	SecondAPNear  bool            `json:"second_ap_near"` // another AP can be heard: use 40 MHz on 5 GHz
+	WANType       string          `json:"wan_type"`       // router: dhcp, pppoe or static
+	WANUsername   string          `json:"wan_username"`   // router, PPPoE: the login name; the password is sealed
+	LANNetmask    string          `json:"lan_netmask"`
+	DHCPStart     string          `json:"dhcp_start"`
+	DHCPLimit     string          `json:"dhcp_limit"`
+	CPUCores      int             `json:"cpu_cores"`      // router: from stored facts
+	SQMChosen     bool            `json:"sqm_chosen"`     // router: keeps flow offloading off
+	FullWpad      bool            `json:"full_wpad"`      // wpad supports 11k/11v/11r
+	Mesh          bool            `json:"mesh"`           // this AP will join a mesh; all nodes need one full wpad
+	UplinkInWAN   bool            `json:"uplink_in_wan"`  // an AP cabled into its WAN port
+	UplinkChecked bool            `json:"uplink_checked"` // false: the check has not been made
+	WifiAbsent    bool            `json:"-"`              // the user hides Wi-Fi for this device; set from the device row
+	NoRoam        map[string]bool `json:"-"`              // networks marked "Never add roaming"
 }
 
 // wifiPlanned says whether setup may touch Wi-Fi at all. It does not when the user marked the device
@@ -339,6 +340,13 @@ func (b *planBuilder) roaming(in setupAnswers) {
 		p := "wireless." + name + "."
 		if b.plan.Mode == setupAdopt && b.cfg[p+"disabled"] == "1" {
 			continue // a network someone switched off stays untouched
+		}
+		ssid := b.cfg[p+"ssid"]
+		if b.plan.Mode != setupAdopt && in.SSID != "" {
+			ssid = in.SSID // a fresh device is renamed to this first
+		}
+		if in.NoRoam[ssid] {
+			continue
 		}
 		g := "Wi-Fi network " + name
 		b.set(g, "Neighbour reports (11k)", p+"ieee80211k", "1", "Helps phones pick a better access point.")
