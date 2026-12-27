@@ -392,9 +392,9 @@ func nrsyncdWaitWords(out string) string {
 	}
 	msg := "nrsyncd only starts when every enabled Wi-Fi network is broadcasting (enabled: " + want + ", broadcasting: " + up + ")."
 	if len(off) > 0 {
-		msg += " Not broadcasting: " + strings.Join(off, ", ") + ". Fix it or turn it off, then retry."
+		msg += " Not broadcasting: " + strings.Join(off, ", ") + ". Fix it or turn it off, then retry. A 5 GHz radio on a DFS channel is silent for 1 to 10 minutes while it checks for radar; refresh after that."
 	} else {
-		msg += " Fix or turn off the network that is not broadcasting, then retry."
+		msg += " Fix or turn off the network that is not broadcasting, then retry. A 5 GHz radio on a DFS channel is silent for 1 to 10 minutes while it checks for radar; refresh after that."
 	}
 	return msg
 }

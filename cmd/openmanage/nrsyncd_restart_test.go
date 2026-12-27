@@ -51,7 +51,7 @@ esac
 	if time.Since(start) > 10*time.Second {
 		t.Fatal("restart waited for nrsyncd")
 	}
-	want := "nrsyncd only starts when every enabled Wi-Fi network is broadcasting (enabled: 3, broadcasting: 1). Not broadcasting: Guest Wi-Fi, IoT (its radio is off). Fix it or turn it off, then retry."
+	want := "nrsyncd only starts when every enabled Wi-Fi network is broadcasting (enabled: 3, broadcasting: 1). Not broadcasting: Guest Wi-Fi, IoT (its radio is off). Fix it or turn it off, then retry. A 5 GHz radio on a DFS channel is silent for 1 to 10 minutes while it checks for radar; refresh after that."
 	if got := nrsyncdWaitWords(string(out)); got != want {
 		t.Fatalf("got %q from %q", got, out)
 	}
