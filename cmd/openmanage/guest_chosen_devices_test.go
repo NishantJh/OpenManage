@@ -118,3 +118,17 @@ func TestRadarWaitIsNotAFault(t *testing.T) {
 		t.Fatalf("a wait that never ends is a fault, got %q", got)
 	}
 }
+
+func TestUnmatchableNamesAreUnknown(t *testing.T) {
+	t.Parallel()
+	cfg := mkCfg(map[string]string{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
+		"wireless.@wifi-iface[0]": "wifi-iface", "wireless.@wifi-iface[0].device": "radio0", "wireless.@wifi-iface[0].ssid": "Home",
+	})
+	if off := offAirNetworks(cfg, "", nil); len(off) != 0 {
+		t.Fatalf("anonymous section flagged: %+v", off)
+	}
+	if _, ok := onAirSections("@@ wifi\n" + `{"radio0":{"interfaces":[{"ifname":"phy0-ap0"}]}}`); ok {
+		t.Fatal("a status without section names must mean unknown")
+	}
+}

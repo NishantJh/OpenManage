@@ -139,7 +139,9 @@ func offAirNetworks(cfg uciConfig, broadcasting string, scheduled map[string]boo
 		expected := 0
 		for _, section := range uciSections(cfg, "wireless", "wifi-iface") {
 			p := "wireless." + section + "."
-			if cfg[p+"device"] != r.Radio || cfg[p+"disabled"] == "1" || (cfg[p+"mode"] != "" && cfg[p+"mode"] != "ap") || scheduled[cfg[p+"ssid"]] {
+			// An anonymous section has another name on the device than in the export, so it
+			// cannot be matched: unknown.
+			if strings.HasPrefix(section, "@") || cfg[p+"device"] != r.Radio || cfg[p+"disabled"] == "1" || (cfg[p+"mode"] != "" && cfg[p+"mode"] != "ap") || scheduled[cfg[p+"ssid"]] {
 				continue
 			}
 			expected++

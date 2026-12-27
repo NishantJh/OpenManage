@@ -118,13 +118,17 @@ func parseSectionIfnames(lines []string) map[string]string {
 	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) != nil {
 		return nil
 	}
-	out := map[string]string{}
+	out, unnamed := map[string]string{}, false
 	for _, v := range raw {
 		for _, i := range v.Interfaces {
+			unnamed = unnamed || (i.Section == "" && i.Ifname != "")
 			if i.Section != "" && acIfaceName.MatchString(i.Ifname) {
 				out[i.Section] = i.Ifname
 			}
 		}
+	}
+	if len(out) == 0 && unnamed {
+		return nil // this build does not name the sections: unknown, not "off"
 	}
 	return out
 }
