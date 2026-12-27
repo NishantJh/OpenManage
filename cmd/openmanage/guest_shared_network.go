@@ -81,6 +81,8 @@ type guestDevicePlan struct {
 	Reason     string           `json:"reason,omitempty"`
 	Detail     string           `json:"detail,omitempty"`
 	Radios     []guestRadioPlan `json:"radios"`
+	// OffAir names the bands where a live guest network was not broadcasting at the last read.
+	OffAir []string `json:"off_air,omitempty"`
 }
 
 type guestNetworkRun struct {
@@ -102,9 +104,11 @@ type guestNetworkRun struct {
 const guestNetworkRunColumns = `id, status, ssid, entries, detail, created_at, started_at, finished_at, undone`
 
 func guestSummary(entries []guestDevicePlan) string {
-	ready, skipped := 0, 0
+	ready, skipped, applied := 0, 0, 0
 	for _, e := range entries {
 		switch e.Status {
+		case "applied":
+			applied++
 		case "ready":
 			ready++
 		case "skipped":
@@ -113,6 +117,9 @@ func guestSummary(entries []guestDevicePlan) string {
 	}
 	if len(entries) == 0 {
 		return ""
+	}
+	if applied > 0 {
+		return "On " + plural(applied, "device", "devices")
 	}
 	return plural(ready, "device changes", "devices change") + ", " + plural(skipped, "already matches", "already match")
 }
@@ -319,6 +326,33 @@ func guestValuesMatch(output, ssid string) bool {
 		return v
 	}
 	return str("ssid") == ssid && str("network") == "lan" && str("isolate") == "1"
+}
+
+// guestNotBroadcasting returns why the new guest network is not on the air on every planned
+// radio, or "". A radio still in its radar check (DFS) counts: it starts by itself.
+func guestNotBroadcasting(h applyHealth, ssid string, radios []guestRadioPlan) string {
+	var off []string
+	for _, r := range radios {
+		iface := h.SectionIface[r.Section]
+		if st := h.HostapdState["hostapd."+iface]; st != "ENABLED" && !inRadarCheck(h, r.Radio) {
+			off = append(off, bandLabel(r.Band))
+		}
+	}
+	if len(off) == 0 {
+		return ""
+	}
+	return ssid + " did not start broadcasting on " + strings.Join(off, " and ")
+}
+
+// inRadarCheck says whether any interface of the radio is in the DFS channel availability
+// check. The other networks on that radio get no hostapd object until it ends.
+func inRadarCheck(h applyHealth, radio string) bool {
+	for _, iface := range h.RadioIfaces[radio] {
+		if h.HostapdState["hostapd."+iface] == "DFS" {
+			return true
+		}
+	}
+	return false
 }
 
 // guestSectionPresent: a missing section answers `ubus call uci get` with exit 0 and no values,
@@ -721,6 +755,7 @@ func (a *app) runGuestOnDevice(ctx context.Context, ssid, passphrase string, ent
 		GrantFailMsg: "could not grant access to the Wi-Fi settings; nothing was applied",
 		Open:         deps.open,
 		Stage:        func(rpcID string) string { return guestNetworkStage(session, rpcID, ssid, passphrase, entry.Radios) },
+		Require:      func(after applyHealth) string { return guestNotBroadcasting(after, ssid, entry.Radios) },
 		Verify: func(verify *deviceSession, _ time.Time) string {
 			if !guestReadBackMatches(verify, ssid, entry.Radios) {
 				return "the new guest network did not read back"
@@ -1035,7 +1070,31 @@ func (a *app) listGuestNetworkRuns(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	off, err := a.networksOffAir(r.Context(), time.Now())
+	if err != nil {
+		log.Printf("guest network: could not read what is broadcasting")
+	}
+	markOffAir(runs, off)
 	writeJSON(w, http.StatusOK, runs)
+}
+
+// markOffAir adds the bands that are not broadcasting to the live run's devices.
+func markOffAir(runs []guestNetworkRun, off []offAir) {
+	for i := range runs {
+		if !runs[i].CanUndo {
+			continue
+		}
+		for j := range runs[i].Entries {
+			e := &runs[i].Entries[j]
+			for _, o := range off {
+				for _, rad := range e.Radios {
+					if o.DeviceID == e.DeviceID && o.Section == rad.Section {
+						e.OffAir = append(e.OffAir, bandLabel(rad.Band))
+					}
+				}
+			}
+		}
+	}
 }
 
 // deviceReason is a short, single-line reason for a failed device command: the device's

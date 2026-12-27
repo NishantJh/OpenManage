@@ -973,6 +973,7 @@ export type GuestNetworkDevicePlan = {
   reason?: string;
   detail?: string;
   radios: GuestNetworkRadioPlan[];
+  off_air?: string[];
 };
 export type GuestNetworkRun = {
   id: number;
@@ -2382,7 +2383,7 @@ export type AttentionItem = {
     to?: string;
     figures?: { label: string; value: number; unit?: string }[];
   };
-  action: { kind: "navigate" | "preview"; path: string; label?: string };
+  action: { kind: "navigate" | "preview" | "repair"; path: string; label?: string; radio?: string };
   since: string;
   dismissible: boolean;
   ask?: ConnectionAsk;

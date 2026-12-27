@@ -14,6 +14,7 @@ import {
   TextInput,
   useConfirm,
   Loading,
+  StatusPill,
 } from "../ui";
 
 // Shared guest network (E5, docs/guest-wi-fi.md). A guest SSID on the home LAN with client
@@ -68,13 +69,13 @@ export default function SharedGuestNetwork({
     };
   }, [isAdmin, loadRuns]);
 
-  // Pre-tick the devices that can broadcast the guest network, so Plan is not disabled with no
-  // explanation on first visit. The user can untick any of them.
+  // The user picks each device: a guest network goes only where it was asked for. With one
+  // device there is nothing to choose, so it starts ticked.
   useEffect(() => {
     if (seeded.current) return;
     const ids = devices.filter((d) => d.status !== "unknown").map((d) => d.id);
     if (ids.length) {
-      setSelected(new Set(ids));
+      if (ids.length === 1) setSelected(new Set(ids));
       seeded.current = true;
     }
   }, [devices]);
@@ -123,7 +124,11 @@ export default function SharedGuestNetwork({
       // is enabled without a page reload.
       void loadRuns();
       if (run.status === "applied") {
-        setNotice({ tone: "ok", text: "The guest network " + run.ssid + " is on every device." });
+        const on = run.entries.filter((e) => e.status === "applied").map((e) => e.device_name);
+        setNotice({
+          tone: "ok",
+          text: "The guest network " + run.ssid + " is broadcasting on " + on.join(", ") + ".",
+        });
       } else {
         setNotice({
           tone: "error",
@@ -227,6 +232,9 @@ export default function SharedGuestNetwork({
                     .map((r) => (r.band === "2g" ? "2.4" : r.band === "5g" ? "5" : "6") + " GHz")
                     .join(" · ")}
                 </small>
+                {e.off_air?.length ? (
+                  <StatusPill tone="warn">Not broadcasting on {e.off_air.join(", ")}</StatusPill>
+                ) : null}
               </div>
             ))}
           {inEffect.status === "partial" && inEffect.detail && (

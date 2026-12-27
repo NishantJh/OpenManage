@@ -125,6 +125,8 @@ type app struct {
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
 	// guestNetworkDeps replaces the device-side effects of a shared guest network run; tests set it.
+	repair           repairTries
+	repairPollEvery  time.Duration
 	guestNetworkDeps func(ctx context.Context, deviceID string) guestNetworkDeps
 	// digestSend replaces alert delivery in tests; nil means sendAlert.
 	digestTries digestAttempts
@@ -522,6 +524,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
 	handle("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
 	handle("GET /api/guest-wifi", a.listGuestWifiGroups)
+	handle("GET /api/wifi-repair/settings", a.getWifiRepairSettings)
+	handle("PUT /api/wifi-repair/settings", a.putWifiRepairSettings)
+	handle("GET /api/devices/{id}/wifi-repair", a.previewWifiRepair)
+	handleLong("POST /api/devices/{id}/wifi-repair", 2*repairVerifyFor+time.Minute, a.postWifiRepair)
 	handle("POST /api/guest-wifi/shared", a.previewGuestNetwork)
 	handle("GET /api/guest-wifi/shared/runs", a.listGuestNetworkRuns)
 	handleLong("POST /api/guest-wifi/shared/{run}/apply", guestNetworkApplyTimeout, a.applyGuestNetwork)

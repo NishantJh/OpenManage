@@ -74,6 +74,7 @@ import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
+import { useWifiRepair } from "./attention/WifiRepair";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import HomeConnectedDevices from "./HomeConnectedDevices";
@@ -231,6 +232,7 @@ export default function Home({
   const [qualityOpen, setQualityOpen] = useState(false);
   const [wifiScores, setWifiScores] = useState<DayScore[] | null>(initialWifiScores ?? null);
   const [showAll, setShowAll] = useState(false);
+  const repair = useWifiRepair(role);
   const [welcome, setWelcome] = useState(false);
   const [usageTracking, recheckUsage] = useTracking("usage");
   const canSeeUsage = role === "admin" || role === "operator";
@@ -322,6 +324,7 @@ export default function Home({
     const dev =
       item.source === "drift" ? devices.find((d) => d.id === item.devices?.[0]?.id) : undefined;
     if (dev) onReviewChanges(dev);
+    else if (item.action.kind === "repair") void repair.start(item);
     else navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
   }
   // The device an attention item is about, by id or (for advisor items) by name.
@@ -421,6 +424,7 @@ export default function Home({
 
   return (
     <div className="home-page">
+      {repair.dialog}
       {loadError && (
         <Callout tone="error" icon={<TriangleAlert size={16} />}>
           {loadError}
@@ -520,7 +524,7 @@ export default function Home({
                       body: <p>{item.detail}</p>,
                       primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
                       secondary:
-                        dev && primaryPath !== devicePath
+                        dev && (item.action.kind === "repair" || primaryPath !== devicePath)
                           ? { label: "Open device", onClick: () => navigate(devicePath) }
                           : undefined,
                       art: dev ? (

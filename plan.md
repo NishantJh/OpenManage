@@ -163,7 +163,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 
 Scope: QR codes, shared guest network, temporary guest keys, bot-created guest network. User page: [features/guest-wifi.md](docs/features/guest-wifi.md).
 
-- Status: Built E1-E3, E5 (QR, shared network, temporary keys, guest VLAN). Bot-created network E4 is built and its gate `guestBotCreate` is open. Shared guest form pre-ticks eligible devices, Remove refreshes after create, and the QR card counts devices, not radios.
+- Status: Built E1-E3, E5 (QR, shared network, temporary keys, guest VLAN). Bot-created network E4 is built and its gate `guestBotCreate` is open. Shared guest form ticks no device by itself, a device is done only when broadcasting, any network or radio that is on but silent raises an alert with a Repair button, and a radio nobody is on is restarted by itself (at most twice), Remove refreshes after create, and the QR card counts devices, not radios.
 - E4 lab row passed with a real bot token. Open: suite E items for QR download and temporary keys.
 - Design: [design/guest-wifi.md](docs/dev/design/guest-wifi.md).
 

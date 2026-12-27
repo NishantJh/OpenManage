@@ -629,6 +629,11 @@
       "target": {}
     }
   },
+  "POST /api/devices/{id}/wifi-repair": {
+    "fields": {
+      "radio": {}
+    }
+  },
   "POST /api/devices/{id}/wifi-secret": {
     "fields": {
       "passphrase": {},
@@ -1562,6 +1567,11 @@
   "PUT /api/wifi-clients/{id}/sites/exclude": {
     "fields": {
       "excluded": {}
+    }
+  },
+  "PUT /api/wifi-repair/settings": {
+    "fields": {
+      "automatic": {}
     }
   },
   "PUT /api/wifi/auto-channel": {

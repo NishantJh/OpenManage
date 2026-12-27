@@ -480,6 +480,32 @@ type networkProfile struct {
 	Roaming11r bool
 }
 
+// isGuestSection says whether a wifi-iface is a guest network: the shared guest card's own
+// sections, or one on a guest network interface.
+func isGuestSection(cfg uciConfig, name string) bool {
+	if strings.HasPrefix(name, guestSectionPrefix) {
+		return true
+	}
+	for _, n := range strings.Fields(cfg["wireless."+name+".network"]) {
+		if guestNetworkPattern.MatchString(n) {
+			return true
+		}
+	}
+	return false
+}
+
+// homeNetworks is apNetworks without guest networks: a guest network stays on the access
+// points it was put on, so it is never offered to a new one.
+func homeNetworks(cfg uciConfig) []string {
+	var out []string
+	for _, n := range apNetworks(cfg) {
+		if !isGuestSection(cfg, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // deriveNetworkProfile votes across the stored configs of the enrolled access points. It returns
 // the winning value of each field and one plain line for every field the devices disagree on, so
 // the caller can ask the person to pick a source access point or fix the difference first.
@@ -506,7 +532,7 @@ func deriveNetworkProfile(cfgs []uciConfig) (networkProfile, []string) {
 	}
 	ssids := map[string]bool{}
 	for _, c := range cfgs {
-		for _, n := range apNetworks(c) {
+		for _, n := range homeNetworks(c) {
 			ssids[c["wireless."+n+".ssid"]] = true
 		}
 	}
@@ -515,7 +541,7 @@ func deriveNetworkProfile(cfgs []uciConfig) (networkProfile, []string) {
 	}
 	sort.Strings(p.SSIDs)
 	firstNet := func(c uciConfig, option string) string {
-		nets := apNetworks(c)
+		nets := homeNetworks(c)
 		if len(nets) == 0 {
 			return ""
 		}
