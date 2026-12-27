@@ -270,10 +270,7 @@ func (a *app) trackDevice(w http.ResponseWriter, r *http.Request, kind, deviceID
 		return w, r, func() {}, false
 	}
 	job.step(deviceID, step)
-	ctx, cancel := context.WithoutCancel(r.Context()), context.CancelFunc(func() {})
-	if deadline, ok := r.Context().Deadline(); ok {
-		ctx, cancel = context.WithDeadline(ctx, deadline)
-	}
+	ctx, cancel := outlivingBrowser(r.Context())
 	res := &jobResponse{ResponseWriter: w}
 	return res, r.WithContext(withJobStep(ctx, job)), func() {
 		defer cancel()
@@ -289,4 +286,13 @@ func (a *app) trackDevice(w http.ResponseWriter, r *http.Request, kind, deviceID
 		}
 		job.finish()
 	}, true
+}
+
+// outlivingBrowser keeps a request's time limit and values but not its cancellation.
+func outlivingBrowser(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx := context.WithoutCancel(parent)
+	if deadline, ok := parent.Deadline(); ok {
+		return context.WithDeadline(ctx, deadline)
+	}
+	return ctx, func() {}
 }
