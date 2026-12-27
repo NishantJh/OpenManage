@@ -308,6 +308,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		register(pattern, withDeadline(timeout, h))
 	}
 	handle("GET /api/healthz", a.health)
+	handle("GET /api/long-jobs", a.getLongJob)
 	handle("GET /api/update", a.getUpdate)
 	handleLong("POST /api/update/prepare", updateFetchTO, a.prepareUpdate)
 	handleLong("GET /api/update/installer", updateFetchTO, a.downloadUpdate)
@@ -955,6 +956,7 @@ func runApp(ctx context.Context) {
 	// Before any handler or background job runs: a row a restart left "applying" must never
 	// block the first request (settings safety L0a). Bounded by its own 30 s timeout.
 	a.recoverInterruptedRuns(ctx)
+	a.recoverLongJobs(ctx)
 	if err := backfillGuestPassChatIDHashes(ctx, a.db); err != nil {
 		log.Printf("guest pass chat_id backfill: %v", err)
 	}

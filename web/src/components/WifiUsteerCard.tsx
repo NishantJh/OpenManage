@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useEffect, useRef, useState } from "react";
 import { Radio, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -563,6 +564,7 @@ export default function WifiUsteerCard({
                       {busy === "all" ? "Applying to APs…" : "Install & apply to APs"}
                     </Button>
                   </div>
+                  <LongJobProgress kind="usteer_setup" active={busy === "all"} />
                 </>
               )}
             </div>

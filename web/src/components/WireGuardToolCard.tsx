@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import { apiJSON } from "../api";
@@ -101,6 +102,7 @@ export default function WireGuardToolCard({
               Install wireguard-tools
             </Button>
           </div>
+          <LongJobProgress kind="wireguard_install" target={deviceId} active={busy} />
         </>
       )}
     </Card>

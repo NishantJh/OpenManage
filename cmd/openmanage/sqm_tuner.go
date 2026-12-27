@@ -427,11 +427,17 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "applied": false, "busy": true})
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "sqm_tuner", deviceID, "", "Reading the device")
+	if !tracked {
+		return
+	}
+	defer end()
 	// Check now reads the device first: the rates and counters must be live, not a snapshot.
 	if status, msg := a.readSQMLive(r.Context(), deviceID); status != 0 {
 		writeError(w, status, msg)
 		return
 	}
+	jobStep(r.Context(), deviceID, "Testing the internet speed")
 	speedNote := a.tunerLiveSpeedTest(r.Context(), deviceID)
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {

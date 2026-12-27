@@ -174,12 +174,29 @@ func (a *app) undoNetworkMesh(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx := context.WithoutCancel(r.Context())
 	resp := meshUndoResponse{Status: "applied", Nodes: []meshApplyNodeResult{}}
+	progress := make([]jobDevice, len(rows))
 	for i, row := range rows {
+		progress[i] = jobDevice{ID: row.Undo.DeviceID, Name: row.Undo.Name}
+	}
+	job, err := a.startLongJob(ctx, "mesh_undo", "", progress)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	defer job.finish()
+	for i, row := range rows {
+		job.step(row.Undo.DeviceID, "Putting the old setting back")
 		status, detail := a.undoMeshSAEOneDevice(ctx, row.Undo, user.ID)
 		resp.Nodes = append(resp.Nodes, meshApplyNodeResult{DeviceID: row.Undo.DeviceID, Name: row.Undo.Name, Status: status, Detail: detail})
+		if status == "applied" {
+			job.done(row.Undo.DeviceID, "ok", "")
+		} else {
+			job.done(row.Undo.DeviceID, "failed", detail)
+		}
 		if status != "applied" {
 			resp.Status = "failed"
 			for _, rest := range rows[i+1:] {
+				job.done(rest.Undo.DeviceID, "skipped", "Not changed.")
 				resp.Nodes = append(resp.Nodes, meshApplyNodeResult{DeviceID: rest.Undo.DeviceID, Name: rest.Undo.Name, Status: "skipped", Detail: "not changed; undo it again after fixing " + row.Undo.Name})
 			}
 			break

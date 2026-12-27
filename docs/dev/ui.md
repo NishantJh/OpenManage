@@ -58,6 +58,7 @@ Every check, refresh, read, scan, test, save, apply, install and page or tab loa
 - **Button:** return the promise from `onClick` (`onClick={() => save()}`, never `() => void save()`). `Button` then spins, blocks a second click and announces the wait by itself. Spinner and lock appear after 150 ms, so fast work does not flicker. Pass `busy` when the work outlives the click (a job, a form submit, shared state), and change the label to plain words with an ellipsis (`Checking…`). `Toggle` and `RefreshButton` do the same.
 - **Anything else:** `<Loading label="Reading ports…" />`, or `Skeleton` for a data view.
 - Long jobs name the step or progress when it is known.
+- An action that can take more than about 30 s records a job (`cmd/openmanage/long_jobs.go`: `startLongJob` or `trackDevice`) and shows `<LongJobProgress kind target active />` under its button: device, step, result, elapsed time, the usual time from earlier runs, and a slower-than-usual note. It reappears after a reload. Demo: `?long_job`.
 - The spinner takes the icon's place and a button never shrinks while busy. Under reduced motion it turns slowly instead of stopping.
 - `apiFetch` gives up after 2 minutes (reads), 16 minutes (changes) or 45 minutes (mesh); uploads have no limit. A limit must be longer than the server's route budget (`route_limits_test.go`), since giving up cancels the server's work. The message says the work may still be running.
 - An overflow `Menu` item returns its promise from `onSelect`; the menu button spins until it ends.

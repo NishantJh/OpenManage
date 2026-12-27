@@ -233,6 +233,11 @@ func (a *app) installWireGuard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "wireguard_install", deviceID, target.Name, "Installing WireGuard")
+	if !tracked {
+		return
+	}
+	defer end()
 	releaseOp, why, err := claimDirectOp(r.Context(), a.db, deviceID, "wireguard_install")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")

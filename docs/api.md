@@ -16,6 +16,7 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 ## Health and sessions
 
 - `GET /api/healthz`: application and database health.
+- `GET /api/long-jobs?kind=&target=`: progress of a long action (devices, steps, results, time) and the usual time from earlier runs.
 - `GET /api/update` (Admin): checks GitHub for a newer release. Cached 10 minutes; `?refresh=1` forces a check. Returns `{current, latest, update_available, kind, release_url, portable_url, can_prepare, command, checked_at}`. `kind` is `docker`, `windows-installer`, `windows-portable` or `other`. Only `vX.Y.Z` releases are offered. Nothing is installed automatically.
 - `POST /api/update/prepare` (Admin, Windows installer only): downloads the setup file and keeps it only if its SHA-256 matches `SHA256SUMS.txt`. Audited as `update.prepare`.
 - `GET /api/update/installer` (Admin): serves the verified setup file to the browser. An administrator runs it with a UAC prompt. See [Windows app](dev/design/windows-app.md).
