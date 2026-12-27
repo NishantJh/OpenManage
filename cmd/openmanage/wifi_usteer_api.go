@@ -9,8 +9,10 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,7 +21,9 @@ import (
 
 // usteer + 802.11k neighbour sharing HTTP handlers, store persistence, and daily auto-tune scheduler.
 
-const usteerDeviceTimeout = 300 * time.Second
+// usteerDeviceTimeout is each access point's own limit. It stays under the 5 minute route limit,
+// and access points run side by side, so a hung one cannot use up another's time.
+const usteerDeviceTimeout = 270 * time.Second
 
 func (a *app) loadUsteerSettings(ctx context.Context) (usteerSettings, error) {
 	s := defaultUsteerSettings()
@@ -635,17 +639,28 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	return setup, nil
 }
 
+// eachInParallel runs fn(0..n-1) side by side and waits for all of them.
+func eachInParallel(n int, fn func(int)) {
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { fn(i) })
+	}
+	wg.Wait()
+}
+
 func (a *app) pushUsteerConfigToDevices(ctx context.Context, source, userID string, set usteerSettings) string {
 	setups, err := a.loadUsteerDeviceSetups(ctx)
 	if err != nil {
 		return "Saved in OpenManage, but could not load access points to update."
 	}
 	var failed []string
-	for _, d := range setups {
-		if !d.UsteerInstalled {
-			continue
-		}
-		if _, err := a.setupOneUsteerDevice(ctx, d.DeviceID, d.DeviceName, source, userID, set); err != nil {
+	setups = slices.DeleteFunc(setups, func(d usteerDeviceSetup) bool { return !d.UsteerInstalled })
+	errs := make([]error, len(setups))
+	eachInParallel(len(setups), func(i int) {
+		_, errs[i] = a.setupOneUsteerDevice(ctx, setups[i].DeviceID, setups[i].DeviceName, source, userID, set)
+	})
+	for i, d := range setups {
+		if errs[i] != nil {
 			failed = append(failed, d.DeviceName)
 		}
 	}
@@ -782,8 +797,14 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	var failed []string
 	var notes []string
-	for _, d := range targets {
-		setup, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set)
+	setups := make([]usteerDeviceSetup, len(targets))
+	errs := make([]error, len(targets))
+	eachInParallel(len(targets), func(i int) {
+		setups[i], errs[i] = a.setupOneUsteerDevice(r.Context(), targets[i].ID, targets[i].Name, ingestSourceManual, user.ID, set)
+	})
+	// The 802.11k/v edits reload Wi-Fi, so they stay one access point at a time.
+	for i, d := range targets {
+		setup, err := setups[i], errs[i]
 		if setup.NoWifiRadios {
 			continue
 		}
