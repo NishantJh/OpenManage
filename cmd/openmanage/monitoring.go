@@ -634,8 +634,9 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		}
 	}
 	if err != nil {
-		// Do not label authentication or host-key verification failures as device outages.
-		return "error", "SSH authentication or pinned host-key verification failed", deviceInventory{}, configCheck{}
+		// The device answered but refused the sign-in (reset, key removed, new host key). That
+		// is not an outage, and it is not a healthy device either.
+		return "degraded", monitorSignInFailed, deviceInventory{}, configCheck{}
 	}
 	defer session.Close()
 
@@ -680,8 +681,9 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 }
 
 const (
-	monitorHeldPrefix = "held: "
-	monitorRetryDelay = 4 * time.Second
+	monitorHeldPrefix   = "held: "
+	monitorSignInFailed = "SSH authentication or pinned host-key verification failed"
+	monitorRetryDelay   = 4 * time.Second
 	// monitorAlertMisses is how many checks in a row must be bad before an alert goes out.
 	monitorAlertMisses = 2
 )

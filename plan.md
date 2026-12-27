@@ -178,7 +178,7 @@ Scope: attention cards, optimize cards, verdicts. Design: [design/guided-care.md
 
 Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/device-data.md).
 
-- Status: Built S0-S14 (S13 = store coverage guard test), N1-N3.
+- Status: Built S0-S14 (S13 = store coverage guard test), N1-N3. A device that refuses the sign-in is Degraded, not Online; Wi-Fi pages show Degraded as itself.
 - Planned: N4 (retire fetch paths), `device_observations` and `device_file_changes` buckets.
 
 ## 19. One-button setup and mesh
