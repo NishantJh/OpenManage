@@ -59,18 +59,23 @@ func defaultUsteerSettings() usteerSettings {
 }
 
 type usteerDeviceSetup struct {
-	DeviceID         string     `json:"device_id"`
-	DeviceName       string     `json:"device_name"`
-	Status           string     `json:"status"` // "ok", "partial", "failed", "pending"
-	UsteerInstalled  bool       `json:"usteer_installed"`
-	UsteerRunning    bool       `json:"usteer_running"`
-	NrsyncdInstalled bool       `json:"nrsyncd_installed"`
-	NrsyncdRunning   bool       `json:"nrsyncd_running"`
-	UmdnsRunning     bool       `json:"umdns_running,omitempty"`
-	ConfigApplied    bool       `json:"config_applied"`
-	NoWifiRadios     bool       `json:"-"`
-	Detail           string     `json:"detail"`
-	CheckedAt        *time.Time `json:"checked_at"`
+	DeviceID         string `json:"device_id"`
+	DeviceName       string `json:"device_name"`
+	Status           string `json:"status"` // "ok", "partial", "failed", "pending"
+	UsteerInstalled  bool   `json:"usteer_installed"`
+	UsteerRunning    bool   `json:"usteer_running"`
+	NrsyncdInstalled bool   `json:"nrsyncd_installed"`
+	NrsyncdRunning   bool   `json:"nrsyncd_running"`
+	UmdnsRunning     bool   `json:"umdns_running,omitempty"`
+	ConfigApplied    bool   `json:"config_applied"`
+	NoWifiRadios     bool   `json:"-"`
+	// Known is false until the installed flags were read from the device; they are not a
+	// "not installed" answer then.
+	Known bool `json:"installed_known"`
+	// FeedUnreachable: the index update failed or ran out of time, so nothing was installed.
+	FeedUnreachable bool       `json:"-"`
+	Detail          string     `json:"detail"`
+	CheckedAt       *time.Time `json:"checked_at"`
 }
 
 type usteerTuningSuggestion struct {
@@ -351,8 +356,9 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  [ -f /etc/init.d/nrsyncd ] || apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || apk info -e umdns >/dev/null 2>&1 || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    apk update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    om_t " + feedUpdateSeconds + " apk update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do\n" +
+		"      [ -n \"$OM_FEED_UPDATED\" ] || { echo \"INSTALL_ERR:$p:feed\"; continue; }\n" +
 		"      if om_guard $p 2>/tmp/.om-guard.err; then apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
 		"    done\n" +
 		"    rm -f /tmp/.om-guard.err\n" +
@@ -362,8 +368,9 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  [ -f /etc/init.d/nrsyncd ] || opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || opkg status umdns 2>/dev/null | grep -q \"Status: install\" || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    opkg update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    om_t " + feedUpdateSeconds + " opkg update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do\n" +
+		"      [ -n \"$OM_FEED_UPDATED\" ] || { echo \"INSTALL_ERR:$p:feed\"; continue; }\n" +
 		"      if om_guard $p 2>/tmp/.om-guard.err; then opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
 		"    done\n" +
 		"    rm -f /tmp/.om-guard.err\n" +
@@ -423,6 +430,9 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			}
 			if msg, known := feedGuardMessages[reason]; known {
 				pkg = name + " (" + msg + ")"
+			}
+			if reason == "feed" {
+				res.FeedUnreachable = true
 			}
 			installErrs = append(installErrs, pkg)
 			continue
@@ -507,6 +517,27 @@ func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant) ([]configBatchInp
 		notes = append(notes, "802.11k neighbour reports enabled; 802.11v (bss_transition) was left untouched because this device does not run a confirmed full wpad package.")
 	}
 	return items, notes
+}
+
+// usteerStateOperation reads what is installed and running. It changes nothing.
+var usteerStateOperation = operation{
+	Name: "usteer_state", Label: "Read usteer and 802.11k sync state",
+	Class: operationRead, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 4 * 1024, Audit: auditBestEffort,
+	command: "sh -c '\n" +
+		"if ! uci -q show wireless 2>/dev/null | grep -q \"=wifi-device\" && ! ls /sys/class/ieee80211/* >/dev/null 2>&1; then echo no_wifi_radios=1; exit 0; fi\n" +
+		"u=0; [ -f /etc/init.d/usteer ] && u=1\n" +
+		"n=0; [ -f /etc/init.d/nrsyncd ] && n=1\n" +
+		"ur=0; [ $u = 1 ] && { ubus call usteer get_clients >/dev/null 2>&1 || ubus call usteer local_info >/dev/null 2>&1; } && ur=1\n" +
+		"nr=0; [ $n = 1 ] && { ubus call nrsyncd status >/dev/null 2>&1 || ubus call service list '\\''{\"name\":\"nrsyncd\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\''; } && nr=1\n" +
+		"echo usteer_installed=$u usteer_running=$ur nrsyncd_installed=$n nrsyncd_running=$nr\n" +
+		"'",
+}
+
+// parseUsteerState returns false when the output is not a full answer about a Wi-Fi device.
+func parseUsteerState(out string) (usteerDeviceSetup, bool) {
+	res := parseUsteerSetupOutput(out)
+	return res, !res.NoWifiRadios && strings.Contains(out, "usteer_installed=") && strings.Contains(out, "nrsyncd_running=")
 }
 
 var usteerPkgEnvOperation = operation{

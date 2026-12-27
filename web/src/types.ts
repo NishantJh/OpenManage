@@ -1371,6 +1371,8 @@ export type UsteerDeviceSetup = {
   device_id: string;
   device_name: string;
   status: "ok" | "partial" | "failed" | "pending";
+  /** False until the device was read: the installed flags mean nothing then. */
+  installed_known?: boolean;
   usteer_installed: boolean;
   usteer_running: boolean;
   nrsyncd_installed: boolean;

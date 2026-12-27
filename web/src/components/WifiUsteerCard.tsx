@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Radio, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate, pathOf } from "../nav";
+import { readDevicesNow } from "../stateRefresh";
 import type { Role, UsteerState } from "../types";
 import {
   Button,
@@ -34,6 +35,11 @@ const statusLabel: Record<string, string> = {
   failed: "Failed",
   pending: "Not set up",
 };
+
+function serviceWord(known: boolean | undefined, installed: boolean, running: boolean): string {
+  if (known === false) return "Not checked";
+  return running ? "Running" : installed ? "Stopped" : "Not installed";
+}
 
 function parseSNR(raw: string, min: number, max: number): number | null {
   if (!/^-?\d+$/.test(raw.trim())) return null;
@@ -115,6 +121,17 @@ export default function WifiUsteerCard({
   useEffect(() => {
     if (!initialState) void load();
   }, []);
+
+  // A device nobody has read yet (just added, or only failed runs): read it once.
+  const autoRead = useRef(false);
+  const unread = (state?.devices ?? []).filter((d) => d.installed_known === false);
+  useEffect(() => {
+    if (!isAdmin || autoRead.current || unread.length === 0) return;
+    autoRead.current = true;
+    void Promise.all(unread.map((d) => readDevicesNow(d.device_id))).then((read) => {
+      if (read.some(Boolean)) void load();
+    });
+  }, [unread.length]);
 
   const triggerNum = parseSNR(roamTriggerSNR, 10, 35);
   const scanNum = parseSNR(roamScanSNR, 15, 45);
@@ -387,21 +404,13 @@ export default function WifiUsteerCard({
                       key: "usteer",
                       label: "USTEER",
                       render: (d) =>
-                        d.usteer_running
-                          ? "Running"
-                          : d.usteer_installed
-                            ? "Stopped"
-                            : "Not installed",
+                        serviceWord(d.installed_known, d.usteer_installed, d.usteer_running),
                     },
                     {
                       key: "nrsyncd",
                       label: "802.11K SYNC",
                       render: (d) =>
-                        d.nrsyncd_running
-                          ? "Running"
-                          : d.nrsyncd_installed
-                            ? "Stopped"
-                            : "Not installed",
+                        serviceWord(d.installed_known, d.nrsyncd_installed, d.nrsyncd_running),
                     },
                     {
                       key: "status",
