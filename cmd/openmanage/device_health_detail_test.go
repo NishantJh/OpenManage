@@ -72,3 +72,31 @@ func TestCollectHealthDetailSkipsWhenLittleTimeLeft(t *testing.T) {
 		t.Fatal("must skip, without touching the session, when under the minimum time left")
 	}
 }
+
+func TestTemperatureLimitWarning(t *testing.T) {
+	t.Parallel()
+	// Sensor limit 70 C: warn from 60 C. Limit 115 C: keep the 80 C default. No limit: 80 C.
+	d := parseHealthDetail("temp 62000\nlimit 70000\nlimit 95000\n")
+	if d.TemperatureLimitC == nil || *d.TemperatureLimitC != 70 || len(d.Warnings) != 1 {
+		t.Fatalf("low limit: %#v", d)
+	}
+	if d := parseHealthDetail("temp 82000\nlimit 115000\n"); len(d.Warnings) != 1 {
+		t.Fatalf("high limit still warns at 80: %v", d.Warnings)
+	}
+	if d := parseHealthDetail("temp 70000\nlimit 115000\n"); len(d.Warnings) != 0 {
+		t.Fatalf("70 C is fine: %v", d.Warnings)
+	}
+	if d := parseHealthDetail("temp 70000\nlimit 0\nlimit abc\n"); d.TemperatureLimitC != nil || len(d.Warnings) != 0 {
+		t.Fatalf("junk limits ignored: %#v", d)
+	}
+}
+
+func TestHealthDetailRoundTrip(t *testing.T) {
+	t.Parallel()
+	d := parseHealthDetail("mem 100000 50000\nload 0.10 0.20 0.30\ncpus 4\ntemp 52300\nlimit 105000\noverlay 10000 1000\n")
+	got := healthDetailFromFields(healthDetailRecords(&d)[0].Fields)
+	if got.TemperatureC == nil || *got.TemperatureC != 52.3 || got.TemperatureLimitC == nil || *got.TemperatureLimitC != 105 ||
+		got.CPUs != 4 || len(got.Load) != 3 || got.Overlay == nil || got.Overlay.UsedPercent != 10 {
+		t.Fatalf("round trip: %#v", got)
+	}
+}

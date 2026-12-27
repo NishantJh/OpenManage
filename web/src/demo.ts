@@ -9543,6 +9543,26 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     demoStatus = { ...demoStatus, read_at: now() };
     return [200, demoStatus];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/health-detail$/);
+  if (m && method === "GET") {
+    // One demo device has no sensor: its tile is hidden, as on real hardware without one.
+    const noSensor = m[1].endsWith("2");
+    return [
+      200,
+      {
+        read_at: now(),
+        detail: {
+          mem_total_kb: 262144,
+          mem_available_kb: 131072,
+          mem_used_percent: 50,
+          load: [0.12, 0.2, 0.15],
+          cpus: 2,
+          ...(noSensor ? {} : { temperature_c: 52.3, temperature_limit_c: 115 }),
+          overlay: { size_kb: 20480, used_kb: 6144, used_percent: 30 },
+        },
+      },
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/tasks$/);
   if (m && method === "GET") return [200, { ...demoTasks, cron_raw: undefined }];
   m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/read$/);

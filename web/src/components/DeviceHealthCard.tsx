@@ -1,6 +1,6 @@
 import { Stethoscope } from "lucide-react";
 import type { HealthDetail, MonitoringCheck } from "../types";
-import { healthNumbers } from "./deviceHealth";
+import { healthNumbers, tempWarnC } from "./deviceHealth";
 import { Button, Card, timeAgo } from "./ui";
 
 const show = (value: number | null) => (value === null ? "—" : value + "%");
@@ -26,9 +26,9 @@ export default function DeviceHealthCard({
       icon={<Stethoscope size={16} />}
       tone="teal"
       title="Health"
-      subtitle={detail ? "From the last check run here." : "Run a check to read this device."}
+      subtitle={detail ? "From the last read." : "Run a check to read this device."}
     >
-      <div className="ui-health-grid">
+      <div className={"ui-health-grid" + (numbers.temperature !== null ? " ui-health-grid-4" : "")}>
         {(
           [
             ["Processor", numbers.processor],
@@ -41,6 +41,19 @@ export default function DeviceHealthCard({
             <small>{label}</small>
           </div>
         ))}
+        {numbers.temperature !== null && (
+          <div
+            className={
+              "ui-health-tile" +
+              (numbers.temperature >= tempWarnC(detail?.temperature_limit_c)
+                ? " ui-health-hot"
+                : "")
+            }
+          >
+            <b className="num">{numbers.temperature} °C</b>
+            <small>Temperature</small>
+          </div>
+        )}
       </div>
       <div className="ui-health-foot">
         <span>{checks.length ? "Checks, last 24 hours" : "No checks recorded yet."}</span>

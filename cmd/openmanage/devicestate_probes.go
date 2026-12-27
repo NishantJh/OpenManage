@@ -42,6 +42,9 @@ func healthDetailRecords(d *healthDetail) []deviceRecord {
 	if d.TemperatureC != nil {
 		f["temperature_c"] = strconv.FormatFloat(*d.TemperatureC, 'f', 1, 64)
 	}
+	if d.TemperatureLimitC != nil {
+		f["temperature_limit_c"] = strconv.FormatFloat(*d.TemperatureLimitC, 'f', 1, 64)
+	}
 	for name, s := range map[string]*healthStorage{"overlay": d.Overlay, "tmp": d.Tmp} {
 		if s != nil {
 			f[name+"_size_kb"] = strconv.FormatInt(s.SizeKB, 10)

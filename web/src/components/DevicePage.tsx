@@ -213,6 +213,25 @@ export default function DevicePage({
       live = false;
     };
   }, [device?.id]);
+  // The stored detail (scheduled checks and earlier manual checks) fills the Health card before
+  // anyone presses Run check. A check run here replaces it.
+  const [storedHealth, setStoredHealth] = useState<HealthDetail | null>(null);
+  useEffect(() => {
+    setStoredHealth(null);
+    if (!device || role === "readonly") return;
+    let live = true;
+    apiJSON<{ detail: HealthDetail | null }>(
+      "/api/devices/" + encodeURIComponent(device.id) + "/health-detail",
+      "GET",
+      undefined,
+      "Could not load stored health",
+    )
+      .then((r) => live && setStoredHealth(r.detail))
+      .catch(() => live && setStoredHealth(null));
+    return () => {
+      live = false;
+    };
+  }, [device?.id, role, healthDetail]);
   useEffect(() => {
     if (!device) return;
     let live = true;
@@ -876,7 +895,7 @@ export default function DevicePage({
                 <DeviceRadiosCard deviceId={device.id} clients={clients} role={role} />
                 <DeviceHealthCard
                   checks={checks}
-                  detail={healthDetail}
+                  detail={healthDetail ?? storedHealth}
                   busy={healthBusy}
                   onRun={() => onHealthCheck(device)}
                 />

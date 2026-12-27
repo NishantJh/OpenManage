@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -31,6 +35,9 @@ var healthDetailOperation = withTimeout(healthDetailTimeout, readOperation("heal
 		`echo "load $(cut -d' ' -f1-3 /proc/loadavg)"; `+
 		`echo "cpus $(grep -c '^processor' /proc/cpuinfo)"; `+
 		`for f in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_input; do [ -r "$f" ] && echo "temp $(cat "$f")"; done; `+
+		// The sensor's own limits (kernel trip points of type hot/critical, hwmon tempN_crit).
+		`for f in /sys/class/thermal/thermal_zone*/trip_point_*_type; do case "$(cat "$f")" in critical|hot) [ -r "${f%_type}_temp" ] && echo "limit $(cat "${f%_type}_temp")";; esac; done; `+
+		`for f in /sys/class/hwmon/hwmon*/temp*_crit; do [ -r "$f" ] && echo "limit $(cat "$f")"; done; `+
 		`df -k /overlay | awk 'NR==2{print "overlay",$2,$3}'; `+
 		`df -k /tmp | awk 'NR==2{print "tmp",$2,$3}'; `+
 		`for s in dropbear network dnsmasq odhcpd uhttpd usteer watchcat; do `+
@@ -50,16 +57,19 @@ type healthService struct {
 // healthDetail is the parsed, bounded form of the health_detail output. Absent fields
 // mean the device did not report them.
 type healthDetail struct {
-	MemTotalKB   int64           `json:"mem_total_kb"`
-	MemAvailKB   int64           `json:"mem_available_kb"`
-	MemUsedPct   int             `json:"mem_used_percent"`
-	Load         []float64       `json:"load,omitempty"`
-	CPUs         int             `json:"cpus,omitempty"`
-	TemperatureC *float64        `json:"temperature_c,omitempty"`
-	Overlay      *healthStorage  `json:"overlay,omitempty"`
-	Tmp          *healthStorage  `json:"tmp,omitempty"`
-	Services     []healthService `json:"services,omitempty"`
-	Warnings     []string        `json:"warnings,omitempty"`
+	MemTotalKB   int64     `json:"mem_total_kb"`
+	MemAvailKB   int64     `json:"mem_available_kb"`
+	MemUsedPct   int       `json:"mem_used_percent"`
+	Load         []float64 `json:"load,omitempty"`
+	CPUs         int       `json:"cpus,omitempty"`
+	TemperatureC *float64  `json:"temperature_c,omitempty"`
+	// TemperatureLimitC is the lowest hot or critical limit the sensors report; the warning
+	// point is derived from it (see tempWarnC). Absent when the kernel exposes none.
+	TemperatureLimitC *float64        `json:"temperature_limit_c,omitempty"`
+	Overlay           *healthStorage  `json:"overlay,omitempty"`
+	Tmp               *healthStorage  `json:"tmp,omitempty"`
+	Services          []healthService `json:"services,omitempty"`
+	Warnings          []string        `json:"warnings,omitempty"`
 }
 
 const (
@@ -86,6 +96,16 @@ func storageFrom(f []string) *healthStorage {
 		return nil
 	}
 	return &healthStorage{SizeKB: size, UsedKB: used, UsedPercent: int(used * 100 / size)}
+}
+
+// tempWarnC is the temperature that earns a warning: 80 °C by default (the usual sustained
+// ceiling for consumer router SoCs), or 10 °C under the sensor's own hot/critical limit when
+// that is lower, so boards with a 70 °C trip point warn early enough.
+func tempWarnC(limit *float64) float64 {
+	if limit != nil && *limit-10 < healthWarnTempC {
+		return *limit - 10
+	}
+	return healthWarnTempC
 }
 
 // parseHealthDetail reads the health_detail output. Unknown or malformed lines are
@@ -131,6 +151,15 @@ func parseHealthDetail(out string) healthDetail {
 					temps = append(temps, float64(m)/1000)
 				}
 			}
+		case "limit":
+			if len(f) == 2 {
+				if m, err := strconv.ParseInt(f[1], 10, 64); err == nil && m >= 40000 && m < 200000 {
+					v := float64(m) / 1000
+					if d.TemperatureLimitC == nil || v < *d.TemperatureLimitC {
+						d.TemperatureLimitC = &v
+					}
+				}
+			}
 		case "overlay":
 			d.Overlay = storageFrom(f)
 		case "tmp":
@@ -156,7 +185,7 @@ func parseHealthDetail(out string) healthDetail {
 	if d.Tmp != nil && d.Tmp.UsedPercent >= healthWarnStoragePct {
 		d.Warnings = append(d.Warnings, "/tmp is nearly full")
 	}
-	if d.TemperatureC != nil && *d.TemperatureC >= healthWarnTempC {
+	if d.TemperatureC != nil && *d.TemperatureC >= tempWarnC(d.TemperatureLimitC) {
 		d.Warnings = append(d.Warnings, "Temperature is high")
 	}
 	if len(d.Load) == 3 && d.CPUs > 0 && d.Load[1] >= healthWarnLoadPerCPU*float64(d.CPUs) {
@@ -185,4 +214,67 @@ func collectHealthDetail(ctx context.Context, session *deviceSession) *healthDet
 		return nil
 	}
 	return &d
+}
+
+// storedHealthDetail is the stored health detail and when it was read. It never calls the device.
+type storedHealthDetail struct {
+	Detail *healthDetail `json:"detail"`
+	ReadAt *time.Time    `json:"read_at,omitempty"`
+}
+
+func fieldFloat(f map[string]string, k string) *float64 {
+	if v, err := strconv.ParseFloat(f[k], 64); err == nil {
+		return &v
+	}
+	return nil
+}
+
+func fieldInt64(f map[string]string, k string) int64 {
+	v, _ := strconv.ParseInt(f[k], 10, 64)
+	return v
+}
+
+// healthDetailFromFields is the inverse of healthDetailRecords, for the fields the UI shows.
+func healthDetailFromFields(f map[string]string) healthDetail {
+	d := healthDetail{
+		MemTotalKB: fieldInt64(f, "mem_total_kb"), MemAvailKB: fieldInt64(f, "mem_available_kb"),
+		MemUsedPct: int(fieldInt64(f, "mem_used_percent")), CPUs: int(fieldInt64(f, "cpus")),
+		TemperatureC: fieldFloat(f, "temperature_c"), TemperatureLimitC: fieldFloat(f, "temperature_limit_c"),
+	}
+	for _, p := range strings.Fields(f["load"]) {
+		if v, err := strconv.ParseFloat(p, 64); err == nil {
+			d.Load = append(d.Load, v)
+		}
+	}
+	for name, dst := range map[string]**healthStorage{"overlay": &d.Overlay, "tmp": &d.Tmp} {
+		if size := fieldInt64(f, name+"_size_kb"); size > 0 {
+			*dst = &healthStorage{SizeKB: size, UsedKB: fieldInt64(f, name+"_used_kb"), UsedPercent: int(fieldInt64(f, name+"_used_percent"))}
+		}
+	}
+	return d
+}
+
+// getStoredHealthDetail serves GET /api/devices/{id}/health-detail from the store. No SSH.
+func (a *app) getStoredHealthDetail(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_device_status") {
+		return
+	}
+	deviceID, ok := pathDeviceID(w, r)
+	if !ok {
+		return
+	}
+	var f map[string]string
+	var seen time.Time
+	err := a.db.QueryRow(r.Context(), `SELECT fields,last_seen FROM device_records
+		WHERE device_id=$1 AND category='device' AND entity=$2 AND key='detail'`, deviceID, entityHealthDetail).Scan(&f, &seen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusOK, storedHealthDetail{})
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the stored health detail")
+		return
+	}
+	d := healthDetailFromFields(f)
+	writeJSON(w, http.StatusOK, storedHealthDetail{Detail: &d, ReadAt: &seen})
 }

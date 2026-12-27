@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthDetail } from "../types";
-import { deviceReadText, healthNumbers, newestReadAt } from "./deviceHealth";
+import { deviceReadText, healthNumbers, newestReadAt, tempWarnC } from "./deviceHealth";
 
 const base: HealthDetail = {
   mem_total_kb: 262144,
@@ -12,8 +12,17 @@ const base: HealthDetail = {
 };
 
 describe("healthNumbers", () => {
+  it("reads the hottest sensor, or null without one", () => {
+    expect(healthNumbers({ ...base, temperature_c: 52.3 }).temperature).toBe(52);
+    expect(healthNumbers(base).temperature).toBeNull();
+  });
   it("reads processor, memory and storage", () => {
-    expect(healthNumbers(base)).toEqual({ processor: 7, memory: 50, storage: 18 });
+    expect(healthNumbers(base)).toEqual({
+      processor: 7,
+      memory: 50,
+      storage: 18,
+      temperature: null,
+    });
   });
 
   it("uses /tmp when no flash overlay was read", () => {
@@ -29,8 +38,13 @@ describe("healthNumbers", () => {
   it("leaves out numbers a device did not report", () => {
     expect(
       healthNumbers({ mem_total_kb: 0, mem_available_kb: 0, mem_used_percent: 0, cpus: 0 }),
-    ).toEqual({ processor: null, memory: null, storage: null });
-    expect(healthNumbers(null)).toEqual({ processor: null, memory: null, storage: null });
+    ).toEqual({ processor: null, memory: null, storage: null, temperature: null });
+    expect(healthNumbers(null)).toEqual({
+      processor: null,
+      memory: null,
+      storage: null,
+      temperature: null,
+    });
   });
 
   it("keeps a busy processor at 100 percent", () => {
@@ -84,5 +98,13 @@ describe("deviceReadText", () => {
     expect(newestReadAt("2026-12-06T11:59:50Z", "2026-12-06T11:29:00Z")).toBe(
       "2026-12-06T11:59:50Z",
     );
+  });
+});
+
+describe("tempWarnC", () => {
+  it("uses 80 by default and 10 under a lower sensor limit", () => {
+    expect(tempWarnC()).toBe(80);
+    expect(tempWarnC(115)).toBe(80);
+    expect(tempWarnC(70)).toBe(60);
   });
 });

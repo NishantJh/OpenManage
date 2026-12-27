@@ -135,6 +135,8 @@ export type HealthDetail = {
   load?: number[];
   cpus?: number;
   temperature_c?: number;
+  // Lowest hot/critical limit the sensors report; absent when the kernel exposes none.
+  temperature_limit_c?: number;
   overlay?: HealthStorage;
   tmp?: HealthStorage;
   services?: { name: string; running: boolean }[];

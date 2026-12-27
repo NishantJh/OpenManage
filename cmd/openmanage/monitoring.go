@@ -667,6 +667,9 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 			inv.Offload = &off
 		}
 	}
+	// Temperature and resource detail ride the same session so the device page has them without
+	// a manual check. A failed read is not a health failure and keeps the earlier stored read.
+	a.ingestHealthDetail(ctx, ingestSourcePoll, deviceID, collectHealthDetail(ctx, session))
 	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {
 		a.ledStatusTick(ctx, session, deviceID, "degraded", inv.Layout)
