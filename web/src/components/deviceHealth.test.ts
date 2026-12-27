@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthDetail } from "../types";
-import { deviceReadText, healthNumbers, newestReadAt } from "./deviceHealth";
+import { deviceReadText, healthNumbers, newestReadAt, tempWarnC } from "./deviceHealth";
 
 const base: HealthDetail = {
   mem_total_kb: 262144,
@@ -98,5 +98,13 @@ describe("deviceReadText", () => {
     expect(newestReadAt("2026-12-06T11:59:50Z", "2026-12-06T11:29:00Z")).toBe(
       "2026-12-06T11:59:50Z",
     );
+  });
+});
+
+describe("tempWarnC", () => {
+  it("uses 80 by default and 10 under a lower sensor limit", () => {
+    expect(tempWarnC()).toBe(80);
+    expect(tempWarnC(115)).toBe(80);
+    expect(tempWarnC(70)).toBe(60);
   });
 });

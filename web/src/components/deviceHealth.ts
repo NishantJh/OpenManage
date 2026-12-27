@@ -61,3 +61,9 @@ export function healthNumbers(detail?: HealthDetail | null): HealthNumbers {
         : null,
   };
 }
+
+// tempWarnC is the temperature shown red. It matches tempWarnC in device_health_detail.go: 80 °C,
+// or 10 °C under the sensor's own hot/critical limit when that is lower.
+export function tempWarnC(limit?: number): number {
+  return limit !== undefined && Number.isFinite(limit) && limit - 10 < 80 ? limit - 10 : 80;
+}
