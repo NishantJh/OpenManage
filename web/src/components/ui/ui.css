@@ -4589,3 +4589,29 @@ details.table-card > .ui-table-wrap {
   padding: 0 8px;
   font-size: var(--fs-micro);
 }
+
+/* Temperature in device lists (Home, device cards and table). */
+.ui-device-sub,
+.home-dev-name small.ui-device-sub,
+.ui-table td.ui-table-name small.ui-device-sub {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-device-sub > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-device-temp {
+  flex: none;
+  white-space: nowrap;
+}
+.ui-device-sub .ui-device-temp::before {
+  content: "· ";
+  color: var(--muted);
+}
+.ui-device-temp.is-hot {
+  color: var(--red-11);
+  font-weight: var(--fw-bold);
+}

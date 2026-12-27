@@ -12,6 +12,7 @@ import { navigate } from "../../nav";
 import { hasManagedRouter, routerKindWords } from "../../networkMode";
 import type { Device, Role, RouterKind } from "../../types";
 import StateFreshness from "../StateFreshness";
+import DeviceTemp from "../DeviceTemp";
 import { findRouterCandidate } from "../setup/routerSetupHelpers";
 import { filterByChip, statusText, statusTone, type DeviceChip } from "./deviceFilters";
 import {
@@ -238,7 +239,10 @@ export default function DevicesTable({
                   </span>
                   <span>
                     <b>{d.name}</b>
-                    <small>{d.model || "Model not set"}</small>
+                    <small className="ui-device-sub">
+                      <span title={d.model || undefined}>{d.model || "Model not set"}</span>
+                      <DeviceTemp device={d} />
+                    </small>
                   </span>
                 </div>
               ),

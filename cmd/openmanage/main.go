@@ -191,6 +191,10 @@ type device struct {
 	HasKey bool `json:"has_key"`
 	// WifiAbsent is true when an administrator acknowledged that the device has no Wi-Fi radios.
 	WifiAbsent bool `json:"wifi_absent"`
+	// TemperatureC and TemperatureLimitC come from the stored health detail; only the device
+	// list sets them (see addStoredTemperatures).
+	TemperatureC      *float64 `json:"temperature_c,omitempty"`
+	TemperatureLimitC *float64 `json:"temperature_limit_c,omitempty"`
 }
 
 const deviceColumns = `id::text,name,address,model,firmware,status,last_seen_at,created_at,
@@ -1309,6 +1313,9 @@ func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read devices")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withStoredTemperatures(r.Context(), user.Role, out)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

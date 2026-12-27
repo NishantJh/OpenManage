@@ -63,6 +63,7 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
+import DeviceTemp from "./DeviceTemp";
 import HomeSpeedCard from "./HomeSpeedCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
 import { eligibleSqmRouter } from "./sqm/sqmHelpers";
@@ -607,8 +608,11 @@ export default function Home({
                         </span>
                         <span className="home-dev-name">
                           <b title={d.name}>{d.name}</b>
-                          <small title={d.model || undefined}>
-                            {d.model || (d.role === "router" ? "Router" : "Access point")}
+                          <small className="ui-device-sub">
+                            <span title={d.model || undefined}>
+                              {d.model || (d.role === "router" ? "Router" : "Access point")}
+                            </span>
+                            <DeviceTemp device={d} />
                           </small>
                         </span>
                         <span className="home-dev-meta">

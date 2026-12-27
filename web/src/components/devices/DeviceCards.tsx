@@ -4,6 +4,7 @@ import type { Device, Role, RouterKind, WifiClient } from "../../types";
 import { Button, DeviceArt, DevicePicker, EmptyState, Skeleton, timeAgo } from "../ui";
 import { deviceStatus, firmwarePill, firmwareVersion, newestFirmwareBranch } from "./deviceFilters";
 import { findRouterCandidate } from "../setup/routerSetupHelpers";
+import DeviceTemp from "../DeviceTemp";
 
 function connectedText(device: Device, clients: WifiClient[]): string {
   if (device.status === "offline")
@@ -73,6 +74,7 @@ export default function DeviceCards({
             ? ("online" as const)
             : ("attention" as const),
       connected: connectedText(device, clients),
+      temperature: device.temperature_c === undefined ? undefined : <DeviceTemp device={device} />,
       firmwarePill: pill,
     };
   });

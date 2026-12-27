@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -277,4 +278,50 @@ func (a *app) getStoredHealthDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	d := healthDetailFromFields(f)
 	writeJSON(w, http.StatusOK, storedHealthDetail{Detail: &d, ReadAt: &seen})
+}
+
+// listTemperatureMaxAge hides a reading too old to show without its time. It is twice the
+// longest monitoring interval the settings allow.
+const listTemperatureMaxAge = 2 * time.Hour
+
+// withStoredTemperatures returns a copy of the list with temperatures for roles that may read
+// the health detail. It copies because the network state snapshot is shared between users. A
+// failed read only leaves temperatures out.
+func (a *app) withStoredTemperatures(ctx context.Context, role string, devices []device) []device {
+	if !canDo(role, "get_device_status") {
+		return devices
+	}
+	out := append(make([]device, 0, len(devices)), devices...)
+	if err := a.addStoredTemperatures(ctx, out); err != nil {
+		log.Printf("device list: could not read stored temperatures")
+	}
+	return out
+}
+
+// addStoredTemperatures fills the temperature of each reachable device from the store. No SSH.
+// A device without a sensor, without a recent read, offline or never checked keeps none.
+func (a *app) addStoredTemperatures(ctx context.Context, devices []device) error {
+	rows, err := a.db.Query(ctx, `SELECT device_id::text,fields FROM device_records
+		WHERE category='device' AND entity=$1 AND key='detail' AND last_seen > $2`,
+		entityHealthDetail, time.Now().Add(-listTemperatureMaxAge))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	byID := map[string]map[string]string{}
+	for rows.Next() {
+		var id string
+		var f map[string]string
+		if err := rows.Scan(&id, &f); err != nil {
+			return err
+		}
+		byID[id] = f
+	}
+	for i := range devices {
+		d := &devices[i]
+		if f, ok := byID[d.ID]; ok && (d.Status == "online" || d.Status == "degraded") {
+			d.TemperatureC, d.TemperatureLimitC = fieldFloat(f, "temperature_c"), fieldFloat(f, "temperature_limit_c")
+		}
+	}
+	return rows.Err()
 }
