@@ -49,7 +49,12 @@ func (a *app) nrsyncdStatusHandler(w http.ResponseWriter, r *http.Request) {
 	defer session.Close()
 	// Check if nrsyncd is running using the existing session.
 	res := session.run(nrsyncdVerifyOperation)
-	running := res.Status == "ok" && strings.TrimSpace(res.Output) == "running"
+	if res.Status != "ok" {
+		// No answer is not "not running": keep what is stored.
+		writeError(w, http.StatusBadGateway, "could not read 802.11k sync status from the device")
+		return
+	}
+	running := strings.TrimSpace(res.Output) == "running"
 	// Also read neighbor counts if running.
 	neighbors := map[string]int{}
 	if running {

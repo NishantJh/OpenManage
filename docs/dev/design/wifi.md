@@ -34,6 +34,8 @@ Turns on 802.11r/k/v for one SSID on every AP that offers it. Preview reads each
 
 `GET/PUT /api/wifi/usteer` and `POST /api/wifi/usteer/setup` install and configure `usteer` and `nrsyncd` per device, APs before the router. Observe-only is the default. `hard_kick` is off and needs acknowledgement. Auto-tune applies at most one small step per day and pauses itself if trouble grows. Not yet checked on real APs.
 
+Installed and running flags come only from the device: a setup run, or the read-only `usteer_state` probe (device refresh, and after a setup run that gave no answer). A failed run keeps the last flags; `wifi_usteer_setup.probed_at` NULL means unknown. The index update is bounded (`om_t`); installs are never killed. `nrsyncd` alone never triggers a feed refresh. Each setup step prints a `STEP:` marker so a timeout can name it. `ubus` calls are limited to 3 s.
+
 ### Multi-AP placement (R2, R3)
 
 A client sits in the room of the AP that hears it best. The data comes from usteer node tables (UDP 16720, same layer-2 network). The strongest smoothed AP wins, with a 6 dB margin held for 2 rounds. Confidence: high at a 10 dB lead, medium at 5 dB, low below. Verified on fixtures and the lab shim only. Without usteer data a client is placed at its associated AP (`associated-only`).

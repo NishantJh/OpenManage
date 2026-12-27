@@ -20,7 +20,9 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 3. Open **Channels** to see **Channel congestion** for each Wi-Fi device: one tile per channel, coloured by how busy it is, with the current channel outlined and a spectrum strip below. It reads the last stored channel scan; **Refresh** reloads the stored view. For automatic changes, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. It changes channels only in a quiet window (default 02:00 to 05:00, your local time) and only watches the rest of the day. A DFS channel where radar was seen at least twice in the last 14 days is not picked again for that device. Or pick channels yourself.
 4. To see a password, open the network card, press **Password**, then the eye button. It hides after 30 seconds. The copy button copies it.
 5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
-   Each package installs on its own, after one feed refresh, so one missing package no longer blocks the others. A slow device gets up to 4 minutes. A failed install names the reason (no feed, no space, would upgrade other packages).
+   Each package installs on its own, after one feed refresh, so one missing package no longer blocks the others. The package list refresh stops after 60 seconds. A failed install names the reason (no feed, no space, would upgrade other packages), and a timeout names the step it stopped at.
+   If only `nrsyncd` is missing and `umdns` and `iwinfo` are installed, the device does not use its package feed: OpenManage sends `nrsyncd`.
+   **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
 
 ## Networks that must not roam
 

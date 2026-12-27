@@ -59,18 +59,23 @@ func defaultUsteerSettings() usteerSettings {
 }
 
 type usteerDeviceSetup struct {
-	DeviceID         string     `json:"device_id"`
-	DeviceName       string     `json:"device_name"`
-	Status           string     `json:"status"` // "ok", "partial", "failed", "pending"
-	UsteerInstalled  bool       `json:"usteer_installed"`
-	UsteerRunning    bool       `json:"usteer_running"`
-	NrsyncdInstalled bool       `json:"nrsyncd_installed"`
-	NrsyncdRunning   bool       `json:"nrsyncd_running"`
-	UmdnsRunning     bool       `json:"umdns_running,omitempty"`
-	ConfigApplied    bool       `json:"config_applied"`
-	NoWifiRadios     bool       `json:"-"`
-	Detail           string     `json:"detail"`
-	CheckedAt        *time.Time `json:"checked_at"`
+	DeviceID         string `json:"device_id"`
+	DeviceName       string `json:"device_name"`
+	Status           string `json:"status"` // "ok", "partial", "failed", "pending"
+	UsteerInstalled  bool   `json:"usteer_installed"`
+	UsteerRunning    bool   `json:"usteer_running"`
+	NrsyncdInstalled bool   `json:"nrsyncd_installed"`
+	NrsyncdRunning   bool   `json:"nrsyncd_running"`
+	UmdnsRunning     bool   `json:"umdns_running,omitempty"`
+	ConfigApplied    bool   `json:"config_applied"`
+	NoWifiRadios     bool   `json:"-"`
+	// Known is false until the installed flags were read from the device; they are not a
+	// "not installed" answer then.
+	Known bool `json:"installed_known"`
+	// FeedUnreachable: the index update failed or ran out of time, so nothing was installed.
+	FeedUnreachable bool       `json:"-"`
+	Detail          string     `json:"detail"`
+	CheckedAt       *time.Time `json:"checked_at"`
 }
 
 type usteerTuningSuggestion struct {
@@ -371,58 +376,69 @@ func usteerSetupOperation(vals map[string]string, steerOnly ...string) operation
 		"need=\"\"\n" +
 		"if command -v apk >/dev/null 2>&1; then\n" +
 		"  [ -f /etc/init.d/usteer ] || apk info -e usteer >/dev/null 2>&1 || need=\"$need usteer\"\n" +
-		"  [ -f /etc/init.d/nrsyncd ] || apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || apk info -e umdns >/dev/null 2>&1 || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    apk update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    [ -f /etc/init.d/nrsyncd ] || need=\"$need nrsyncd\"\n" +
+		"    echo STEP:update\n" +
+		"    om_t " + feedUpdateSeconds + " apk update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do\n" +
+		"      [ -n \"$OM_FEED_UPDATED\" ] || { echo \"INSTALL_ERR:$p:feed\"; continue; }\n" +
+		"      echo STEP:install:$p\n" +
 		"      if om_guard $p 2>/tmp/.om-guard.err; then apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
 		"    done\n" +
 		"    rm -f /tmp/.om-guard.err\n" +
 		"  fi\n" +
 		"elif command -v opkg >/dev/null 2>&1; then\n" +
 		"  [ -f /etc/init.d/usteer ] || opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
-		"  [ -f /etc/init.d/nrsyncd ] || opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || opkg status umdns 2>/dev/null | grep -q \"Status: install\" || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    opkg update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    [ -f /etc/init.d/nrsyncd ] || need=\"$need nrsyncd\"\n" +
+		"    echo STEP:update\n" +
+		"    om_t " + feedUpdateSeconds + " opkg update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do\n" +
+		"      [ -n \"$OM_FEED_UPDATED\" ] || { echo \"INSTALL_ERR:$p:feed\"; continue; }\n" +
+		"      echo STEP:install:$p\n" +
 		"      if om_guard $p 2>/tmp/.om-guard.err; then opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
 		"    done\n" +
 		"    rm -f /tmp/.om-guard.err\n" +
 		"  fi\n" +
 		"fi\n" +
 		"cfg_ok=0\n" +
+		"echo STEP:config\n" +
 		"if [ -f /etc/init.d/usteer ]; then\n" +
 		"  [ -f /etc/config/usteer ] || touch /etc/config/usteer\n" +
 		"  uci -q get usteer.@usteer[0] >/dev/null 2>&1 || uci add usteer usteer >/dev/null 2>&1\n" +
 		uciCmds.String() +
 		"  uci commit usteer && cfg_ok=1\n" +
 		"  /etc/init.d/usteer enable >/dev/null 2>&1 || true\n" +
+		"  echo STEP:restart:usteer\n" +
 		"  /etc/init.d/usteer restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
 		"if [ -f /etc/init.d/umdns ]; then\n" +
 		"  /etc/init.d/umdns enable >/dev/null 2>&1 || true\n" +
+		"  echo STEP:restart:umdns\n" +
 		"  /etc/init.d/umdns restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
 		"if [ -f /etc/init.d/nrsyncd ]; then\n" +
 		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
+		"  echo STEP:restart:nrsyncd\n" +
 		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
 		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
 		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
 		"u_run=0; n_run=0\n" +
+		"echo STEP:check\n" +
 		"if [ \"$u_inst\" = 1 ] || [ \"$n_inst\" = 1 ]; then\n" +
 		"  i=0\n" +
 		"  while [ $i -lt 5 ]; do\n" +
-		"    [ \"$u_inst\" = 1 ] && [ \"$u_run\" = 0 ] && { ubus call usteer get_clients >/dev/null 2>&1 || ubus call usteer local_info >/dev/null 2>&1; } && u_run=1\n" +
-		"    [ \"$n_inst\" = 1 ] && [ \"$n_run\" = 0 ] && { ubus call nrsyncd status >/dev/null 2>&1 || ubus call service list '\\''{\"name\":\"nrsyncd\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\''; } && n_run=1\n" +
+		"    [ \"$u_inst\" = 1 ] && [ \"$u_run\" = 0 ] && { ubus -t 3 call usteer get_clients >/dev/null 2>&1 || ubus -t 3 call usteer local_info >/dev/null 2>&1; } && u_run=1\n" +
+		"    [ \"$n_inst\" = 1 ] && [ \"$n_run\" = 0 ] && { ubus -t 3 call nrsyncd status >/dev/null 2>&1 || ubus -t 3 call service list '\\''{\"name\":\"nrsyncd\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\''; } && n_run=1\n" +
 		"    { [ \"$u_inst\" = 0 ] || [ \"$u_run\" = 1 ]; } && { [ \"$n_inst\" = 0 ] || [ \"$n_run\" = 1 ]; } && break\n" +
 		"    sleep 1\n" +
 		"    i=$((i+1))\n" +
 		"  done\n" +
 		"fi\n" +
-		"m_run=0; ubus call service list '\\''{\"name\":\"umdns\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\'' && m_run=1\n" +
+		"m_run=0; ubus -t 3 call service list '\\''{\"name\":\"umdns\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\'' && m_run=1\n" +
 		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run umdns_running=$m_run config_applied=$cfg_ok\n" +
 		"'"
 	return operation{
@@ -431,6 +447,30 @@ func usteerSetupOperation(vals map[string]string, steerOnly ...string) operation
 		Timeout: 240 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
 		command: cmd,
 	}
+}
+
+// usteerStepWords says what a setup run was doing at its last STEP: marker.
+func usteerStepWords(out string) string {
+	last := ""
+	for _, f := range strings.Fields(out) {
+		if step, ok := strings.CutPrefix(f, "STEP:"); ok {
+			last = step
+		}
+	}
+	verb, name, _ := strings.Cut(last, ":")
+	switch verb {
+	case "update":
+		return "updating the package list"
+	case "install":
+		return "installing " + name
+	case "config":
+		return "writing the usteer settings"
+	case "restart":
+		return "restarting " + name
+	case "check":
+		return "checking that the services answer"
+	}
+	return ""
 }
 
 func parseUsteerSetupOutput(out string) usteerDeviceSetup {
@@ -446,6 +486,9 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			}
 			if msg, known := feedGuardMessages[reason]; known {
 				pkg = name + " (" + msg + ")"
+			}
+			if pkg == "update" {
+				continue // each package below names the feed reason
 			}
 			installErrs = append(installErrs, pkg)
 			continue
@@ -536,6 +579,27 @@ func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant, excluded map[stri
 	return items, notes
 }
 
+// usteerStateOperation reads what is installed and running. It changes nothing.
+var usteerStateOperation = operation{
+	Name: "usteer_state", Label: "Read usteer and 802.11k sync state",
+	Class: operationRead, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 4 * 1024, Audit: auditBestEffort,
+	command: "sh -c '\n" +
+		"if ! uci -q show wireless 2>/dev/null | grep -q \"=wifi-device\" && ! ls /sys/class/ieee80211/* >/dev/null 2>&1; then echo no_wifi_radios=1; exit 0; fi\n" +
+		"u=0; [ -f /etc/init.d/usteer ] && u=1\n" +
+		"n=0; [ -f /etc/init.d/nrsyncd ] && n=1\n" +
+		"ur=0; [ $u = 1 ] && { ubus -t 3 call usteer get_clients >/dev/null 2>&1 || ubus -t 3 call usteer local_info >/dev/null 2>&1; } && ur=1\n" +
+		"nr=0; [ $n = 1 ] && { ubus -t 3 call nrsyncd status >/dev/null 2>&1 || ubus -t 3 call service list '\\''{\"name\":\"nrsyncd\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\''; } && nr=1\n" +
+		"echo usteer_installed=$u usteer_running=$ur nrsyncd_installed=$n nrsyncd_running=$nr\n" +
+		"'",
+}
+
+// parseUsteerState returns false when the output is not a full answer about a Wi-Fi device.
+func parseUsteerState(out string) (usteerDeviceSetup, bool) {
+	res := parseUsteerSetupOutput(out)
+	return res, !res.NoWifiRadios && strings.Contains(out, "usteer_installed=") && strings.Contains(out, "nrsyncd_running=")
+}
+
 var usteerPkgEnvOperation = operation{
 	Name: "usteer_pkg_env", Label: "Read device package manager and architecture",
 	Class: operationRead, Roles: rolesAdmin,
@@ -565,7 +629,11 @@ var opNrsyncdInstall = operation{
 		"[ \"$got\" = \"" + nrsyncdPinnedSHA256 + "\" ] || { echo \"sha256 mismatch\"; exit 1; }\n" +
 		"tar xzf " + nrsyncdStageTarPath + " -C " + nrsyncdStageDir + " || exit 1\n" +
 		feedGuardFnQuoted() + "\n" +
-		"om_guard umdns 2>/dev/null || { echo \"OM_GUARD: not enough space or an upgrade would be needed; nothing installed\"; exit 1; }\n" +
+		"miss=\"\"\n" +
+		"for p in umdns jsonfilter iwinfo; do\n" +
+		"  if command -v apk >/dev/null 2>&1; then apk info -e $p >/dev/null 2>&1 || miss=1; else opkg list-installed 2>/dev/null | grep -q \"^$p -\" || miss=1; fi\n" +
+		"done\n" +
+		"if [ -n \"$miss\" ]; then om_guard umdns jsonfilter iwinfo 2>/dev/null || { echo \"OM_GUARD: the package feed is unreachable, space is short or an upgrade would be needed; nothing installed\"; exit 1; }; fi\n" +
 		"sh " + nrsyncdStageDir + "/nrsyncd-" + nrsyncdVersion + "/scripts/install.sh --deps-auto-yes --no-start --add-sysupgrade </dev/null 2>&1\n" +
 		"'",
 }

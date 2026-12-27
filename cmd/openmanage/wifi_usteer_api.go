@@ -60,7 +60,7 @@ func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, 
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, COALESCE(s.status, 'pending'),
 		COALESCE(s.usteer_installed, FALSE), COALESCE(s.usteer_running, FALSE),
 		COALESCE(s.nrsyncd_installed, FALSE), COALESCE(s.nrsyncd_running, FALSE),
-		COALESCE(s.config_applied, FALSE), COALESCE(s.detail, ''), s.checked_at
+		COALESCE(s.config_applied, FALSE), COALESCE(s.detail, ''), s.checked_at, s.probed_at IS NOT NULL
 		FROM devices d
 		LEFT JOIN wifi_usteer_setup s ON s.device_id=d.id
 		WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=d.id)
@@ -74,7 +74,7 @@ func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, 
 		var r usteerDeviceSetup
 		if err := rows.Scan(&r.DeviceID, &r.DeviceName, &r.Status,
 			&r.UsteerInstalled, &r.UsteerRunning, &r.NrsyncdInstalled, &r.NrsyncdRunning,
-			&r.ConfigApplied, &r.Detail, &r.CheckedAt); err != nil {
+			&r.ConfigApplied, &r.Detail, &r.CheckedAt, &r.Known); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -278,14 +278,61 @@ func (a *app) putWifiUsteer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) saveUsteerDeviceSetup(ctx context.Context, setup usteerDeviceSetup) {
-	_, _ = a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup(device_id, status, usteer_installed, usteer_running, nrsyncd_installed, nrsyncd_running, config_applied, detail, checked_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+	_, _ = a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup(device_id, status, usteer_installed, usteer_running, nrsyncd_installed, nrsyncd_running, config_applied, detail, checked_at, probed_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW(),NOW())
 		ON CONFLICT (device_id) DO UPDATE SET
 			status=EXCLUDED.status, usteer_installed=EXCLUDED.usteer_installed, usteer_running=EXCLUDED.usteer_running,
 			nrsyncd_installed=EXCLUDED.nrsyncd_installed, nrsyncd_running=EXCLUDED.nrsyncd_running,
-			config_applied=EXCLUDED.config_applied, detail=EXCLUDED.detail, checked_at=NOW()`,
+			config_applied=EXCLUDED.config_applied, detail=EXCLUDED.detail, checked_at=NOW(), probed_at=NOW()`,
 		setup.DeviceID, setup.Status, setup.UsteerInstalled, setup.UsteerRunning,
 		setup.NrsyncdInstalled, setup.NrsyncdRunning, setup.ConfigApplied, setup.Detail)
+}
+
+// saveUsteerFailure records a run that got no answer from the device. It keeps the last read
+// installed and running flags: a timeout does not mean the packages are gone.
+func (a *app) saveUsteerFailure(ctx context.Context, deviceID, detail string) {
+	_, _ = a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup(device_id, status, detail, checked_at)
+		VALUES($1,'failed',$2,NOW())
+		ON CONFLICT (device_id) DO UPDATE SET status='failed', detail=EXCLUDED.detail, checked_at=NOW()`,
+		deviceID, detail)
+}
+
+// ingestUsteerState stores what a read-only probe found. A set-up device that stopped running
+// becomes partial; one that runs with its config applied clears an earlier failure.
+func (a *app) ingestUsteerState(ctx context.Context, source, deviceID string, got usteerDeviceSetup) {
+	_, err := a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup AS s(device_id, status, usteer_installed, usteer_running, nrsyncd_installed, nrsyncd_running, checked_at, probed_at)
+		VALUES($1,'pending',$2,$3,$4,$5,NOW(),NOW())
+		ON CONFLICT (device_id) DO UPDATE SET
+			usteer_installed=EXCLUDED.usteer_installed, usteer_running=EXCLUDED.usteer_running,
+			nrsyncd_installed=EXCLUDED.nrsyncd_installed, nrsyncd_running=EXCLUDED.nrsyncd_running,
+			status=CASE WHEN s.config_applied AND EXCLUDED.usteer_running AND EXCLUDED.nrsyncd_running THEN 'ok'
+				WHEN s.status='ok' THEN 'partial' ELSE s.status END,
+			detail=CASE WHEN s.config_applied AND EXCLUDED.usteer_running AND EXCLUDED.nrsyncd_running
+					THEN 'usteer and 802.11k neighbour sync (nrsyncd) are installed and running.'
+				WHEN s.status='ok' THEN 'usteer or 802.11k neighbour sync is no longer running.' ELSE s.detail END,
+			checked_at=NOW(), probed_at=NOW()`,
+		deviceID, got.UsteerInstalled, got.UsteerRunning, got.NrsyncdInstalled, got.NrsyncdRunning)
+	if err != nil {
+		log.Printf("usteer state not stored for device %s: %v", deviceID, err)
+		return
+	}
+	a.ingestNeighSync(ctx, source, deviceID, got.NrsyncdRunning, nil)
+}
+
+// probeUsteerState reads the state on a fresh session, after a setup run that gave no answer.
+func (a *app) probeUsteerState(ctx context.Context, source, deviceID string, target deviceTarget) {
+	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*healthCheckTimeout)
+	defer cancel()
+	session, err := openDeviceSession(pctx, target, healthCheckTimeout)
+	if err != nil {
+		return
+	}
+	defer session.Close()
+	if res := session.run(usteerStateOperation); res.Status == "ok" {
+		if got, ok := parseUsteerState(res.Output); ok {
+			a.ingestUsteerState(pctx, source, deviceID, got)
+		}
+	}
 }
 
 func (a *app) checkUsteerDeviceIdle(ctx context.Context, deviceID string) string {
@@ -474,7 +521,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	setup := usteerDeviceSetup{DeviceID: deviceID, DeviceName: name, Status: "failed", CheckedAt: &now}
 	if busyMsg := a.checkUsteerDeviceIdle(ctx, deviceID); busyMsg != "" {
 		setup.Detail = "Skipped: " + busyMsg + "."
-		a.saveUsteerDeviceSetup(ctx, setup)
+		a.saveUsteerFailure(ctx, deviceID, setup.Detail)
 		return setup, errors.New(setup.Detail)
 	}
 	dctx, cancel := context.WithTimeout(ctx, usteerDeviceTimeout)
@@ -483,13 +530,13 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	target, err := a.loadDeviceTarget(dctx, deviceID)
 	if err != nil {
 		_, setup.Detail = targetError(err)
-		a.saveUsteerDeviceSetup(ctx, setup)
+		a.saveUsteerFailure(ctx, deviceID, setup.Detail)
 		return setup, errors.New(setup.Detail)
 	}
 	session, err := openDeviceSession(dctx, target, 45*time.Second)
 	if err != nil {
 		setup.Detail = "Could not open a verified SSH session to the device."
-		a.saveUsteerDeviceSetup(ctx, setup)
+		a.saveUsteerFailure(ctx, deviceID, setup.Detail)
 		return setup, errors.New(setup.Detail)
 	}
 	defer session.Close()
@@ -507,49 +554,57 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		if setup.Detail == "" {
 			setup.Detail = "usteer setup command failed."
 		}
-	} else {
-		parsed := parseUsteerSetupOutput(res.Output)
-		if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
-			installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
-			if !installed && reason == "" {
-				installed, reason = installPinnedNrsyncd(dctx, session)
-			}
-			if installed {
-				if reRes := session.runWriteFixed(op); reRes.Status == "ok" {
-					parsed = parseUsteerSetupOutput(reRes.Output)
-				} else if reRes.Error != "" {
-					parsed.Detail = reRes.Error
-				}
-			} else if reason != "" {
-				parsed.Detail = strings.TrimSuffix(parsed.Detail, ".") + " (" + reason + ")."
-			}
+		if step := usteerStepWords(res.Output); step != "" {
+			setup.Detail += " while " + step
 		}
-		parsed.DeviceID = deviceID
-		parsed.DeviceName = name
-		checkedAt := time.Now().UTC()
-		parsed.CheckedAt = &checkedAt
-		setup = parsed
-		if setup.NoWifiRadios {
-			_, _ = a.db.Exec(ctx, `DELETE FROM wifi_usteer_setup WHERE device_id=$1`, deviceID)
-			a.ingestRecords(ctx, source, deviceID, recordWrite{
-				Records: []deviceRecord{{
-					Category: "services",
-					Entity:   entityUsteerSetup,
-					Key:      "usteer",
-					Fields:   map[string]string{"no_wifi_radios": "true"},
-				}},
-				Replace:   func(c, e string) bool { return c == "services" && e == entityUsteerSetup },
-				OwnChange: true,
-			})
-			return setup, nil
+		a.saveUsteerFailure(context.WithoutCancel(ctx), deviceID, setup.Detail)
+		a.probeUsteerState(ctx, source, deviceID, target)
+		return setup, errors.New(setup.Detail)
+	}
+
+	parsed := parseUsteerSetupOutput(res.Output)
+	// nrsyncd comes from the server, so it installs without the feed when its
+	// dependencies are already on the device.
+	if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
+		installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
+		if !installed && reason == "" {
+			installed, reason = installPinnedNrsyncd(dctx, session)
 		}
-		if setup.ConfigApplied {
-			// Read back the live export as OpenManage's own change so the outside-change check
-			// never flags /etc/config/usteer drift on the next status poll.
-			exp := session.run(withTimeout(10*time.Second, settingsExportOperation))
-			if exp.Status == "ok" {
-				a.ingestLiveExport(ctx, ingestSourceApply, deviceID, userID, true, exp.Output)
+		if installed {
+			if reRes := session.runWriteFixed(op); reRes.Status == "ok" {
+				parsed = parseUsteerSetupOutput(reRes.Output)
+			} else if reRes.Error != "" {
+				parsed.Detail = reRes.Error
 			}
+		} else if reason != "" {
+			parsed.Detail = strings.TrimSuffix(parsed.Detail, ".") + " (" + reason + ")."
+		}
+	}
+	parsed.DeviceID = deviceID
+	parsed.DeviceName = name
+	checkedAt := time.Now().UTC()
+	parsed.CheckedAt = &checkedAt
+	setup = parsed
+	if setup.NoWifiRadios {
+		_, _ = a.db.Exec(ctx, `DELETE FROM wifi_usteer_setup WHERE device_id=$1`, deviceID)
+		a.ingestRecords(ctx, source, deviceID, recordWrite{
+			Records: []deviceRecord{{
+				Category: "services",
+				Entity:   entityUsteerSetup,
+				Key:      "usteer",
+				Fields:   map[string]string{"no_wifi_radios": "true"},
+			}},
+			Replace:   func(c, e string) bool { return c == "services" && e == entityUsteerSetup },
+			OwnChange: true,
+		})
+		return setup, nil
+	}
+	if setup.ConfigApplied {
+		// Read back the live export as OpenManage's own change so the outside-change check
+		// never flags /etc/config/usteer drift on the next status poll.
+		exp := session.run(withTimeout(10*time.Second, settingsExportOperation))
+		if exp.Status == "ok" {
+			a.ingestLiveExport(ctx, ingestSourceApply, deviceID, userID, true, exp.Output)
 		}
 	}
 
