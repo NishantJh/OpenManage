@@ -38,7 +38,20 @@ export default function MonitoringHistory({
       }}
     />
   );
-  if (off && !checks) return <div className="ui-page-stack">{off}</div>;
+  // Off with nothing recorded: the card keeps its heading, without an empty table.
+  if (off && !checks)
+    return (
+      <div className="ui-page-stack">
+        <Card
+          icon={<Activity size={16} />}
+          tone="blue"
+          title="Monitoring history"
+          subtitle="Every check OpenManage ran, newest first."
+        >
+          {off}
+        </Card>
+      </div>
+    );
   return (
     <div className="ui-page-stack">
       {off}
