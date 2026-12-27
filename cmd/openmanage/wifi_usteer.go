@@ -356,10 +356,15 @@ func usteerSSIDListCommands(steerOnly []string) string {
 // counts differ (a network on a switched-off radio, or one hostapd refused), the restart is left
 // running on the device and the counts are reported instead.
 const nrsyncdRestartScript = "  want=0\n" +
-	"  for s in $(uci -q show wireless | sed -n \"s/^wireless\\.\\([^.=]*\\)=wifi-iface$/\\1/p\"); do\n" +
+	"  wst=$(ubus -t 3 call network.wireless status 2>/dev/null)\n" +
+	"  for s in $(uci -X -q show wireless | sed -n \"s/^wireless\\.\\([^.=]*\\)=wifi-iface$/\\1/p\"); do\n" +
 	"    [ \"$(uci -q get \"wireless.$s.mode\")\" = ap ] && [ \"$(uci -q get \"wireless.$s.disabled\")\" != 1 ] || continue\n" +
 	"    want=$((want+1))\n" +
-	"    [ \"$(uci -q get \"wireless.$(uci -q get \"wireless.$s.device\").disabled\")\" = 1 ] && echo \"NRSYNCD_OFF:$(uci -q get \"wireless.$s.ssid\")\"\n" +
+	"    [ -n \"$wst\" ] || continue\n" +
+	"    ifn=$(echo \"$wst\" | jsonfilter -e \"@[*].interfaces[@.section=\\\"$s\\\"].ifname\" 2>/dev/null)\n" +
+	"    [ -n \"$ifn\" ] && [ -n \"$(ubus -t 3 list \"hostapd.$ifn\" 2>/dev/null)\" ] && continue\n" +
+	"    off=\"\"; [ \"$(uci -q get \"wireless.$(uci -q get \"wireless.$s.device\").disabled\")\" = 1 ] && off=\" (its radio is off)\"\n" +
+	"    echo \"NRSYNCD_OFF:$(uci -q get \"wireless.$s.ssid\")$off\"\n" +
 	"  done\n" +
 	"  up=$(ubus -t 3 list \"hostapd.*\" 2>/dev/null | wc -l)\n" +
 	"  if [ $up -eq $want ]; then\n" +
@@ -387,7 +392,7 @@ func nrsyncdWaitWords(out string) string {
 	}
 	msg := "nrsyncd only starts when every enabled Wi-Fi network is broadcasting (enabled: " + want + ", broadcasting: " + up + ")."
 	if len(off) > 0 {
-		msg += " On a switched-off radio: " + strings.Join(off, ", ") + ". Turn the radio on or the network off, then retry."
+		msg += " Not broadcasting: " + strings.Join(off, ", ") + ". Fix it or turn it off, then retry."
 	} else {
 		msg += " Fix or turn off the network that is not broadcasting, then retry."
 	}
