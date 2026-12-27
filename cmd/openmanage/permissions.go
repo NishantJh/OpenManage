@@ -404,7 +404,8 @@ func require(w http.ResponseWriter, r *http.Request, action string) bool {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return false
 	}
-	if !canDo(user.Role, action) {
+	token, _ := r.Context().Value(tokenAuthContextKey).(bool)
+	if !canDo(user.Role, action) && !(token && apiTokenReadActions[action]) {
 		writeError(w, http.StatusForbidden, "insufficient role for this action")
 		return false
 	}

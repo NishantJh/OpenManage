@@ -1285,6 +1285,8 @@ export type WifiPackageUpgrade = {
   finished_at: string | null;
 };
 export type AdvisorFigure = { label: string; value: number; unit: string };
+export type AdvisorFixItem = { kind: OptimizeItem["kind"]; device_id?: string; ssid?: string };
+export type AdvisorFix = { items: AdvisorFixItem[]; why?: string };
 export type AdvisorSuggestion = {
   code: string;
   kind: "setting" | "physical";
@@ -1293,6 +1295,7 @@ export type AdvisorSuggestion = {
   detail: string;
   setting?: string;
   devices: string[];
+  fix?: AdvisorFix;
   evidence: {
     from: string;
     to: string;
@@ -2618,6 +2621,7 @@ export type OptimizeItem = {
   title: string;
   notice: string;
   device_name: string;
+  device_id?: string;
   ssid?: string;
   changes: OptimizeChange[];
   risk: "disconnect";

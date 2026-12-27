@@ -14,7 +14,7 @@ OpenManage protects your devices and your data from the start. You turn on only 
 1. To turn on two-step login, open **Two-step login**, scan the key with an authenticator app, and enter the 6-digit code. Keep the recovery codes somewhere safe.
 2. Keep your recovery key safe. It is shown once, when the server is set up. Without it, the encrypted device data and backups cannot be recovered.
 3. For scripts that only read data, create an API token. The token is shown once. Copy it then.
-4. Use it with `curl -H "Authorization: Bearer omt_..." https://<your-openmanage>/api/devices`. A token reads only a fixed list of status paths. It never reaches secrets, backups or settings.
+4. Use it with `curl -H "Authorization: Bearer omt_..." https://<your-openmanage>/api/devices`. A token reads only a fixed list of status paths, including the Roaming findings, plan and apply history. It never reaches secrets, backups or settings.
 
 ## What OpenManage does for you
 

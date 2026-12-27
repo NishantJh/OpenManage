@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
-import type { OptimizeItem, Role } from "../../types";
+import type { AdvisorFixItem, OptimizeItem, Role } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Stepper, useConfirm } from "../ui";
 import { useOptimizeRun } from "./useOptimizeRun";
 import OptimizeResult from "./OptimizeResult";
@@ -74,6 +74,13 @@ function ItemRow({
   );
 }
 
+const belongs = (item: OptimizeItem, only: AdvisorFixItem[]) =>
+  only.some(
+    (f) =>
+      f.kind === item.kind &&
+      (f.kind === "roaming" ? f.ssid === item.ssid : f.device_id === item.device_id),
+  );
+
 // One guided card: preview, tick individual changes, acknowledge the restart, apply on the
 // server, watch each access point, and undo everything if needed.
 export default function OptimizePanel({
@@ -81,19 +88,26 @@ export default function OptimizePanel({
   autoTrigger = 0,
   onAutoTriggered,
   onDone,
+  only,
+  onClose,
 }: {
   role: Role;
   autoTrigger?: number;
   onAutoTriggered?: () => void;
   onDone?: () => void;
+  // Set inside a finding's card: preview at once and show only that finding's changes.
+  only?: AdvisorFixItem[];
+  onClose?: () => void;
 }) {
-  const { state, preview, apply, undo, reload, reset } = useOptimizeRun();
+  const { state, preview, apply, undo, reload, reset, resume } = useOptimizeRun();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [ack, setAck] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
   const [excludeError, setExcludeError] = useState("");
   const { confirm, dialog } = useConfirm();
   const run = state.run;
+  const inCard = !!only;
+  const items = run ? (only ? run.items.filter((i) => belongs(i, only)) : run.items) : [];
   const busy = state.phase === "loading";
   const isAdmin = role === "admin";
   // Callers pass a new callback on every render. Keep the latest one in a ref so finishing a
@@ -101,22 +115,33 @@ export default function OptimizePanel({
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
+  const started = useRef(false);
   useEffect(() => {
-    if (autoTrigger > 0 && isAdmin && !run && state.phase === "idle") {
+    if (started.current || !isAdmin) return;
+    started.current = true;
+    void resume().then((running) => {
+      if (!running && inCard) void preview();
+    });
+  }, [isAdmin, inCard, resume, preview]);
+
+  // A request from another tab starts a fresh plan, whatever the panel showed before.
+  useEffect(() => {
+    if (autoTrigger > 0 && isAdmin) {
       onAutoTriggered?.();
-      void preview();
+      if (run?.status !== "applying" && run?.status !== "undoing") void preview();
     }
-  }, [autoTrigger, isAdmin, run, state.phase, preview, onAutoTriggered]);
+  }, [autoTrigger]);
 
   useEffect(() => {
-    if (run?.status === "applied" || run?.status === "undone") {
+    // Inside a card the result stays where it is; the list reloads when the card is closed.
+    if (!inCard && (run?.status === "applied" || run?.status === "undone")) {
       doneRef.current?.();
     }
   }, [run?.id, run?.status]);
 
   useEffect(() => {
     if (run?.status === "previewed") {
-      setSelected(new Set());
+      setSelected(new Set(only ? items.map((i) => i.id) : []));
       setAck(false);
     }
   }, [run?.id, run?.status]);
@@ -147,7 +172,7 @@ export default function OptimizePanel({
     if (!run || selected.size === 0) return;
     await apply(
       run.id,
-      run.items.filter((i) => selected.has(i.id)).map((i) => i.id),
+      items.filter((i) => selected.has(i.id)).map((i) => i.id),
     );
   }
 
@@ -170,30 +195,60 @@ export default function OptimizePanel({
     }
   }
 
-  const applyLabel = selected.size === 1 ? "Apply 1 change" : `Apply ${selected.size} changes`;
+  // In a card only what concerns its own changes is shown: roaming warnings and the access
+  // points skipped for its networks.
+  const roaming = only?.filter((f) => f.kind === "roaming").map((f) => f.ssid) ?? [];
+  const notes = !run
+    ? []
+    : !inCard || items.length === 0
+      ? run.notes
+      : roaming.length > 0
+        ? run.notes.filter((n) => !n.startsWith("No roaming changes for"))
+        : [];
+  const skipped = !run
+    ? []
+    : !inCard || items.length === 0
+      ? run.skipped
+      : run.skipped.filter((k) => roaming.some((ssid) => ssid && k.item.includes(ssid)));
+  const changed = run?.status === "applied" || run?.status === "partially_applied";
+  function close() {
+    reset();
+    if (changed || run?.status === "undone") doneRef.current?.();
+    onClose?.();
+  }
+  const applyLabel =
+    selected.size === 0
+      ? "Tick a change to apply"
+      : selected.size === 1
+        ? "Apply 1 change"
+        : `Apply ${selected.size} changes`;
 
   return (
     <div className="optimize-panel">
-      {/* A plain header row, not a tinted card (audit P9): one sentence, then the tab's
+      {!inCard && (
+        <>
+          {/* A plain header row, not a tinted card (audit P9): one sentence, then the tab's
           single primary action at its natural width. */}
-      <div className="optimize-head">
-        <p>
-          Builds one plan on the server: the standard roaming helpers for each network, plus a
-          clearer channel and a slightly lower transmit power where the advisor suggests it. You
-          tick what to change, and each access point restarts Wi-Fi briefly, one at a time.
-        </p>
-        {!run && (
-          <Button
-            busy={state.phase === "loading"}
-            variant="primary"
-            onClick={() => preview()}
-            disabled={!isAdmin || state.phase === "loading"}
-            icon={<Sparkles size={14} />}
-          >
-            {state.phase === "loading" ? "Preparing…" : "Make my Wi-Fi better"}
-          </Button>
-        )}
-      </div>
+          <div className="optimize-head">
+            <p>
+              Builds one plan on the server: the standard roaming helpers for each network, plus a
+              clearer channel and a slightly lower transmit power where the advisor suggests it. You
+              tick what to change, and each access point restarts Wi-Fi briefly, one at a time.
+            </p>
+            {!run && (
+              <Button
+                busy={state.phase === "loading"}
+                variant="primary"
+                onClick={() => preview()}
+                disabled={!isAdmin || state.phase === "loading"}
+                icon={<Sparkles size={14} />}
+              >
+                {state.phase === "loading" ? "Preparing…" : "Make my Wi-Fi better"}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       {!isAdmin && (
         <Callout tone="info">
           An administrator can apply these changes; this view is read-only.
@@ -235,23 +290,23 @@ export default function OptimizePanel({
       {run?.status === "previewed" && (
         <>
           <div className="roaming-head">
-            <b>{run.items.length === 0 ? "Preview complete" : "Ready to apply"}</b>{" "}
+            <b>{items.length === 0 ? "Preview complete" : "Ready to apply"}</b>{" "}
             <small>
-              {run.items.length === 0
+              {items.length === 0
                 ? "0 changes"
-                : `${run.items.length} change${run.items.length === 1 ? "" : "s"} · tick the ones you want`}
+                : `${items.length} change${items.length === 1 ? "" : "s"} · tick the ones you want`}
             </small>
           </div>
-          {run.items.length === 0 && (
+          {items.length === 0 && (
             <Callout tone="info">
-              {run.skipped.length > 0
+              {skipped.length > 0
                 ? "No automatic changes could be made right now. See why below."
                 : "Nothing needs changing right now."}
             </Callout>
           )}
-          {run.items.length > 0 && (
+          {items.length > 0 && (
             <ul className="optimize-list">
-              {run.items.map((item) => (
+              {items.map((item) => (
                 <ItemRow
                   key={item.id}
                   item={item}
@@ -264,19 +319,19 @@ export default function OptimizePanel({
             </ul>
           )}
           {excludeError && <Callout tone="error">{excludeError}</Callout>}
-          {run.skipped.length > 0 &&
-            (run.items.length === 0 ? (
+          {skipped.length > 0 &&
+            (items.length === 0 ? (
               <ul className="advisor-also">
-                {run.skipped.map((s, i) => (
+                {skipped.map((s, i) => (
                   <li key={i}>
                     <b>{s.device_name}</b> — {s.item}: {s.reason}
                   </li>
                 ))}
               </ul>
             ) : (
-              <Disclosure title={"Not changed (" + run.skipped.length + ")"}>
+              <Disclosure title={"Not changed (" + skipped.length + ")"}>
                 <ul>
-                  {run.skipped.map((s, i) => (
+                  {skipped.map((s, i) => (
                     <li key={i}>
                       <b>{s.device_name}</b> — {s.item}: {s.reason}
                     </li>
@@ -284,12 +339,12 @@ export default function OptimizePanel({
                 </ul>
               </Disclosure>
             ))}
-          {run.notes.map((note) => (
+          {notes.map((note) => (
             <Callout tone="info" key={note}>
               {note}
             </Callout>
           ))}
-          {run.items.length > 0 && (
+          {items.length > 0 && (
             <>
               <Checkbox
                 checked={ack}
@@ -306,14 +361,14 @@ export default function OptimizePanel({
                 >
                   {busy ? "Starting…" : applyLabel}
                 </Button>
-                <Button variant="secondary" onClick={reset} disabled={busy}>
+                <Button variant="secondary" onClick={close} disabled={busy}>
                   Cancel
                 </Button>
               </div>
             </>
           )}
-          {run.items.length === 0 && (
-            <Button variant="secondary" onClick={reset}>
+          {items.length === 0 && (
+            <Button variant="secondary" onClick={close}>
               Close
             </Button>
           )}
@@ -327,10 +382,12 @@ export default function OptimizePanel({
               : "Undoing one access point at a time."}
           </Callout>
           <Stepper
-            steps={run.items.map((item) => ({
-              label: item.title + (stepText[item.status] ? " — " + stepText[item.status] : ""),
-              state: stepState(item),
-            }))}
+            steps={run.items
+              .filter((i) => i.status !== "skipped")
+              .map((item) => ({
+                label: item.title + (stepText[item.status] ? " — " + stepText[item.status] : ""),
+                state: stepState(item),
+              }))}
           />
         </>
       )}
@@ -342,7 +399,8 @@ export default function OptimizePanel({
           <OptimizeResult
             run={run}
             onUndo={run.status !== "undone" && isAdmin ? () => void undoAll() : undefined}
-            onClose={reset}
+            onClose={close}
+            closeLabel={inCard ? "Done" : "Start over"}
             undoBusy={undoBusy}
           />
         )}

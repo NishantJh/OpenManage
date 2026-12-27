@@ -3,6 +3,7 @@ import { startPoll } from "../useApi";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
+import { useRoamingExcludedChange } from "./roamingExclude";
 import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
 import { roamingOutcome } from "../outcomes";
 
@@ -176,16 +177,27 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
       setError(e instanceof Error ? e.message : "Could not load the roaming profile history");
     }
   }, []);
-  useEffect(() => {
-    void loadRuns();
+  const loadNetworks = useCallback(() => {
     apiJSON<RoamingReport>("/api/wifi/roaming-check", "GET", undefined, "Could not list networks")
       .then((r) => {
-        const names = r.networks.filter((n) => !n.excluded).map((n) => n.ssid);
+        const names = r.networks
+          // A network switched off everywhere has nothing to change.
+          .filter((n) => !n.excluded && !(n.members?.length && n.members.every((m) => m.disabled)))
+          .map((n) => n.ssid);
         setSsids(names);
-        setSsid((s) => s || names[0] || "");
+        setSsid((s) => (s && names.includes(s) ? s : (names[0] ?? "")));
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Could not list networks"));
-  }, [loadRuns]);
+  }, []);
+  useEffect(() => {
+    void loadRuns();
+    loadNetworks();
+  }, [loadRuns, loadNetworks]);
+  // A network marked "Never add roaming" leaves the list, with any preview made for it.
+  useRoamingExcludedChange(() => {
+    setPreview(null);
+    loadNetworks();
+  });
   const running = runs.find((r) => r.status === "applying" || r.status === "preparing");
   const reading = runs.some((r) => r.status === "previewing" || r.status === "preparing");
   useEffect(() => {

@@ -195,9 +195,10 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 	}
 	seen := map[string]bool{}
 	ssids := []string{}
+	leftOut := []string{}
 	for _, network := range report.Networks {
 		if excluded[network.SSID] {
-			notes = append(notes, "Roaming is skipped for "+network.SSID+" because you chose never to add roaming to it.")
+			leftOut = append(leftOut, network.SSID)
 			continue
 		}
 		if network.SSID != "" && !seen[network.SSID] {
@@ -206,6 +207,9 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 		}
 	}
 	sort.Strings(ssids)
+	if len(leftOut) > 0 {
+		notes = append(notes, "No roaming changes for "+optimize.JoinNames(dedupeStrings(leftOut))+" (your choice).")
+	}
 
 	roamingItems := []optimizePlannedItem{}
 	roamingSkipped := []advisorRadioSkip{}
@@ -265,7 +269,7 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 		a.failOptimizeRun(runID, "could not read device roles")
 		return
 	}
-	radio := buildAdvisorRadioPlan(analyzeAdvisor(in, now), in.Devices, roles, now)
+	radio := buildAdvisorRadioPlan(analyzeAdvisor(in, now), in.Devices, roles, now, excluded)
 	items := planOptimizeItems(roamingItems, radio)
 	skipped := append(roamingSkipped, radio.Skipped...)
 	notes = append(notes, radio.Notes...)
@@ -406,7 +410,7 @@ func (a *app) readOptimizeRun(ctx context.Context, id int64) (optimizeRunView, e
 		return view, err
 	}
 	view.Items = []optimizeItemView{}
-	rows, err := a.db.Query(ctx, `SELECT i.id,i.kind,COALESCE(i.ssid,''),COALESCE(d.name,''),i.changes,i.notice,i.status,i.detail
+	rows, err := a.db.Query(ctx, `SELECT i.id,i.kind,COALESCE(i.ssid,''),COALESCE(d.name,''),i.changes,i.notice,i.status,i.detail,COALESCE(i.device_id::text,'')
 		FROM wifi_optimize_items i LEFT JOIN devices d ON d.id=i.device_id
 		WHERE i.run_id=$1 ORDER BY i.position`, id)
 	if err != nil {
@@ -416,7 +420,7 @@ func (a *app) readOptimizeRun(ctx context.Context, id int64) (optimizeRunView, e
 	for rows.Next() {
 		var item optimizeItemView
 		var changes []byte
-		if err := rows.Scan(&item.ID, &item.Kind, &item.SSID, &item.DeviceName, &changes, &item.Notice, &item.Status, &item.Detail); err != nil {
+		if err := rows.Scan(&item.ID, &item.Kind, &item.SSID, &item.DeviceName, &changes, &item.Notice, &item.Status, &item.Detail, &item.DeviceID); err != nil {
 			return view, err
 		}
 		if err := json.Unmarshal(changes, &item.Changes); err != nil {
