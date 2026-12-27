@@ -98,7 +98,9 @@ func templateAPSections(cfg uciConfig) []apSection {
 		if mode := cfg[path+".mode"]; mode != "" && mode != "ap" {
 			continue
 		}
-		if cfg[path+".ssid"] == "" {
+		// Guest networks stay on the devices they were put on; settings are never copied
+		// from or onto them.
+		if cfg[path+".ssid"] == "" || isGuestSection(cfg, section) {
 			continue
 		}
 		out = append(out, apSection{

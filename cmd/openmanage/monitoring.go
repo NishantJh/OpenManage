@@ -675,6 +675,14 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 	// Temperature and resource detail ride the same session so the device page has them without
 	// a manual check. A failed read is not a health failure and keeps the earlier stored read.
 	a.ingestHealthDetail(ctx, ingestSourcePoll, deviceID, collectHealthDetail(ctx, session))
+	// With client tracking off nothing else looks at Wi-Fi, so this check does: the alert and
+	// the repair must not depend on that setting.
+	var tracking bool
+	if err := a.db.QueryRow(ctx, `SELECT client_tracking_enabled FROM monitoring_settings`).Scan(&tracking); err == nil && !tracking {
+		if _, output, ok := a.checkWifiOnAir(ctx, session, deviceID); ok {
+			a.autoRepair(ctx, deviceID, output)
+		}
+	}
 	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {
 		a.ledStatusTick(ctx, session, deviceID, "degraded", inv.Layout)

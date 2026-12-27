@@ -1,5 +1,6 @@
 import { attentionPath } from "../../attentionTarget";
 import { useState } from "react";
+import { useWifiRepair } from "./WifiRepair";
 import { Bell, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
@@ -52,6 +53,7 @@ export default function AttentionCard({
   const [retrying, setRetrying] = useState(false);
   const [retryNote, setRetryNote] = useState("");
   const [justHidden, setJustHidden] = useState<{ key: string; title: string } | null>(null);
+  const repair = useWifiRepair(role);
 
   // Retry re-runs the checks on the server, shows it is working, then says what happened.
   async function retry() {
@@ -117,6 +119,10 @@ export default function AttentionCard({
         return;
       }
     }
+    if (item.action.kind === "repair") {
+      void repair.start(item);
+      return;
+    }
     navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
   }
 
@@ -177,6 +183,7 @@ export default function AttentionCard({
             : "Nothing needs you"
       }
     >
+      {repair.dialog}
       <div className="ui-stack">
         {view.unavailable && view.unavailable.length > 0 && (
           <Callout tone="warn" icon={<TriangleAlert size={15} />}>

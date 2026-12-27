@@ -46,7 +46,7 @@ func recordDomain(category, entity string) string {
 		category == "system" && entity == entityOffload,
 		category == "services" && entity == entityUsteerSetup,
 		category == "probe",
-		category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
+		category == "wifi" && (entity == entityRadioUp || entity == entityOnAir || entity == entityMeshUplink || entity == entityNeighSync ||
 			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 			entity == entityOwnBSSID || entity == entityAPReading):
 		return "facts"
@@ -65,7 +65,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityLED || entity == entityLightState || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
+	return entity == entityLED || entity == entityLightState || entity == entityResources || entity == entityRadioUp || entity == entityOnAir || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum || entity == entityStatusService || isTaskEntity(entity) ||

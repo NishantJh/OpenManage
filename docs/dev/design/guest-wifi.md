@@ -68,6 +68,11 @@ A guest SSID on the home network: no VLAN, no zone, no new subnet, Wi-Fi client 
 
 - The card says: "Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
 - The SSID is tagged as guest with a user fact (`kind guest_network`, key `<device id>|<section>`), so QR, pass keys, and the bot find it.
+- Chosen devices only: the form ticks nothing (except the only device). The run row records them. The add-device profile and copy settings ignore guest sections (`om_guest_*`, or a `guest*` network).
+- A device is done only when each new section has an enabled hostapd object, polled within the rollback window. A radio in its radar check counts. Otherwise the apply is rolled back.
+- Later stops: the client poll stores the broadcasting sections (`wifi`/`on air`). Attention lists every enabled AP network or radio missing from a read newer than 15 minutes, on any device that answers. Scheduled networks are skipped; a radar wait is quiet for 11 minutes.
+- Health check: a `wifi_on_air` result row (shown failed when a network is off; it does not mark the device degraded). Scheduled checks read Wi-Fi only when client tracking is off.
+- Repair (`wifi_repair.go`): `wifi down <radio>; wifi up <radio>`, detached, under the direct-operation device lock; no setting changes. Automatic at once for a silent radio, after two polls for a part-silent one (no way to start only the dead BSS: `hostapd.uc` returns early on an unchanged config and a BSS that is not running has no ubus object to reload); needs a readable client list showing nobody and no mesh or uplink on the radio; two tries, kept in memory until the radio broadcasts; a radio in a radar check is left alone. Off switch: user fact `wifi_auto_repair_off`.
 - Safe change workflow per device: access points first, router last; the first failure stops. One shared network at a time. Admin only.
 - The passphrase is sealed in `shared_wifi_secrets` under `guest-network:<run id>`, never in a run row or audit.
 - Routes: `POST /api/guest-wifi/shared` (preview), `.../apply`, `.../undo`, `GET .../runs`.

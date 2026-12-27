@@ -142,6 +142,10 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 				offload = &off
 			}
 		}
+		// Reported, but it does not mark the device degraded: that status means SSH checks failed.
+		if row, _, ok := a.checkWifiOnAir(ctx, session, target.ID); ok {
+			results = append(results, row)
+		}
 	}
 
 	deviceStatus := "online"

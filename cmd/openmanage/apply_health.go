@@ -37,6 +37,7 @@ type applyHealth struct {
 	RadiosKnown     bool                // the wireless status answered
 	RadiosUp        map[string]bool     // UCI radio name -> up
 	RadioIfaces     map[string][]string // UCI radio name -> interface names
+	SectionIface    map[string]string   // UCI wifi-iface section -> interface name
 	HostapdKnown    bool                // at least one hostapd.* get_status answered
 	HostapdState    map[string]string   // hostapd object -> raw status ("ENABLED", "DFS", ...)
 	HostapdEnabled  map[string]bool     // hostapd object -> status == "ENABLED"
@@ -105,6 +106,33 @@ func parseWirelessIfnames(lines []string) map[string][]string {
 	return out
 }
 
+// parseSectionIfnames reads wifi-iface section -> interface name from the wireless status
+// JSON. A section netifd did not set up (turned off, or failed) has no entry.
+func parseSectionIfnames(lines []string) map[string]string {
+	var raw map[string]struct {
+		Interfaces []struct {
+			Section string `json:"section"`
+			Ifname  string `json:"ifname"`
+		} `json:"interfaces"`
+	}
+	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) != nil {
+		return nil
+	}
+	out, unnamed := map[string]string{}, false
+	for _, v := range raw {
+		for _, i := range v.Interfaces {
+			unnamed = unnamed || (i.Section == "" && i.Ifname != "")
+			if i.Section != "" && acIfaceName.MatchString(i.Ifname) {
+				out[i.Section] = i.Ifname
+			}
+		}
+	}
+	if len(out) == 0 && unnamed {
+		return nil // this build does not name the sections: unknown, not "off"
+	}
+	return out
+}
+
 var applyIfaceChannelLine = regexp.MustCompile(`^\s*channel ([0-9]+) \(`)
 
 // parseIfaceChannels reads the `iw dev <if> info` channel lines, one per hostapd interface.
@@ -160,6 +188,7 @@ func parseApplyHealth(output string) applyHealth {
 	if ifnames := parseWirelessIfnames(sections["wireless"]); ifnames != nil {
 		h.RadioIfaces = ifnames
 	}
+	h.SectionIface = parseSectionIfnames(sections["wireless"])
 	if known, states := parseHostapdStatusSection(sections["hostapd"]); known {
 		h.HostapdKnown = true
 		h.HostapdState = states
@@ -350,6 +379,9 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 	if refuse := dfsHealthRefusal(ok, s.DFS); refuse != "" {
 		return nil, nil, refuse
 	}
+	if s.Require != nil && !ok {
+		return nil, nil, "could not read the Wi-Fi state before the change, so the result could not be checked; nothing was applied"
+	}
 	wan := watchesWAN(s.Touched)
 	var wanBefore applyWANProbe
 	if wan && ok {
@@ -387,6 +419,9 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 			// The DFS radios are off on purpose during the radar check; every other radio and
 			// dnsmasq must be exactly as before. A drop there rolls back at once.
 			reason = dfsHealthCheck(before, after, s.DFS, dnsmasq, wifi)
+		}
+		if reason == "" && s.Require != nil {
+			reason = s.Require(after)
 		}
 		if reason == "" && wan {
 			// Polled until the confirm deadline, so a line that needs a few seconds to
