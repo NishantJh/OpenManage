@@ -530,7 +530,7 @@ var opNrsyncdStage = operation{
 var opNrsyncdInstall = operation{
 	Name: "opNrsyncdInstall", Label: "Verify and install pinned nrsyncd v" + nrsyncdVersion,
 	Class: operationWrite, Roles: rolesAdmin,
-	Timeout: 90 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
+	Timeout: 180 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
 	command: "sh -c '\n" +
 		"cleanup() { rm -rf " + nrsyncdStageDir + "; }\n" +
 		"trap cleanup EXIT INT TERM\n" +
