@@ -81,12 +81,15 @@ type Hour struct {
 	DeviceID string
 	Hour     time.Time
 	Stats    HourSummary
+	// NoRoam marks history on a network the owner never wants roaming for.
+	NoRoam bool
 }
 
 type Roam struct {
 	ClientID string
 	From, To string
 	At       time.Time
+	NoRoam   bool
 }
 
 type Radio struct {
@@ -116,6 +119,34 @@ type Input struct {
 	Notes       []string          // data-quality notes, such as truncated history
 	// RoamingExcluded holds network names the owner never wants roaming advice for.
 	RoamingExcluded map[string]bool
+	// NeighSync is each access point's stored "neighbour report sync is running" fact. A
+	// missing entry means it was never read, so nothing is claimed about it.
+	NeighSync map[string]bool
+}
+
+// RoamingOnly drops the history of networks marked "Never add roaming". Roaming rules read the
+// result; coverage and channel rules read the full input.
+func (in Input) RoamingOnly() Input {
+	skip := map[string]bool{}
+	for _, h := range in.Hours {
+		if h.NoRoam {
+			skip[h.ClientID+h.Hour.String()] = true
+		}
+	}
+	hours := []Hour{}
+	for _, h := range in.Hours {
+		if !skip[h.ClientID+h.Hour.String()] {
+			hours = append(hours, h)
+		}
+	}
+	roams := []Roam{}
+	for _, r := range in.Roams {
+		if !r.NoRoam {
+			roams = append(roams, r)
+		}
+	}
+	in.Hours, in.Roams = hours, roams
+	return in
 }
 
 type ClientRef struct {
@@ -254,15 +285,17 @@ func Analyze(in Input, now time.Time) Report {
 	}
 	rep := Report{GeneratedAt: now, From: now.Add(-Window), To: now, HoursSeen: len(seenHours),
 		Notes: append([]string{}, in.Notes...), Suggestions: []Suggestion{}}
-	typeStats, typeSuggestions := TypeQuality(in, idx)
+	roaming := in.RoamingOnly()
+	roamIdx := IndexHours(roaming.Hours)
+	typeStats, typeSuggestions := TypeQuality(roaming, roamIdx)
 	rep.Types = typeStats
 	if len(idx) == 0 {
 		rep.Notes = append(rep.Notes, "There is no signal history yet. Turn on device tracking in the monitoring settings and give it a few hours; signal rules also need usteer on the access points.")
 	}
-	rep.Suggestions = append(rep.Suggestions, stickyClients(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, stickyClients(roaming, roamIdx)...)
 	rep.Suggestions = append(rep.Suggestions, weakCoverage(in, idx)...)
-	rep.Suggestions = append(rep.Suggestions, apOverlap(in, idx)...)
-	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
+	rep.Suggestions = append(rep.Suggestions, apOverlap(roaming, roamIdx)...)
+	rep.Suggestions = append(rep.Suggestions, pingPong(roaming)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, dfsRadarHits(in)...)
 	rep.Suggestions = append(rep.Suggestions, SmartHomeTuningAdvice(in)...)
@@ -640,6 +673,16 @@ func advisorHasUsteer(in Input, ids []string) bool {
 	return false
 }
 
+// neighSyncOff says every one of the access points was read and none runs the sync.
+func (in Input) neighSyncOff(ids []string) bool {
+	for _, id := range ids {
+		if running, read := in.NeighSync[id]; !read || running {
+			return false
+		}
+	}
+	return true
+}
+
 // neighborSyncMissing suggests installing 802.11k neighbor report sync (nrsyncd) when
 // 802.11k is enabled on 2+ devices sharing an SSID. Without it, clients may not receive
 // accurate neighbour lists even though 802.11k is turned on.
@@ -689,15 +732,15 @@ func neighborSyncMissing(in Input) []Suggestion {
 				unique = append(unique, id)
 			}
 		}
-		if len(unique) < 2 {
+		if len(unique) < 2 || !in.neighSyncOff(unique) {
 			continue
 		}
 		s := Suggestion{
 			Code: "neighbor_sync_missing", Kind: "setting", Severity: "note",
-			Title: fmt.Sprintf("Neighbour report sync is not installed for %q", ssid),
-			Detail: fmt.Sprintf("802.11k (neighbour reports) is on for %d access points serving %q, but neighbour report sync (nrsyncd) is not installed. Without it, clients may not receive accurate neighbour lists, so 802.11k is less effective.",
+			Title: fmt.Sprintf("Neighbour report sync is not running for %q", ssid),
+			Detail: fmt.Sprintf("802.11k (neighbour reports) is on for %d access points serving %q, but neighbour report sync (nrsyncd) is not running on them. Without it, clients may not receive accurate neighbour lists, so 802.11k is less effective.",
 				len(unique), ssid),
-			Setting:   "Install 802.11k neighbour report sync (nrsyncd) on these access points so they share neighbour lists over the network.",
+			Setting:   "Set up 802.11k neighbour report sync (nrsyncd) on these access points so they share neighbour lists over the network.",
 			Devices:   in.names(unique...),
 			DeviceIDs: unique,
 			Evidence:  Evidence{Clients: []ClientRef{}, Figures: []Figure{}},

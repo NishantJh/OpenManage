@@ -73,6 +73,7 @@ var hostapdObjectPattern = regexp.MustCompile(`^hostapd\.[A-Za-z0-9_.-]{1,32}$`)
 type polledClient struct {
 	MAC       string
 	Interface string
+	SSID      string // network name, empty when the AP did not report it
 	Signal    *int
 	Name      string // DHCP or reverse DNS hostname, empty when none is known
 	// Up and Down are the station's byte counters since it associated (up = sent by the client),
@@ -658,6 +659,10 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		a.wifiLabels.set(deviceID, labels)
 	}
 	clients := parseWifiClients(result.Output)
+	ssids := parseWifiSSIDs(result.Output)
+	for i := range clients {
+		clients[i].SSID = ssids[clients[i].Interface]
+	}
 	// QS2: attach the link rate and retry counters `iw station dump` reported for each station.
 	stations := parseStationDump(leaseSection(result.Output))
 	for i := range clients {
@@ -792,11 +797,11 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			return err
 		}
 		kind := classifyAssociation(prevPtr, deviceID)
-		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected)
-			VALUES($1,$2,$3,$4,TRUE)
+		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected,ssid)
+			VALUES($1,$2,$3,$4,TRUE,NULLIF($6,''))
 			ON CONFLICT (client_key) DO UPDATE SET device_id=$2, interface=$3, signal_dbm=$4, connected=TRUE, last_seen=NOW(),
-				connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
-			k, deviceID, c.Interface, c.Signal, kind); err != nil {
+				ssid=NULLIF($6,''), connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
+			k, deviceID, c.Interface, c.Signal, kind, c.SSID); err != nil {
 			return err
 		}
 		if kind != "" {
@@ -805,26 +810,27 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			if prevPtr != nil && kind == "roam" {
 				from = &prev.DeviceID
 			}
-			if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,from_device_id,to_device_id,signal_dbm)
-				VALUES($1,$2,$3,$4,$5)`, k, kind, from, deviceID, c.Signal); err != nil {
+			if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,from_device_id,to_device_id,signal_dbm,ssid)
+				VALUES($1,$2,$3,$4,$5,NULLIF($6,''))`, k, kind, from, deviceID, c.Signal, c.SSID); err != nil {
 				return err
 			}
 		}
 	}
 	// Clients last seen on this AP and not listed now have left it.
 	rows, err := tx.Query(ctx, `UPDATE wifi_client_state SET connected=FALSE
-		WHERE device_id=$1 AND connected AND NOT (client_key = ANY($2::bytea[])) RETURNING client_key, signal_dbm`, deviceID, listed)
+		WHERE device_id=$1 AND connected AND NOT (client_key = ANY($2::bytea[])) RETURNING client_key, signal_dbm, ssid`, deviceID, listed)
 	if err != nil {
 		return err
 	}
 	type gone struct {
-		key []byte
-		sig *int
+		key  []byte
+		sig  *int
+		ssid *string
 	}
 	var left []gone
 	for rows.Next() {
 		var g gone
-		if err := rows.Scan(&g.key, &g.sig); err != nil {
+		if err := rows.Scan(&g.key, &g.sig, &g.ssid); err != nil {
 			rows.Close()
 			return err
 		}
@@ -835,8 +841,8 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 		return err
 	}
 	for _, g := range left {
-		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,from_device_id,signal_dbm)
-			VALUES($1,'disconnect',$2,$3)`, g.key, deviceID, g.sig); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,from_device_id,signal_dbm,ssid)
+			VALUES($1,'disconnect',$2,$3,$4)`, g.key, deviceID, g.sig, g.ssid); err != nil {
 			return err
 		}
 	}

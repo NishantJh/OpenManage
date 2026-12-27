@@ -69,7 +69,7 @@ func (s signalStats) median() float64 {
 // recordSignalHour adds one sample to the client's row for the clock hour of now (UTC). It
 // inserts nothing for a client that is not already tracked. Called inside applySignalPoll's
 // transaction, so a failed poll leaves no half-counted hour.
-func recordSignalHour(ctx context.Context, tx pgx.Tx, clientKey []byte, deviceID string, dbm int, connected bool, now time.Time,
+func recordSignalHour(ctx context.Context, tx pgx.Tx, clientKey []byte, deviceID, ssid string, dbm int, connected bool, now time.Time,
 	linkRateMbps *int, txPackets, txRetries, txFailed *int64) error {
 	dbm = clampDBM(dbm)
 	hist := make([]int32, signalBins)
@@ -81,8 +81,8 @@ func recordSignalHour(ctx context.Context, tx pgx.Tx, clientKey []byte, deviceID
 	// QS2: the station counters are cumulative since association, so the latest sample in the
 	// hour wins. A usteer-only observation (or a device without `iw`) passes NULL and keeps
 	// whatever the associated poll stored.
-	_, err := tx.Exec(ctx, `INSERT INTO wifi_signal_hourly(client_key,device_id,hour,samples,connected_samples,min_dbm,max_dbm,histogram,link_rate_mbps,tx_packets,tx_retries,tx_failed)
-		SELECT $1,$2,$3,1,$4::int,$5::int,$5::int,$6::int4[],$8,$9,$10,$11 WHERE EXISTS (SELECT 1 FROM wifi_clients WHERE client_key=$1)
+	_, err := tx.Exec(ctx, `INSERT INTO wifi_signal_hourly(client_key,device_id,hour,samples,connected_samples,min_dbm,max_dbm,histogram,link_rate_mbps,tx_packets,tx_retries,tx_failed,ssid)
+		SELECT $1,$2,$3,1,$4::int,$5::int,$5::int,$6::int4[],$8,$9,$10,$11,NULLIF($12,'') WHERE EXISTS (SELECT 1 FROM wifi_clients WHERE client_key=$1)
 		ON CONFLICT (client_key, device_id, hour) DO UPDATE SET
 			samples=wifi_signal_hourly.samples+1,
 			connected_samples=wifi_signal_hourly.connected_samples+$4::int,
@@ -92,8 +92,9 @@ func recordSignalHour(ctx context.Context, tx pgx.Tx, clientKey []byte, deviceID
 			link_rate_mbps=COALESCE(EXCLUDED.link_rate_mbps, wifi_signal_hourly.link_rate_mbps),
 			tx_packets=COALESCE(EXCLUDED.tx_packets, wifi_signal_hourly.tx_packets),
 			tx_retries=COALESCE(EXCLUDED.tx_retries, wifi_signal_hourly.tx_retries),
-			tx_failed=COALESCE(EXCLUDED.tx_failed, wifi_signal_hourly.tx_failed)`,
+			tx_failed=COALESCE(EXCLUDED.tx_failed, wifi_signal_hourly.tx_failed),
+			ssid=COALESCE(EXCLUDED.ssid, wifi_signal_hourly.ssid)`,
 		clientKey, deviceID, now.UTC().Truncate(time.Hour), conn, dbm, hist, signalBin(dbm)+1,
-		linkRateMbps, txPackets, txRetries, txFailed)
+		linkRateMbps, txPackets, txRetries, txFailed, ssid)
 	return err
 }

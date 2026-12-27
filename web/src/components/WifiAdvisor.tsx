@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
+import { useRoamingExcludedChange } from "./roamingExclude";
 import type { AdvisorTypeStat, AdvisorReport, AdvisorSuggestion, Role } from "../types";
 import OptimizePanel from "./optimize/OptimizePanel";
 import RadioPlanPreview from "./RadioPlanPreview";
@@ -63,6 +64,7 @@ export default function WifiAdvisor({
   useEffect(() => {
     void load();
   }, []);
+  useRoamingExcludedChange(() => void load());
   return (
     <div className="table-card wifi-advisor">
       {/* The advisor's own guided panel leads the tab: its primary action sits in a plain

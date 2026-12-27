@@ -163,6 +163,12 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	in.WifiAbsent = a.deviceWifiAbsent(r.Context(), id)
+	excluded, err := a.loadRoamingExcluded(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
+		return
+	}
+	in.NoRoam = excluded
 	if in.GatewayDNS == "" && role == setupRoleAP {
 		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg, in.Address)
 	}

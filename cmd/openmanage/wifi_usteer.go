@@ -329,10 +329,32 @@ func usteerSafeVal(v string) bool {
 	return err == nil
 }
 
+// usteerSSIDListCommands limits steering to the named networks (usteer's "ssid_list", empty
+// means all), so networks marked "Never add roaming" are not steered. No names means nothing is
+// marked: only a list OpenManage wrote itself (om_ssid_list) is removed, never a hand-made one.
+// Names go through printf octal escapes, so none of their bytes reach the shell as syntax.
+func usteerSSIDListCommands(steerOnly []string) string {
+	const s = "usteer.@usteer[0]."
+	if len(steerOnly) == 0 {
+		return "if [ \"$(uci -q get " + s + "om_ssid_list)\" = 1 ]; then uci -q delete " + s + "ssid_list; uci -q delete " + s + "om_ssid_list; fi\n"
+	}
+	var b strings.Builder
+	b.WriteString("uci -q delete " + s + "ssid_list\n")
+	for _, ssid := range steerOnly {
+		var esc strings.Builder
+		for _, c := range []byte(ssid) {
+			fmt.Fprintf(&esc, "\\%03o", c)
+		}
+		b.WriteString("uci add_list " + s + "ssid_list=\"$(printf \"" + esc.String() + "\")\"\n")
+	}
+	b.WriteString("uci set " + s + "om_ssid_list=1\n")
+	return b.String()
+}
+
 // usteerSetupOperation installs usteer + nrsyncd (if missing), writes validated /etc/config/usteer
 // options, enables/restarts both services when present, and reports structured key=value status.
 // All interpolated keys and values are strictly validated integers or fixed literals.
-func usteerSetupOperation(vals map[string]string) operation {
+func usteerSetupOperation(vals map[string]string, steerOnly ...string) operation {
 	keys := make([]string, 0, len(vals))
 	for k, v := range vals {
 		if usteerKeyPattern(k) && usteerSafeVal(v) {
@@ -344,6 +366,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 	for _, k := range keys {
 		fmt.Fprintf(&uciCmds, "uci set usteer.@usteer[0].%s=%s\n", k, vals[k])
 	}
+	uciCmds.WriteString(usteerSSIDListCommands(steerOnly))
 	cmd := "sh -c '\n" +
 		feedGuardFnQuoted() + "\n" +
 		"if ! uci -q show wireless 2>/dev/null | grep -q \"=wifi-device\" && ! ls /sys/class/ieee80211/* >/dev/null 2>&1; then\n" +
@@ -530,11 +553,15 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 // build11kWirelessItems builds opt-in 802.11k/v UCI edits for active AP sections without
 // altering existing SSIDs or passwords. On limited or unknown wpad builds (#786), it NEVER
 // writes bss_transition (neither =1 nor =0) and explains why 802.11v was skipped.
-func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant) ([]configBatchInput, []string) {
+func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant, excluded map[string]bool) ([]configBatchInput, []string) {
 	var items []configBatchInput
 	var notes []string
 	skippedV := false
 	for _, sec := range apNetworks(cfg) {
+		if ssid := cfg["wireless."+sec+".ssid"]; excluded[ssid] {
+			notes = append(notes, "Left "+ssid+" unchanged because you chose never to add roaming to it.")
+			continue
+		}
 		if cfg["wireless."+sec+".ieee80211k"] != "1" {
 			items = append(items, configBatchInput{Setting: "wireless." + sec + ".ieee80211k", Value: "1"})
 		}

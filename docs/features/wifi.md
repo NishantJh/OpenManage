@@ -24,6 +24,14 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
    If only `nrsyncd` is missing and `umdns` and `iwinfo` are installed, the device does not use its package feed: OpenManage sends `nrsyncd`.
    **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
 
+## Networks that must not roam
+
+Open **Wi-Fi > Roaming > Fine-tune > Roaming check** and select **Never add roaming to** *network*. For that network:
+
+- No roaming warnings or suggestions, on any page. Roaming history of devices on it is not judged (bouncing, clinging to a weak access point). Weak coverage and channel warnings still count these devices.
+- Setup, the roaming profile and the 802.11k option never turn on 802.11r, k or v for it. Settings already on the device stay as they are.
+- usteer stops steering it the next time you press **Install & apply to APs**. Nothing changes on a device before that.
+
 ## Disconnect a device from Wi-Fi
 
 1. Open **Wi-Fi**, then **Clients**. You can also use **Connected now** on a device page.

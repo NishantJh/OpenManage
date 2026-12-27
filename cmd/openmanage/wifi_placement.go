@@ -164,6 +164,7 @@ func usteerSignal(v *float64) (int, bool) {
 // signalObs is one stored reading: a client as heard by the polled AP.
 type signalObs struct {
 	MAC       string
+	SSID      string // only for a client associated here
 	Signal    int
 	Connected bool
 	Source    string
@@ -190,7 +191,7 @@ func mergeSignalObs(assoc []polledClient, heard []usteerObs) []signalObs {
 		}
 		have[c.MAC] = true
 		out = append(out, signalObs{MAC: c.MAC, Signal: sig, Connected: true, Source: "hostapd",
-			LinkRateMbps: c.LinkRateMbps, TxPackets: c.TxPackets, TxRetries: c.TxRetries, TxFailed: c.TxFailed})
+			SSID: c.SSID, LinkRateMbps: c.LinkRateMbps, TxPackets: c.TxPackets, TxRetries: c.TxRetries, TxFailed: c.TxFailed})
 	}
 	for _, h := range heard {
 		if !have[h.MAC] {
@@ -383,7 +384,7 @@ func (a *app) applySignalPoll(ctx context.Context, deviceID string, obs []signal
 			k, deviceID, o.Signal, float32(sm), o.Connected, o.Source, now); err != nil {
 			return err
 		}
-		if err := recordSignalHour(ctx, tx, k, deviceID, o.Signal, o.Connected, now,
+		if err := recordSignalHour(ctx, tx, k, deviceID, o.SSID, o.Signal, o.Connected, now,
 			o.LinkRateMbps, o.TxPackets, o.TxRetries, o.TxFailed); err != nil {
 			return err
 		}
