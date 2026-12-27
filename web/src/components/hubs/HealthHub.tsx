@@ -135,7 +135,7 @@ export default function HealthHub({
             )}
           </Card>
           {can("get_internet_health") ? (
-            <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
+            <InternetHealthCard role={role} hasAccessPoints={noRouterYet} />
           ) : (
             <Callout tone="info">
               Only administrators and operators can see the Internet history.

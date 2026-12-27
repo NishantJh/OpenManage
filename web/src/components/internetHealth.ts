@@ -84,10 +84,10 @@ const STALE_AFTER_S = 3600;
 
 const avg = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
-export function targetLabel(target: string, simple: boolean): string {
-  if (target === "gateway") return simple ? "Your router's link" : "Gateway";
-  if (target === "1.1.1.1") return simple ? "Internet (Cloudflare)" : "1.1.1.1";
-  if (target === "9.9.9.9") return simple ? "Internet (Quad9)" : "9.9.9.9";
+export function targetLabel(target: string): string {
+  if (target === "gateway") return "Your router's link";
+  if (target === "1.1.1.1") return "Internet (Cloudflare)";
+  if (target === "9.9.9.9") return "Internet (Quad9)";
   return target;
 }
 
@@ -292,18 +292,12 @@ export type HealthEvent = {
   ongoing?: boolean;
 };
 
-const CAUSE_SIMPLE: Record<Cause, string> = {
+const CAUSE_TEXT: Record<Cause, string> = {
   provider_link: "Your provider's line dropped. The router's own link to the provider failed too.",
   beyond_provider:
     "The router still reached your provider, so the problem was further out on the Internet.",
   unknown: "The router has no reading of its link to your provider for this time.",
 };
-const CAUSE_EXPERT: Record<Cause, string> = {
-  provider_link: "gateway also lost → ISP access link",
-  beyond_provider: "gateway answered → beyond ISP access",
-  unknown: "no gateway readings",
-};
-
 /** Runs of buckets with the median at least 1.5x the normal and 10 ms above it, lasting 15 min+. */
 export function slowPeriods(
   pub: HealthPoint[],
@@ -349,11 +343,9 @@ export function buildEvents(o: {
   wan?: Wan | null;
   from: number;
   to: number;
-  simple: boolean;
   at: (t: number) => string;
 }): HealthEvent[] {
   const ev: HealthEvent[] = [];
-  const { simple } = o;
   for (const x of o.outages) {
     const cause = x.cause ?? "unknown";
     const len = durationText(x.seconds);
@@ -361,46 +353,28 @@ export function buildEvents(o: {
       kind: "outage",
       t: x.start,
       ongoing: x.ongoing,
-      title: simple
-        ? x.ongoing
-          ? `Internet is down now (${len} so far)`
-          : `Internet down for ${len}`
-        : x.ongoing
-          ? `Outage now · ${len} so far`
-          : `Outage · ${len}`,
-      detail: simple
-        ? CAUSE_SIMPLE[cause]
-        : `Loss of 50% or more to 1.1.1.1 and 9.9.9.9; ${CAUSE_EXPERT[cause]}`,
+      title: x.ongoing ? `Internet is down now (${len} so far)` : `Internet down for ${len}`,
+      detail: CAUSE_TEXT[cause],
     });
   }
   if (o.baseline != null) {
     for (const s of slowPeriods(mergePublic(o.series), o.baseline, o.bucketS)) {
       const len = durationText(s.seconds);
-      const pct = Math.round((s.median / o.baseline - 1) * 100);
       ev.push({
         kind: "slow",
         t: s.start,
-        title: simple ? `Slow for ${len}` : `Latency +${pct}% for ${len}`,
-        detail: simple
-          ? `Delay was about ${Math.round(s.median)} ms. Normal for you is ${Math.round(o.baseline)} ms.`
-          : `Median ${Math.round(s.median)} ms vs baseline ${Math.round(o.baseline)} ms`,
+        title: `Slow for ${len}`,
+        detail: `Delay was about ${Math.round(s.median)} ms. Normal for you is ${Math.round(o.baseline)} ms.`,
       });
     }
   }
   for (const t of o.wan?.ip_change_at ?? []) {
     if (t < o.from || t > o.to) continue;
-    const pppoe = o.wan?.proto === "pppoe";
     ev.push({
       kind: "ip",
       t,
-      title: simple
-        ? "New Internet address"
-        : pppoe
-          ? "PPPoE reconnect, new WAN IP"
-          : "WAN IP changed",
-      detail: simple
-        ? "Your provider gave the router a new address (normal for many lines)."
-        : `${o.wan?.ip_changes_7d ?? 1} IP change${o.wan?.ip_changes_7d === 1 ? "" : "s"} in 7 days`,
+      title: "New Internet address",
+      detail: "Your provider gave the router a new address (normal for many lines).",
     });
   }
   return ev.sort((a, b) => b.t - a.t);
@@ -422,16 +396,11 @@ export type CardVerdict = { tone: Verdict["tone"]; title: string; detail: string
  * range without naming the outage, and an ongoing outage is always "Internet is down now".
  */
 /** Names what tripped the warning, using the same limits as internetVerdict. */
-export function warnCause(v: Verdict, simple: boolean): string {
+export function warnCause(v: Verdict): string {
   const c: string[] = [];
-  if (v.loss != null && v.loss >= 5)
-    c.push(simple ? `lost data ${Math.round(v.loss)}%` : `packet loss ${Math.round(v.loss)}%`);
-  if (v.ms != null && v.ms >= 150)
-    c.push(simple ? `slow replies ${Math.round(v.ms)} ms` : `latency ${Math.round(v.ms)} ms`);
-  if (v.jitter != null && v.jitter >= 30)
-    c.push(
-      simple ? `unsteady delay ${Math.round(v.jitter)} ms` : `jitter ${Math.round(v.jitter)} ms`,
-    );
+  if (v.loss != null && v.loss >= 5) c.push(`lost data ${Math.round(v.loss)}%`);
+  if (v.ms != null && v.ms >= 150) c.push(`slow replies ${Math.round(v.ms)} ms`);
+  if (v.jitter != null && v.jitter >= 30) c.push(`unsteady delay ${Math.round(v.jitter)} ms`);
   return c.length ? `Right now: ${c.join(", ")}.` : "";
 }
 
@@ -440,16 +409,14 @@ export function cardVerdict(o: {
   outages: Outage[];
   summary?: Summary;
   range: string;
-  simple: boolean;
   at: (t: number) => string;
 }): CardVerdict {
-  const { state, outages, summary, simple } = o;
+  const { state, outages, summary } = o;
   const ongoing = outages.find((x) => x.ongoing);
   if (state.tone === "idle") return { tone: "idle", title: state.title, detail: "" };
   const word = rangeWord(o.range);
   const up = summary?.uptime_pct;
-  const upText =
-    up != null ? `${simple ? "Up" : "Availability"} ${pctText(up, simple ? 1 : 2)}%` : "";
+  const upText = up != null ? `${"Up"} ${pctText(up, 1)}%` : "";
   if (ongoing || state.tone === "bad") {
     const since = ongoing ? ` since ${o.at(ongoing.start)}` : "";
     return {
@@ -461,14 +428,12 @@ export function cardVerdict(o: {
   const past = outages.filter((x) => !x.ongoing);
   const down = past.reduce((a, x) => a + x.seconds, 0);
   const n = past.length;
-  const what = simple
-    ? `${n} short drop${n === 1 ? "" : "s"} in ${word} (${durationText(down)} in total)`
-    : `${n} outage${n === 1 ? "" : "s"} in ${word} (${durationText(down)} down)`;
+  const what = `${n} short drop${n === 1 ? "" : "s"} in ${word} (${durationText(down)} in total)`;
   if (state.tone === "warn") {
     return {
       tone: "warn",
-      title: simple ? "Internet is slow or unstable" : "Degraded",
-      detail: [warnCause(state, simple), n ? `${what}.` : "", upText ? `${upText}.` : ""]
+      title: "Internet is slow or unstable",
+      detail: [warnCause(state), n ? `${what}.` : "", upText ? `${upText}.` : ""]
         .filter(Boolean)
         .join(" "),
     };
@@ -477,14 +442,14 @@ export function cardVerdict(o: {
     const fine = up == null || up >= 99;
     return {
       tone: fine ? "ok" : "warn",
-      title: simple ? "Internet works now, with drops earlier" : "Healthy now, outages earlier",
+      title: "Internet works now, with drops earlier",
       detail: `${what}. ${upText ? upText + "." : ""}`.trim(),
     };
   }
   return {
     tone: "ok",
-    title: simple ? "Internet is working well" : "Healthy",
-    detail: `${simple ? "No drops" : "No outages"} in ${word}.${upText ? " " + upText + "." : ""}`,
+    title: "Internet is working well",
+    detail: `${"No drops"} in ${word}.${upText ? " " + upText + "." : ""}`,
   };
 }
 

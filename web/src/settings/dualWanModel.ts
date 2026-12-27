@@ -397,3 +397,19 @@ export function planLabel(mode: WanMode, primary: string, backup: string): strin
     ? `“${primary}” is used. If it stops working, “${backup}” takes over.`
     : `Traffic is shared between “${primary}” and “${backup}”.`;
 }
+
+// The one plain name for each internet line, by its place in the order. The OpenWrt network
+// name is shown inside Fine-tune only.
+export function lineNames(order: LineOrderEntry[], lines: string[]): Map<string, string> {
+  const balanced = order.length > 1 && order.every((x) => x.role === "Shared");
+  const out = new Map<string, string>();
+  [...order.map((x) => x.name), ...lines].forEach((name) => {
+    if (out.has(name)) return;
+    const n = out.size + 1;
+    out.set(
+      name,
+      balanced ? `Line ${n}` : n === 1 ? "Main line" : n === 2 ? "Backup line" : `Line ${n}`,
+    );
+  });
+  return out;
+}

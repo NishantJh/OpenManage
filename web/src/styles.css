@@ -8671,3 +8671,29 @@ progress.easy-spinner:indeterminate {
 .access-damaged {
   margin-bottom: 14px;
 }
+
+/* Roaming: the short suggestion list. */
+.advisor-list {
+  display: grid;
+  gap: var(--stack-gap);
+  padding: 0 18px 12px;
+}
+.advisor-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.advisor-row-head > b {
+  flex: 1 1 220px;
+}
+.advisor-row > .roaming-card {
+  margin-top: 8px;
+}
+
+/* A switch with its one line of help under it. */
+.ui-switch-row {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}

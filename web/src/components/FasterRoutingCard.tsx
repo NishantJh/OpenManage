@@ -6,7 +6,17 @@ import { useOptionalNetworkState } from "../networkState";
 import { toRole } from "../permissions";
 import type { ApplyOffloadResponse, Device, DeviceOffloadState, NetworkState } from "../types";
 import RouterRequiredCard from "./RouterRequiredCard";
-import { Button, Callout, Card, Checkbox, StatusPill, Toggle, shortTime, Loading } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  FineTune,
+  StatusPill,
+  Toggle,
+  shortTime,
+  Loading,
+} from "./ui";
 import {
   buildOffloadPreviewLines,
   initialOffloadDrafts,
@@ -135,12 +145,8 @@ export default function FasterRoutingCard({
   const requireDisconnectAck = needsDisconnectAck(state, draftWifi);
   const previewLines = buildOffloadPreviewLines(state, draftWired, draftWifi);
   const chipLabel = state.offload.chip || "Unknown chip";
-  const subtitle = simple
-    ? `Board chip: ${chipLabel}`
-    : `Chip: ${chipLabel}` +
-      (state.offload.engines_present.length
-        ? ` · engines: ${state.offload.engines_present.join(", ")}`
-        : " · no hardware engine");
+  const subtitle = `Board chip: ${chipLabel}`;
+  const engines = state.offload.engines_present.join(", ") || "no hardware engine";
 
   async function applyChanges() {
     setBusy(true);
@@ -320,6 +326,11 @@ export default function FasterRoutingCard({
       )}
 
       {result && <Callout tone={result.tone}>{result.text}</Callout>}
+      <FineTune items={["Offload engines"]}>
+        <p className="muted">
+          Chip: {chipLabel}. Engines: {engines}.
+        </p>
+      </FineTune>
     </Card>
   );
 }

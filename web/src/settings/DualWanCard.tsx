@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { AlertTriangle, Plus, RefreshCw, Route } from "lucide-react";
 import { apiJSON } from "../api";
 import type { DeviceSettings, PendingSectionOp } from "../types";
@@ -35,13 +36,14 @@ import {
   buildDualWanOps,
   freePorts,
   handEdited,
+  lineNames,
   lineOrder,
   planLabel,
   wanLines,
   type WanMode,
 } from "./dualWanModel";
 
-// The Simple-mode card for dual WAN (plan.md 29): pick the second internet connection and how
+// The card for dual WAN (plan.md 29): pick the second internet connection and how
 // to use it, then queue the changes in the same basket as every other settings change, so they
 // go through preview, backup, rollback and Undo.
 export default function DualWanCard({
@@ -49,11 +51,14 @@ export default function DualWanCard({
   role,
   busy,
   onQueueOp,
+  fineTune,
 }: {
   settings: DeviceSettings;
   role: string;
   busy: boolean;
   onQueueOp: (op: PendingSectionOp) => void;
+  /** The closed Fine-tune section of the lines card. */
+  fineTune?: ReactNode;
 }) {
   const lines = wanLines(settings);
   const ports = freePorts(settings);
@@ -116,10 +121,17 @@ export default function DualWanCard({
   const useNewPort = others.length === 0 || backup === "__new";
   const second = useNewPort ? "wan2" : backup && others.includes(backup) ? backup : others[0];
   const canEdit = role === "admin" && !busy;
-  const activeLine = order[0]?.name ?? lines[0] ?? "";
   const balanced = order.length > 1 && order.every((x) => x.role === "Shared");
   const modeLabel = balanced ? "Load balanced" : "Failover";
+  const names = lineNames(order, lines);
+  const label = (name: string) => names.get(name) ?? name;
   const statusFor = (name: string) => linkStatus?.interfaces?.find((i) => i.name === name);
+  // The first line that answered a check carries traffic; before a check, the first in order.
+  const activeLine =
+    order.find((x) => statusFor(x.name)?.status === "online")?.name ??
+    order[0]?.name ??
+    lines[0] ??
+    "";
   // Only a checked status may say a line works.
   const lineState = (name: string): { cls: string; text: string } => {
     const st = statusFor(name)?.status;
@@ -131,24 +143,14 @@ export default function DualWanCard({
     <section className="ui-card dual-wan-hero">
       <div className="dual-wan-hero-head">
         <div>
-          <span className="dual-wan-hero-label">Active line</span>
+          <span className="dual-wan-hero-label">Carrying your traffic</span>
           <div className="dual-wan-hero-pills">
             <StatusPill tone={lineState(activeLine).cls === "ok" ? "ok" : "mute"}>
-              {activeLine || "None"}
+              {activeLine ? label(activeLine) : "None"}
             </StatusPill>
             <StatusPill tone="info">{modeLabel}</StatusPill>
           </div>
         </div>
-        {!handEdited(settings) && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<Plus size={14} />}
-            onClick={() => setFormOpen(true)}
-          >
-            Add internet connection
-          </Button>
-        )}
       </div>
       <div className="dual-wan-hero-health">
         <div className="dual-wan-hero-health-head">
@@ -169,7 +171,7 @@ export default function DualWanCard({
         <div className="dual-wan-health-labels">
           {lines.map((line) => (
             <span key={line}>
-              {line} · {lineState(line).text}
+              {label(line)} · {lineState(line).text}
             </span>
           ))}
         </div>
@@ -194,17 +196,17 @@ export default function DualWanCard({
       className="dual-wan-order-card"
       icon={<Route size={17} aria-hidden="true" />}
       tone="violet"
-      title="Line order"
-      subtitle="Lower rank is used first."
+      title="Your internet lines"
+      subtitle={balanced ? "Traffic is shared between them." : "The top line is used first."}
       action={
-        !handEdited(settings) ? (
+        !handEdited(settings) && !formOpen ? (
           <Button
             size="sm"
             variant="secondary"
             icon={<Plus size={14} />}
             onClick={() => setFormOpen(true)}
           >
-            Add line entry
+            Add a line
           </Button>
         ) : undefined
       }
@@ -213,24 +215,35 @@ export default function DualWanCard({
         <p className="muted">No line order yet.</p>
       ) : (
         order.map((entry) => {
-          const st = statusFor(entry.name);
+          const st = lineState(entry.name);
+          const used = balanced || entry.name === activeLine;
           return (
             <div className="dual-wan-order-row" key={entry.name}>
               <span className="dual-wan-order-rank">{entry.rank}</span>
               <div className="dual-wan-order-main">
-                <b>{entry.name}</b>
+                <b>{label(entry.name)}</b>
                 <small>
-                  {entry.role} · {entry.share}% share
-                  {st?.tracking ? ` · Tracking: ${st.tracking}` : ""}
+                  {balanced
+                    ? `${entry.share}% of the traffic`
+                    : entry.rank === 1
+                      ? st.cls === "ok" && used
+                        ? "Used now"
+                        : "Used first"
+                      : entry.rank === 2
+                        ? "Takes over if the main line fails"
+                        : "Takes over if the lines above fail"}
                 </small>
               </div>
-              <StatusPill tone={entry.role === "Primary" ? "info" : "mute"}>
-                {entry.share}% share
+              <StatusPill
+                tone={st.cls === "ok" && used ? "ok" : st.cls === "warn" ? "warn" : "mute"}
+              >
+                {st.cls !== "ok" ? st.text : used ? "In use" : "Standby"}
               </StatusPill>
             </div>
           );
         })
       )}
+      {fineTune}
     </Card>
   );
 
@@ -241,7 +254,7 @@ export default function DualWanCard({
         {orderCard}
         <Callout tone="warn" icon={<AlertTriangle size={15} />}>
           <b>Managed by hand.</b> OpenManage will not overwrite it. Change it in the lists under
-          Fine-tune below.
+          Fine-tune above.
         </Callout>
       </div>
     );
@@ -255,6 +268,7 @@ export default function DualWanCard({
         <p className="muted">
           Set up the first internet connection on this device before adding a backup.
         </p>
+        {fineTune}
       </Card>
     );
   }
@@ -306,7 +320,7 @@ export default function DualWanCard({
         >
           <div className="ui-stack">
             <p className="muted">
-              Found: {lines.map((l) => `“${l}”`).join(", ")}
+              Found: {lines.map((l) => label(l)).join(", ")}
               {ports.length > 0 && others.length === 0
                 ? ". You have no second connection yet."
                 : "."}
@@ -322,7 +336,7 @@ export default function DualWanCard({
                     ariaDescribedBy={describedBy}
                     value={first}
                     onChange={setPrimary}
-                    options={lines.map((l) => ({ value: l, label: l }))}
+                    options={lines.map((l) => ({ value: l, label: label(l) }))}
                   />
                 )}
               />
@@ -339,7 +353,7 @@ export default function DualWanCard({
                     value={useNewPort ? "__new" : second}
                     onChange={setBackup}
                     options={[
-                      ...others.map((l) => ({ value: l, label: l })),
+                      ...others.map((l) => ({ value: l, label: label(l) })),
                       ...(ports.length > 0 ? [{ value: "__new", label: "Use a free port…" }] : []),
                     ]}
                   />
@@ -439,7 +453,7 @@ export default function DualWanCard({
               ]}
             />
             {second && second !== first && !(useNewPort && ports.length === 0) && (
-              <p className="muted">{planLabel(mode, first, second)}</p>
+              <p className="muted">{planLabel(mode, label(first), label(second))}</p>
             )}
             {error && <Callout tone="error">{error}</Callout>}
             {done && <Callout tone="ok">{done}</Callout>}
@@ -458,13 +472,7 @@ export default function DualWanCard({
             </p>
           </div>
         </Card>
-      ) : (
-        <div className="tools">
-          <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setFormOpen(true)}>
-            Add internet connection
-          </Button>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -140,7 +140,6 @@ function renderHome(opts: { simple: boolean; scores: DayScore[] | null; items?: 
           loading: false,
           onAdd: vi.fn(),
           onPrepare: vi.fn(),
-          simple: opts.simple,
           attention,
           onReviewChanges: vi.fn(),
           sqmTunerPreview: { gateOpen: false, state: null },
@@ -285,7 +284,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
     expect(html).not.toContain("· Wi-Fi:");
   });
 
-  it("shows partial notice and one reason in Simple mode without raw metrics or Why? button", () => {
+  it("shows partial notice and one reason without raw metrics", () => {
     const html = renderHome({
       simple: true,
       scores: [
@@ -305,7 +304,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
     expect(html).toContain("Wi-Fi: Fair");
     expect(html).toContain("Based on coverage and stability");
     expect(html).toContain("Some devices had weak signal for hours.");
-    expect(html).not.toContain("Why?");
+    expect(html).toContain("Why?");
     expect(html).not.toContain("Coverage (40%)");
     expect(html).not.toContain("-72 dBm");
     expect(html).not.toContain("32.0%");

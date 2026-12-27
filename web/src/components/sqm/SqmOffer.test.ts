@@ -679,7 +679,8 @@ describe("OB4 SQM offer card copy, Not now memory, and FlowShell stages", () => 
       }),
     );
     const { outside, inside } = stripDetails(previewHtml);
-    expect(outside).toContain("Packages needed before applying: sqm-scripts, kmod-sched-cake");
+    expect(outside).toContain("A small speed-control add-on is installed first");
+    expect(inside).toContain("sqm-scripts, kmod-sched-cake");
     expect(outside).toContain("internet pauses a few seconds, Wi-Fi stays");
     expect(outside).toContain("Turn off flow offloading while smooth internet runs");
     expect(outside).toContain("trade-off");

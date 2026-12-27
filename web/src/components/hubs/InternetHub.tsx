@@ -16,7 +16,7 @@ const INTERNET_TAB_META: Record<InternetTab, { title: string; purpose: string; l
   },
   "dual-wan": {
     title: "Dual WAN",
-    purpose: "Failover or load balancing across a second internet line.",
+    purpose: "Use a second internet line when the first one fails, or both at once.",
     luci: "Network → MultiWAN Manager (mwan3)",
   },
   sqm: {
@@ -167,7 +167,8 @@ export default function InternetHub({
           </>
         )}
       </RouterHubShell>
-      <LuciFold simple={simple} luciPath={meta.luci} />
+      {/* Dual WAN says where it is in LuCI inside its own Fine-tune. */}
+      {tab !== "dual-wan" && <LuciFold simple={simple} luciPath={meta.luci} />}
     </div>
   );
 }

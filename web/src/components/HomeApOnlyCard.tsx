@@ -3,7 +3,7 @@ import { Router } from "lucide-react";
 import { apiJSON } from "../api";
 import { AP_ONLY_REASON_ITEMS, AP_WORKS_SUMMARY, routerKindWords } from "../networkMode";
 import type { Role, RouterFingerprint, RouterKind } from "../types";
-import { Button, Callout, Card, Disclosure, Field, StatusPill, TextInput } from "./ui";
+import { Button, Callout, Card, FineTune, Field, StatusPill, TextInput } from "./ui";
 
 export const AP_ONLY_DISMISSED_KEY = "om_ap_only_home_dismissed";
 
@@ -34,14 +34,12 @@ function defaultGatewayGuess(devices: { address?: string }[]): string {
 
 export default function HomeApOnlyCard({
   role,
-  simple = true,
   routerKind = "unknown",
   devices = [],
   onAddRouter,
   initialDismissed,
 }: {
   role: Role;
-  simple?: boolean;
   routerKind?: RouterKind;
   devices?: { address?: string }[];
   onAddRouter: (address?: string) => void;
@@ -174,25 +172,20 @@ export default function HomeApOnlyCard({
         </div>
       )}
 
-      {simple ? (
-        <Disclosure title="What changes without a managed router?">
-          <p className="muted">
-            OpenManage never logs into or modifies a router you did not add. Pages that need router
-            control stay clearly marked and ready whenever you add an OpenWrt router later.
-          </p>
-        </Disclosure>
-      ) : (
-        <Disclosure title="Features needing an OpenWrt router" count={AP_ONLY_REASON_ITEMS.length}>
-          <ul className="ap-only-reason-list">
-            {AP_ONLY_REASON_ITEMS.map((item) => (
-              <li key={item.id}>
-                <b>{item.feature}:</b> {item.reason} (
-                {item.requires === "dhcp" ? "needs managed DHCP" : "needs OpenWrt router"})
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-      )}
+      <p className="muted">
+        OpenManage never logs into or modifies a router you did not add. Pages that need router
+        control stay clearly marked and ready whenever you add an OpenWrt router later.
+      </p>
+      <FineTune items={["What needs an OpenWrt router"]}>
+        <ul className="ap-only-reason-list">
+          {AP_ONLY_REASON_ITEMS.map((item) => (
+            <li key={item.id}>
+              <b>{item.feature}:</b> {item.reason} (
+              {item.requires === "dhcp" ? "needs managed DHCP" : "needs OpenWrt router"})
+            </li>
+          ))}
+        </ul>
+      </FineTune>
     </Card>
   );
 }

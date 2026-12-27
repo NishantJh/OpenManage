@@ -11,6 +11,8 @@ import {
   DataTable,
   Disclosure,
   Field,
+  FineTune,
+  Toggle,
   RefreshButton,
   StatusPill,
   TextInput,
@@ -46,12 +48,10 @@ export function usteerTuneApplyBody(s: { setting: string; new_value: number; rea
 
 export default function WifiUsteerCard({
   role,
-  simple = false,
   onChanged,
   initialState,
 }: {
   role: Role;
-  simple?: boolean;
   onChanged: () => void;
   initialState?: UsteerState;
 }) {
@@ -194,8 +194,8 @@ export default function WifiUsteerCard({
       focusId="usteer-steering"
       icon={<Radio size={16} />}
       tone="indigo"
-      title="802.11k neighbour sharing and usteer steering"
-      subtitle="Shares neighbour reports across access points (nrsyncd) so usteer and phones see the whole fleet."
+      title="Guide phones to the best access point"
+      subtitle="Access points share what they hear and suggest a stronger one. Never disconnects anyone unless you turn that on in Fine-tune."
       action={
         <RefreshButton readDevices onRefresh={() => load()} disabled={loading || busy !== ""} />
       }
@@ -209,7 +209,7 @@ export default function WifiUsteerCard({
         {!state ? (
           <p className="muted">
             {loading ? (
-              <Loading label="Loading usteer steering settings…" />
+              <Loading label="Loading roaming settings…" />
             ) : (
               "Could not load settings. Use Refresh to retry."
             )}
@@ -217,116 +217,34 @@ export default function WifiUsteerCard({
         ) : (
           <>
             <div className="ui-stack">
-              <Checkbox
-                label="Manage steering with usteer and 802.11k neighbour sync (nrsyncd)"
-                checked={enabled}
-                onChange={setEnabled}
-                disabled={!isAdmin || busy !== ""}
-                help={
-                  enabled
-                    ? "Observe-only and soft hints by default."
-                    : "Off. Any usteer package already on APs remains installed until removed or reconfigured."
-                }
-              />
-              {!simple && (
-                <>
-                  <Checkbox
-                    label="Soft 802.11v roaming requests (ask to move)"
-                    checked={askToMove}
-                    onChange={setAskToMove}
-                    disabled={!isAdmin || !enabled || busy !== ""}
-                    help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
-                  />
-                  <Checkbox
-                    label="Prefer 5 GHz / 6 GHz (band steering)"
-                    checked={bandSteering}
-                    onChange={setBandSteering}
-                    disabled={!isAdmin || !enabled || busy !== ""}
-                    help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
-                  />
-                  <Checkbox
-                    label="Auto-tune thresholds daily"
-                    checked={autoTune}
-                    onChange={setAutoTune}
-                    disabled={!isAdmin || !enabled || busy !== ""}
-                    help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
-                  />
-                  <Checkbox
-                    label="Hard kick (disconnect weak clients)"
-                    checked={hardKick}
-                    onChange={(v) => {
-                      setHardKick(v);
-                      if (!v) setAckKick(false);
-                    }}
-                    disabled={!isAdmin || !enabled || busy !== ""}
-                    help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
-                  />
-                  {hardKick && (
-                    <Checkbox
-                      checked={ackKick}
-                      onChange={setAckKick}
-                      disabled={!isAdmin || busy !== ""}
-                      label="I understand weak clients may be briefly disconnected when hard kick is enabled."
-                    />
-                  )}
-
-                  <div className="ui-controls-row">
-                    <Field label="Roaming trigger SNR (dB)" help="Higher hints earlier (10–35 dB).">
-                      <TextInput
-                        type="number"
-                        min={10}
-                        max={35}
-                        value={roamTriggerSNR}
-                        onChange={setRoamTriggerSNR}
-                        invalid={triggerInvalid}
-                        disabled={!isAdmin || !enabled || busy !== ""}
-                      />
-                    </Field>
-                    <Field
-                      label="Scan threshold SNR (dB)"
-                      help="Scan neighbours below this SNR (15–45 dB)."
-                    >
-                      <TextInput
-                        type="number"
-                        min={15}
-                        max={45}
-                        value={roamScanSNR}
-                        onChange={setRoamScanSNR}
-                        invalid={scanInvalid}
-                        disabled={!isAdmin || !enabled || busy !== ""}
-                      />
-                    </Field>
-                  </div>
-                </>
-              )}
-
+              <div className="ui-switch-row">
+                <Toggle
+                  label="Guide phones to the strongest access point"
+                  checked={enabled}
+                  onChange={setEnabled}
+                  disabled={!isAdmin || busy !== ""}
+                />
+                <small className="muted">
+                  {enabled
+                    ? "Gentle hints only, unless you change it in Fine-tune."
+                    : "Off. Software already added to access points stays until you remove it."}
+                </small>
+              </div>
               {isAdmin && enabled && !dirty && (
                 <>
                   <Checkbox
-                    label={
-                      simple
-                        ? "Also help phones switch to the nearest access point"
-                        : "Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
-                    }
+                    label="Also help phones switch to the nearest access point"
                     checked={apply11k}
                     onChange={(v) => {
                       setApply11k(v);
                       if (!v) setAck11k(false);
                     }}
                     disabled={busy !== ""}
-                    help={
-                      simple
-                        ? "Only done where the access point supports it."
-                        : "Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
-                    }
+                    help="Only done where the access point supports it."
                   />
                   {apply11k && (
                     <Checkbox
-                      label={
-                        simple
-                          ? "Wi-Fi restarts for a moment on each access point. Go ahead."
-                          : "I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
-                      }
+                      label="Wi-Fi restarts for a moment on each access point. Go ahead."
                       checked={ack11k}
                       onChange={setAck11k}
                       disabled={busy !== ""}
@@ -335,6 +253,265 @@ export default function WifiUsteerCard({
                 </>
               )}
 
+              <FineTune
+                items={["Steering strength", "Bands", "Fast roaming"]}
+                force={
+                  dirty ||
+                  hardKickNeedsAck ||
+                  triggerInvalid ||
+                  scanInvalid ||
+                  (state.settings.enabled && state.devices.some((d) => d.status === "failed"))
+                }
+              >
+                <p className="muted">
+                  Uses usteer to guide phones and nrsyncd to share neighbour reports (802.11k).
+                </p>
+                <div className="ui-switch-row">
+                  <Toggle
+                    label="Ask phones to move (802.11v)"
+                    checked={askToMove}
+                    onChange={setAskToMove}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                  />
+                  <small className="muted">
+                    Lets access points politely suggest a stronger AP to 802.11v devices without
+                    dropping them.
+                  </small>
+                </div>
+                <div className="ui-switch-row">
+                  <Toggle
+                    label="Prefer 5 GHz and 6 GHz (band steering)"
+                    checked={bandSteering}
+                    onChange={setBandSteering}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                  />
+                  <small className="muted">
+                    Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is
+                    good.
+                  </small>
+                </div>
+                <Checkbox
+                  label="Auto-tune thresholds daily"
+                  checked={autoTune}
+                  onChange={setAutoTune}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
+                />
+                <Checkbox
+                  label="Disconnect weak devices (hard kick)"
+                  checked={hardKick}
+                  onChange={(v) => {
+                    setHardKick(v);
+                    if (!v) setAckKick(false);
+                  }}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
+                />
+                {hardKick && (
+                  <Checkbox
+                    checked={ackKick}
+                    onChange={setAckKick}
+                    disabled={!isAdmin || busy !== ""}
+                    label="I understand weak clients may be briefly disconnected when hard kick is enabled."
+                  />
+                )}
+
+                <div className="ui-controls-row">
+                  <Field
+                    label="Start looking at (roam_trigger_snr, dB)"
+                    help="Higher hints earlier (10–35 dB)."
+                  >
+                    <TextInput
+                      type="number"
+                      min={10}
+                      max={35}
+                      value={roamTriggerSNR}
+                      onChange={setRoamTriggerSNR}
+                      invalid={triggerInvalid}
+                      disabled={!isAdmin || !enabled || busy !== ""}
+                    />
+                  </Field>
+                  <Field
+                    label="Scan neighbours below (roam_scan_snr, dB)"
+                    help="Scan neighbours below this SNR (15–45 dB)."
+                  >
+                    <TextInput
+                      type="number"
+                      min={15}
+                      max={45}
+                      value={roamScanSNR}
+                      onChange={setRoamScanSNR}
+                      invalid={scanInvalid}
+                      disabled={!isAdmin || !enabled || busy !== ""}
+                    />
+                  </Field>
+                </div>
+                {state.devices.some((d) => d.status !== "ok" && !d.nrsyncd_installed) && (
+                  <Callout tone="info" title="nrsyncd is not in stock OpenWrt feeds">
+                    <p>
+                      <code>usteer</code> can run now. To finish 802.11k neighbour sync, do one of
+                      the following, then click <b>Retry</b> on each device below:
+                    </p>
+                    <p>
+                      <b>Automatic:</b> allow the OpenManage server HTTPS access to GitHub so it can
+                      download pinned <code>nrsyncd</code> v1.0.5 automatically.
+                    </p>
+                    <p>
+                      <b>Manual / offline:</b> open <b>Updates → Extra packages</b>, upload or add
+                      an <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code> package for
+                      your device architecture, and click <b>Confirm</b> on it before returning
+                      here.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => navigate(pathOf("firmwarePackages"))}
+                    >
+                      Open Extra packages
+                    </Button>
+                  </Callout>
+                )}
+
+                <DataTable
+                  ariaLabel="Per-device usteer and neighbour sync setup"
+                  rowKey={(d) => d.device_id}
+                  rows={state.devices}
+                  empty="No Wi-Fi radios found on enrolled devices."
+                  columns={[
+                    {
+                      key: "name",
+                      label: "DEVICE",
+                      render: (d) => <b className="roaming-nowrap">{d.device_name}</b>,
+                    },
+                    {
+                      key: "usteer",
+                      label: "USTEER",
+                      render: (d) =>
+                        d.usteer_running
+                          ? "Running"
+                          : d.usteer_installed
+                            ? "Stopped"
+                            : "Not installed",
+                    },
+                    {
+                      key: "nrsyncd",
+                      label: "802.11K SYNC",
+                      render: (d) =>
+                        d.nrsyncd_running
+                          ? "Running"
+                          : d.nrsyncd_installed
+                            ? "Stopped"
+                            : "Not installed",
+                    },
+                    {
+                      key: "status",
+                      label: "STATUS",
+                      render: (d) => (
+                        <StatusPill tone={statusTone[d.status] ?? "mute"}>
+                          {statusLabel[d.status] ?? d.status}
+                        </StatusPill>
+                      ),
+                    },
+                    {
+                      key: "action",
+                      label: "DETAILS",
+                      render: (d) => {
+                        const showRetry =
+                          isAdmin && state.settings.enabled && !dirty && d.status !== "ok";
+                        const detailText =
+                          d.detail ||
+                          (!showRetry
+                            ? d.checked_at
+                              ? shortTime(d.checked_at)
+                              : "Never checked"
+                            : "");
+                        return (
+                          <div className="usteer-detail-cell">
+                            {detailText && <small className="muted">{detailText}</small>}
+                            {showRetry && (
+                              <Button
+                                busy={busy === d.device_id}
+                                size="sm"
+                                variant="secondary"
+                                icon={<RotateCcw size={13} />}
+                                disabled={busy !== ""}
+                                onClick={() =>
+                                  callPost(
+                                    d.device_id,
+                                    "/api/wifi/usteer/setup",
+                                    { device_id: d.device_id },
+                                    "Retried steering setup on device.",
+                                    "Could not set up usteer and nrsyncd",
+                                  )
+                                }
+                              >
+                                {busy === d.device_id ? "Retrying…" : "Retry"}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      },
+                    },
+                  ]}
+                />
+
+                {state.history.length > 0 && (
+                  <Disclosure title="Tuning history" count={state.history.length}>
+                    <DataTable
+                      ariaLabel="usteer tuning history"
+                      rowKey={(h) => String(h.id)}
+                      rows={state.history}
+                      columns={[
+                        {
+                          key: "change",
+                          label: "CHANGE",
+                          render: (h) => (
+                            <>
+                              <b>{h.setting}</b>{" "}
+                              <code>
+                                {h.old_value} → {h.new_value}
+                              </code>
+                              {h.reason && <small>{h.reason}</small>}
+                            </>
+                          ),
+                        },
+                        { key: "source", label: "SOURCE", render: (h) => h.source },
+                        { key: "when", label: "WHEN", render: (h) => shortTime(h.created_at) },
+                        {
+                          key: "undo",
+                          label: "",
+                          render: (h) =>
+                            isAdmin &&
+                            h.id === latestAppliedId &&
+                            h.status === "applied" &&
+                            h.source !== "undo" ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={<Undo2 size={13} />}
+                                disabled={busy !== "" || !state.settings.enabled || dirty}
+                                onClick={() =>
+                                  callPost(
+                                    "undo-" + h.id,
+                                    `/api/wifi/usteer/tune/${h.id}/undo`,
+                                    {},
+                                    "Restored previous usteer threshold.",
+                                    "Could not undo tuning step",
+                                  )
+                                }
+                              >
+                                Undo
+                              </Button>
+                            ) : (
+                              <small className="muted">{h.status}</small>
+                            ),
+                        },
+                      ]}
+                    />
+                  </Disclosure>
+                )}
+                <p className="muted">In LuCI: Network &gt; Wireless, and Services &gt; usteer.</p>
+              </FineTune>
               {isAdmin && (
                 <>
                   {!state.settings.enabled && (
@@ -409,166 +586,6 @@ export default function WifiUsteerCard({
                   </Button>
                 )}
               </Callout>
-            )}
-
-            {state.devices.some((d) => d.status !== "ok" && !d.nrsyncd_installed) && (
-              <Callout tone="info" title="nrsyncd is not in stock OpenWrt feeds">
-                <p>
-                  <code>usteer</code> can run now. To finish 802.11k neighbour sync, do one of the
-                  following, then click <b>Retry</b> on each device below:
-                </p>
-                <p>
-                  <b>Automatic:</b> allow the OpenManage server HTTPS access to GitHub so it can
-                  download pinned <code>nrsyncd</code> v1.0.5 automatically.
-                </p>
-                <p>
-                  <b>Manual / offline:</b> open <b>Updates → Extra packages</b>, upload or add an{" "}
-                  <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code> package for your
-                  device architecture, and click <b>Confirm</b> on it before returning here.
-                </p>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => navigate(pathOf("firmwarePackages"))}
-                >
-                  Open Extra packages
-                </Button>
-              </Callout>
-            )}
-
-            <DataTable
-              ariaLabel="Per-device usteer and neighbour sync setup"
-              rowKey={(d) => d.device_id}
-              rows={state.devices}
-              empty="No Wi-Fi radios found on enrolled devices."
-              columns={[
-                {
-                  key: "name",
-                  label: "DEVICE",
-                  render: (d) => <b className="roaming-nowrap">{d.device_name}</b>,
-                },
-                {
-                  key: "usteer",
-                  label: "USTEER",
-                  render: (d) =>
-                    d.usteer_running ? "Running" : d.usteer_installed ? "Stopped" : "Not installed",
-                },
-                {
-                  key: "nrsyncd",
-                  label: "802.11K SYNC",
-                  render: (d) =>
-                    d.nrsyncd_running
-                      ? "Running"
-                      : d.nrsyncd_installed
-                        ? "Stopped"
-                        : "Not installed",
-                },
-                {
-                  key: "status",
-                  label: "STATUS",
-                  render: (d) => (
-                    <StatusPill tone={statusTone[d.status] ?? "mute"}>
-                      {statusLabel[d.status] ?? d.status}
-                    </StatusPill>
-                  ),
-                },
-                {
-                  key: "action",
-                  label: "DETAILS",
-                  render: (d) => {
-                    const showRetry =
-                      isAdmin && state.settings.enabled && !dirty && d.status !== "ok";
-                    const detailText =
-                      d.detail ||
-                      (!showRetry
-                        ? d.checked_at
-                          ? shortTime(d.checked_at)
-                          : "Never checked"
-                        : "");
-                    return (
-                      <div className="usteer-detail-cell">
-                        {detailText && <small className="muted">{detailText}</small>}
-                        {showRetry && (
-                          <Button
-                            busy={busy === d.device_id}
-                            size="sm"
-                            variant="secondary"
-                            icon={<RotateCcw size={13} />}
-                            disabled={busy !== ""}
-                            onClick={() =>
-                              callPost(
-                                d.device_id,
-                                "/api/wifi/usteer/setup",
-                                { device_id: d.device_id },
-                                "Retried steering setup on device.",
-                                "Could not set up usteer and nrsyncd",
-                              )
-                            }
-                          >
-                            {busy === d.device_id ? "Retrying…" : "Retry"}
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  },
-                },
-              ]}
-            />
-
-            {state.history.length > 0 && (
-              <Disclosure title="Tuning history" count={state.history.length}>
-                <DataTable
-                  ariaLabel="usteer tuning history"
-                  rowKey={(h) => String(h.id)}
-                  rows={state.history}
-                  columns={[
-                    {
-                      key: "change",
-                      label: "CHANGE",
-                      render: (h) => (
-                        <>
-                          <b>{h.setting}</b>{" "}
-                          <code>
-                            {h.old_value} → {h.new_value}
-                          </code>
-                          {h.reason && <small>{h.reason}</small>}
-                        </>
-                      ),
-                    },
-                    { key: "source", label: "SOURCE", render: (h) => h.source },
-                    { key: "when", label: "WHEN", render: (h) => shortTime(h.created_at) },
-                    {
-                      key: "undo",
-                      label: "",
-                      render: (h) =>
-                        isAdmin &&
-                        h.id === latestAppliedId &&
-                        h.status === "applied" &&
-                        h.source !== "undo" ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            icon={<Undo2 size={13} />}
-                            disabled={busy !== "" || !state.settings.enabled || dirty}
-                            onClick={() =>
-                              callPost(
-                                "undo-" + h.id,
-                                `/api/wifi/usteer/tune/${h.id}/undo`,
-                                {},
-                                "Restored previous usteer threshold.",
-                                "Could not undo tuning step",
-                              )
-                            }
-                          >
-                            Undo
-                          </Button>
-                        ) : (
-                          <small className="muted">{h.status}</small>
-                        ),
-                    },
-                  ]}
-                />
-              </Disclosure>
             )}
           </>
         )}

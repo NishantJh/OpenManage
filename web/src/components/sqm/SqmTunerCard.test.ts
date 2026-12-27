@@ -340,7 +340,6 @@ describe("OB5 SqmTunerCard and dark gate parity", () => {
               loading: false,
               onAdd: () => {},
               onPrepare: () => {},
-              simple: true,
               attention: idleAttention,
               onReviewChanges: () => {},
               sqmTunerPreview,

@@ -138,7 +138,6 @@ export default function Home({
   onAdd,
   onAddRouter,
   onPrepare,
-  simple,
   attention,
   onReviewChanges,
   sqmTunerPreview,
@@ -157,7 +156,6 @@ export default function Home({
   onAdd: () => void;
   onAddRouter?: (address?: string) => void;
   onPrepare: () => void;
-  simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
   sqmTunerPreview?: {
@@ -259,14 +257,11 @@ export default function Home({
     return () => controller.abort();
   }, [canSeeUsage, devices.length, initialWifiScores]);
   const ui = useUIPrefsContext();
-  const customize = !simple;
-  const hiddenCards = new Set(customize ? ui.prefs.home_hidden : []);
-  const cardOrder = customize
-    ? [
-        ...ui.prefs.home_order.filter((id) => HOME_CARDS.some((c) => c.id === id)),
-        ...HOME_CARDS.map((c) => c.id).filter((id) => !ui.prefs.home_order.includes(id)),
-      ]
-    : HOME_CARDS.map((c) => c.id);
+  const hiddenCards = new Set(ui.prefs.home_hidden);
+  const cardOrder = [
+    ...ui.prefs.home_order.filter((id) => HOME_CARDS.some((c) => c.id === id)),
+    ...HOME_CARDS.map((c) => c.id).filter((id) => !ui.prefs.home_order.includes(id)),
+  ];
   const orderClass = (id: string) =>
     "home-order-" + Math.min(Math.max(cardOrder.indexOf(id), 0), 20);
   const cardClass = (base: string, id: string) =>
@@ -451,7 +446,6 @@ export default function Home({
             <WidgetBoundary name="AP-only mode">
               <HomeApOnlyCard
                 role={role}
-                simple={simple}
                 routerKind={routerKind}
                 devices={devices}
                 onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
@@ -503,7 +497,7 @@ export default function Home({
           </WidgetBoundary>
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
-              {simple && !showAll && heroItems.length > 0 ? (
+              {!showAll && heroItems.length > 0 ? (
                 <GuidedCard
                   warm
                   dots="top"
@@ -706,23 +700,21 @@ export default function Home({
                         <StatusPill tone={qualitySummary.tone}>
                           Wi-Fi: {qualitySummary.label}
                         </StatusPill>
-                        {!simple && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            ariaHasPopup="dialog"
-                            onClick={() => setQualityOpen(true)}
-                          >
-                            Why?
-                          </Button>
-                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          ariaHasPopup="dialog"
+                          onClick={() => setQualityOpen(true)}
+                        >
+                          Why?
+                        </Button>
                       </div>
                       {qualitySummary.partial && (
                         <span className="home-wifi-quality-note">
                           Based on coverage and stability
                         </span>
                       )}
-                      {simple && qualitySummary.word === "fair" && qualitySummary.cause && (
+                      {qualitySummary.word === "fair" && qualitySummary.cause && (
                         <span className="home-wifi-quality-note">{qualitySummary.cause}</span>
                       )}
                     </div>
@@ -779,7 +771,6 @@ export default function Home({
           {canHealth && (
             <WidgetBoundary name="Internet health">
               <HomeInternetHealthCard
-                simple={Boolean(simple)}
                 data={health.data}
                 loading={health.loading}
                 error={health.error}
@@ -789,12 +780,7 @@ export default function Home({
 
           {role === "admin" && !apOnly && (
             <WidgetBoundary name="Internet speed">
-              <HomeSpeedCard
-                role={role}
-                devices={devices}
-                networkState={networkState}
-                simple={Boolean(simple)}
-              />
+              <HomeSpeedCard role={role} devices={devices} networkState={networkState} />
             </WidgetBoundary>
           )}
 
@@ -896,7 +882,7 @@ export default function Home({
             <div className="home-feature-grid">
               {[
                 {
-                  term: simple ? "Keep calls & video smooth" : "SQM (smart queue)",
+                  term: "Keep calls & video smooth",
                   tone: "cyan",
                   icon: <Zap size={18} />,
                   text: "Keeps calls and video smooth when the Internet line is busy.",
@@ -931,23 +917,17 @@ export default function Home({
                     navigate(ap ? "/devices/" + ap.id + "?focus=ap-speed" : "/devices");
                   },
                 },
-                ...(!simple
-                  ? [
-                      {
-                        term: "DFS channels",
-                        tone: "teal" as const,
-                        icon: <Radar size={18} />,
-                        text: "Use the less crowded 5 GHz channels, with radar checks built in.",
-                        go: () => navigate("/wifi?tab=channels"),
-                      },
-                    ]
-                  : []),
+                {
+                  term: "DFS channels",
+                  tone: "teal" as const,
+                  icon: <Radar size={18} />,
+                  text: "Use the less crowded 5 GHz channels, with radar checks built in.",
+                  go: () => navigate("/wifi?tab=channels"),
+                },
                 ...(devices.some((d) => d.role === "router")
                   ? [
                       {
-                        term: simple
-                          ? "Separate guest & smart-home networks"
-                          : "VLANs, IoT and mDNS",
+                        term: "Separate guest & smart-home networks",
                         tone: "indigo",
                         icon: <Network size={18} />,
                         text: "Keep smart-home gear and guests on their own network, and let casting still work.",
@@ -1038,54 +1018,52 @@ export default function Home({
         </Card>
       </WidgetBoundary>
 
-      {/* Expert only, folded by default: arranging Home is rare, so it stays out of the way. */}
-      {customize && (
-        <Card
-          className="home-customize"
-          collapsible={{ id: "home-customize" }}
-          icon={<Settings2 size={16} />}
-          tone="gray"
-          title="Customize Home"
-          subtitle="Order and hide the cards on this page."
-        >
-          <div className="home-customize-list">
-            {cardOrder.map((id, i) => {
-              const card = HOME_CARDS.find((c) => c.id === id);
-              if (!card) return null;
-              return (
-                <div className="home-customize-row" key={id}>
-                  <span className="home-customize-label">{card.label}</span>
-                  <div className="home-customize-actions">
-                    <Button
-                      variant="icon"
-                      size="sm"
-                      ariaLabel={"Move " + card.label + " up"}
-                      title="Move up"
-                      disabled={i === 0}
-                      icon={<ArrowUp size={14} />}
-                      onClick={() => moveCard(id, -1)}
-                    />
-                    <Button
-                      variant="icon"
-                      size="sm"
-                      ariaLabel={"Move " + card.label + " down"}
-                      title="Move down"
-                      disabled={i === cardOrder.length - 1}
-                      icon={<ArrowDown size={14} />}
-                      onClick={() => moveCard(id, 1)}
-                    />
-                    <Checkbox
-                      checked={hiddenCards.has(id)}
-                      onChange={() => void ui.toggleHomeHidden(id)}
-                      label="Hide"
-                    />
-                  </div>
+      {/* Folded by default: arranging Home is rare, so it stays out of the way. */}
+      <Card
+        className="home-customize"
+        collapsible={{ id: "home-customize" }}
+        icon={<Settings2 size={16} />}
+        tone="gray"
+        title="Customize Home"
+        subtitle="Order and hide the cards on this page."
+      >
+        <div className="home-customize-list">
+          {cardOrder.map((id, i) => {
+            const card = HOME_CARDS.find((c) => c.id === id);
+            if (!card) return null;
+            return (
+              <div className="home-customize-row" key={id}>
+                <span className="home-customize-label">{card.label}</span>
+                <div className="home-customize-actions">
+                  <Button
+                    variant="icon"
+                    size="sm"
+                    ariaLabel={"Move " + card.label + " up"}
+                    title="Move up"
+                    disabled={i === 0}
+                    icon={<ArrowUp size={14} />}
+                    onClick={() => moveCard(id, -1)}
+                  />
+                  <Button
+                    variant="icon"
+                    size="sm"
+                    ariaLabel={"Move " + card.label + " down"}
+                    title="Move down"
+                    disabled={i === cardOrder.length - 1}
+                    icon={<ArrowDown size={14} />}
+                    onClick={() => moveCard(id, 1)}
+                  />
+                  <Checkbox
+                    checked={hiddenCards.has(id)}
+                    onChange={() => void ui.toggleHomeHidden(id)}
+                    label="Hide"
+                  />
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
       {helpOpen && (
         <Drawer title="Something's wrong?" onClose={() => setHelpOpen(false)}>
@@ -1094,7 +1072,7 @@ export default function Home({
           </WidgetBoundary>
         </Drawer>
       )}
-      {qualityOpen && !simple && qualitySummary && (
+      {qualityOpen && qualitySummary && (
         <WifiQualityDrawer summary={qualitySummary} onClose={() => setQualityOpen(false)} />
       )}
     </div>

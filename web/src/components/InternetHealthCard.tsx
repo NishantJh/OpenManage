@@ -9,6 +9,7 @@ import {
   Callout,
   Card,
   Checkbox,
+  FineTune,
   Segmented,
   shortTime,
   timeAgo,
@@ -27,7 +28,16 @@ import {
   stripCells,
 } from "./internetHealth";
 import InternetHealthChart from "./InternetHealthChart";
-import { Events, Facts, GoodFor, Kpis, SpeedBox, Strip, Verdict } from "./InternetHealthParts";
+import {
+  Events,
+  Facts,
+  GoodFor,
+  Kpis,
+  SpeedBox,
+  Strip,
+  TechFacts,
+  Verdict,
+} from "./InternetHealthParts";
 
 // Internet health (docs/dev/design/internet-health.md): delay, lost packets and jitter from the
 // router's own minute pings, plus the speed tests that already exist. Read-only: every number
@@ -43,17 +53,16 @@ const SPAN_S: Record<Range, number> = { "1h": 3600, "24h": 86400, "7d": 604800 }
 
 export default function InternetHealthCard({
   role,
-  simple,
   deviceId,
   hasAccessPoints,
 }: {
   role: Role;
-  simple: boolean;
   deviceId?: string;
   /** True when devices exist but none is marked as the router. */
   hasAccessPoints?: boolean;
 }) {
   const [range, setRange] = useState<Range>("24h");
+  const [showRouter, setShowRouter] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const phone = useMediaQuery("(max-width: 760px)");
@@ -72,7 +81,7 @@ export default function InternetHealthCard({
   const baseline = summary?.baseline_ms ?? null;
   const at = (t: number) => shortTime(t * 1000);
   const state = internetVerdict(series);
-  const verdict = cardVerdict({ state, outages, summary, range, simple, at });
+  const verdict = cardVerdict({ state, outages, summary, range, at });
   const speedRecent = data?.speed_recent ?? [];
   const speed = lastSpeed(speedRecent);
   const cellS = stripCellS(SPAN_S[range], phone);
@@ -85,7 +94,6 @@ export default function InternetHealthCard({
     wan: data?.wan,
     from,
     to,
-    simple,
     at,
   });
   const shortBy =
@@ -115,19 +123,14 @@ export default function InternetHealthCard({
   }
 
   const name = data?.device?.name;
+  const hasGateway = series.some((s) => s.target === "gateway");
   return (
     <Card
       icon={<Activity size={16} />}
       tone="cyan"
       title="Internet health"
       className="usage-section ih-card"
-      subtitle={
-        simple
-          ? `How well your Internet line works${name ? `, checked every minute by ${name}` : ""}.`
-          : name
-            ? `Measured on ${name}: 12 pings a minute to gateway, 1.1.1.1 and 9.9.9.9.`
-            : "Measured by the router: 12 pings a minute to gateway, 1.1.1.1 and 9.9.9.9."
-      }
+      subtitle={`How well your Internet line works${name ? `, checked every minute by ${name}` : ""}.`}
       action={<Segmented label="Time range" value={range} onChange={setRange} options={RANGES} />}
     >
       {error && <Callout tone="error">{error}</Callout>}
@@ -170,32 +173,21 @@ export default function InternetHealthCard({
                   fills in as history grows.
                 </div>
               )}
-              {hasKpis && summary && <Kpis s={summary} simple={simple} outages={outages} />}
+              {hasKpis && summary && <Kpis s={summary} outages={outages} />}
               {summary && (
-                <GoodFor
-                  s={summary}
-                  simple={simple}
-                  down={speed?.down ?? null}
-                  isDown={verdict.tone === "bad"}
-                />
+                <GoodFor s={summary} down={speed?.down ?? null} isDown={verdict.tone === "bad"} />
               )}
-              {!simple && data.wan && <Facts wan={data.wan} />}
               <Strip
                 cells={cells}
                 from={from}
                 cellS={cellS}
-                simple={simple}
                 axis={[at(from), at(from + (to - from) / 2), "Now"]}
               />
               <div className="ih-h">
                 <h3>
-                  {simple ? "Delay" : "Latency"} <span className="muted">ms</span>
+                  {"Delay"} <span className="muted">ms</span>
                 </h3>
-                <span className="muted">
-                  {simple
-                    ? "Lower is better. Point at the chart for details."
-                    : `${Math.round(bucketS / 60)} min buckets · point or tap for values`}
-                </span>
+                <span className="muted">{"Lower is better. Point at the chart for details."}</span>
               </div>
               <InternetHealthChart
                 series={series}
@@ -205,44 +197,60 @@ export default function InternetHealthCard({
                 from={from}
                 to={to}
                 range={range}
-                simple={simple}
+                gateway={showRouter}
               />
               <ul className="ih-key muted">
                 <li>
                   <i className="ih-sw-line" />
-                  {simple ? "Delay (ms)" : "Internet median (1.1.1.1 + 9.9.9.9)"}
+                  {"Delay (ms)"}
                 </li>
                 <li>
                   <i className="ih-sw-band" />
-                  {simple ? "Usual range" : `Min–max per ${Math.round(bucketS / 60)} min`}
+                  {"Usual range"}
                 </li>
-                {!simple && series.some((s) => s.target === "gateway") && (
+                {showRouter && hasGateway && (
                   <li>
                     <i className="ih-sw-gw" />
-                    Gateway (ISP access)
+                    Router to your provider
                   </li>
                 )}
                 <li>
                   <i className="ih-sw-loss" />
-                  {simple ? "Lost data" : "Loss"}
+                  {"Lost data"}
                 </li>
                 <li>
                   <i className="ih-sw-out" />
-                  {simple ? "Internet down" : "Outage"}
+                  {"Internet down"}
                 </li>
               </ul>
             </>
+          )}
+          {data.enabled && series.length > 0 && (
+            <FineTune items={["Router link", "Technical figures", "Connection details"]}>
+              <p className="muted">
+                Measured on {name ?? "the router"}: 12 pings a minute to the gateway, 1.1.1.1 and
+                9.9.9.9, in {Math.round(bucketS / 60)} min buckets.
+              </p>
+              {hasGateway && (
+                <Checkbox
+                  checked={showRouter}
+                  onChange={setShowRouter}
+                  label="Show the router to provider link on the chart (gateway)"
+                />
+              )}
+              {summary && <TechFacts s={summary} />}
+              {data.wan && <Facts wan={data.wan} />}
+            </FineTune>
           )}
           <div className="ih-two">
             {data.enabled && series.length > 0 && (
               <Events
                 events={events}
-                simple={simple}
                 rangeLabel={`Last ${rangeWord(range).replace("the last ", "")}`}
                 at={at}
               />
             )}
-            <SpeedBox tests={speedRecent} simple={simple} at={at} />
+            <SpeedBox tests={speedRecent} at={at} />
           </div>
           {role === "admin" && (
             <div className="ih-setting">

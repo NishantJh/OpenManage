@@ -20,7 +20,7 @@ export default function InternetHealthChart({
   from,
   to,
   range,
-  simple,
+  gateway = false,
 }: {
   series: HealthSeries[];
   outages: Outage[];
@@ -29,7 +29,8 @@ export default function InternetHealthChart({
   from: number;
   to: number;
   range: string;
-  simple: boolean;
+  /** Also draw the router-to-provider link. */
+  gateway?: boolean;
 }) {
   const pub = mergePublic(series);
   const gw = series.find((s) => s.target === "gateway")?.points ?? [];
@@ -43,7 +44,7 @@ export default function InternetHealthChart({
       points: pub.map((p) => ({ t: p.t, v: p.ms })),
     },
   ];
-  if (!simple && gw.length)
+  if (gateway && gw.length)
     lines.push({
       key: "gw",
       label: "Gateway",
@@ -54,7 +55,7 @@ export default function InternetHealthChart({
   const stamp = (t: number) => (range === "7d" ? shortDate(t * 1000) : shortTime(t * 1000));
   return (
     <TimeChart
-      label={simple ? "Delay over time" : "Latency over time"}
+      label={"Delay over time"}
       from={from}
       to={to}
       unit="ms"
@@ -67,12 +68,12 @@ export default function InternetHealthChart({
           ? undefined
           : {
               value: baseline,
-              label: simple ? "Your normal" : `Baseline ${Math.round(baseline)} ms`,
+              label: "Your normal",
             }
       }
       shades={outages.map((o) => ({ from: o.start, to: o.end + 60 }))}
       lane={{
-        label: simple ? "lost" : "loss",
+        label: "lost",
         points: pub.map((p) => ({ t: p.t, v: p.loss })),
         max: 25,
         spanS: bucketS,
@@ -85,31 +86,14 @@ export default function InternetHealthChart({
         const title = `${stamp(t)}–${hhmm(t + bucketS)}`;
         const loss = p === g ? g.loss : (byT.get(t)?.loss ?? 0);
         const m = byT.get(t);
-        return simple
-          ? {
-              title,
-              rows: [
-                { label: "Delay", value: num(m?.ms) },
-                { label: "Steadiness", value: num(m?.jitter, 1) },
-                { label: "Lost", value: `${Math.round(loss)}%` },
-              ],
-            }
-          : {
-              title,
-              rows: [
-                { label: "Latency", value: num(m?.ms) },
-                {
-                  label: "Range",
-                  value:
-                    m?.lo == null || m.hi == null
-                      ? "-"
-                      : `${Math.round(m.lo)}–${Math.round(m.hi)} ms`,
-                },
-                { label: "Gateway", value: num(g?.ms, 1) },
-                { label: "Jitter", value: num(m?.jitter, 1) },
-                { label: "Loss", value: `${Math.round(loss)}%` },
-              ],
-            };
+        return {
+          title,
+          rows: [
+            { label: "Delay", value: num(m?.ms) },
+            { label: "Steadiness", value: num(m?.jitter, 1) },
+            { label: "Lost", value: `${Math.round(loss)}%` },
+          ],
+        };
       }}
     />
   );

@@ -17,12 +17,10 @@ export default function HomeSpeedCard({
   role,
   devices,
   networkState,
-  simple,
 }: {
   role: Role;
   devices: Device[];
   networkState?: NetworkState | null;
-  simple: boolean;
 }) {
   const router = eligibleSqmRouter(role, devices, networkState);
   const [last, setLast] = useState<SqmSpeedTest | null>(null);
@@ -63,9 +61,7 @@ export default function HomeSpeedCard({
       icon={<Gauge size={16} aria-hidden="true" />}
       tone="cyan"
       title="Internet speed"
-      subtitle={
-        simple ? "Check how fast your Internet is right now." : `Measured through ${router.name}.`
-      }
+      subtitle={`Test your speed through ${router.name}.`}
       action={
         <Button variant="primary" onClick={run} disabled={busy}>
           {busy ? "Testing… about 20 s" : last ? "Test again" : "Test speed"}
@@ -94,7 +90,7 @@ export default function HomeSpeedCard({
           </div>
           <p className="muted">
             Tested {timeAgo(last.tested_at)}
-            {!simple && last.host ? ` · host ${last.host}` : ""}
+            {last.host ? ` · host ${last.host}` : ""}
             {last.shaped ? " · smooth internet was on, so this reads its limit" : ""}
           </p>
         </>

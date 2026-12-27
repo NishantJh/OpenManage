@@ -169,7 +169,7 @@ describe("strip", () => {
 
 describe("events", () => {
   const at = (t: number) => String(t);
-  const base = { baseline: 20, bucketS: 300, from: 0, to: 100000, simple: true, at };
+  const base = { baseline: 20, bucketS: 300, from: 0, to: 100000, at };
   it("finds slow periods of 15 min or more", () => {
     const slow = (n: number) => Array.from({ length: n }, (_, i) => pt(i * 300, 0, 40));
     expect(slowPeriods(slow(2), 20, 300)).toEqual([]);
@@ -184,16 +184,12 @@ describe("events", () => {
       { start: 300, end: 300, seconds: 60, ongoing: false, cause: "beyond_provider" as const },
       { start: 500, end: 500, seconds: 60, ongoing: false, cause: "unknown" as const },
     ];
-    const simple = buildEvents({ ...base, series: [], outages });
-    expect(simple.map((e) => e.detail)).toEqual([
+    const events = buildEvents({ ...base, series: [], outages });
+    expect(events.map((e) => e.detail)).toEqual([
       expect.stringContaining("no reading"),
       expect.stringContaining("further out"),
       expect.stringContaining("failed too"),
     ]);
-    const expert = buildEvents({ ...base, simple: false, series: [], outages });
-    expect(expert[2].detail).toContain("gateway also lost → ISP access link");
-    expect(expert[1].detail).toContain("beyond ISP access");
-    expect(expert[0].detail).toContain("no gateway readings");
   });
   it("adds WAN address changes inside the range only", () => {
     const wan = {
@@ -225,15 +221,12 @@ describe("cardVerdict", () => {
   };
   const drop = { start: 100, end: 100, seconds: 60, ongoing: false };
   it("never says working well when an outage is in the range", () => {
-    const v = cardVerdict({ state: ok, outages: [drop], summary, range: "24h", simple: true, at });
+    const v = cardVerdict({ state: ok, outages: [drop], summary, range: "24h", at });
     expect(v.title).not.toMatch(/working well|steady/i);
     expect(v.detail).toContain("1 short drop");
-    const e = cardVerdict({ state: ok, outages: [drop], summary, range: "24h", simple: false, at });
-    expect(e.title).not.toMatch(/^Healthy$/);
-    expect(e.detail).toContain("1 outage");
   });
   it("says working well only without an outage", () => {
-    const v = cardVerdict({ state: ok, outages: [], summary, range: "24h", simple: true, at });
+    const v = cardVerdict({ state: ok, outages: [], summary, range: "24h", at });
     expect(v.title).toBe("Internet is working well");
     expect(v.detail).toContain("No drops");
   });
@@ -243,7 +236,7 @@ describe("cardVerdict", () => {
       outages: [{ ...drop, ongoing: true }],
       summary,
       range: "24h",
-      simple: false,
+
       at,
     });
     expect(v.tone).toBe("bad");
@@ -265,8 +258,10 @@ describe("lastSpeed", () => {
 describe("warnCause", () => {
   it("names loss, delay and jitter", () => {
     const v = { tone: "warn", title: "", ms: 200, loss: 8, jitter: 40 } as const;
-    expect(warnCause(v, false)).toBe("Right now: packet loss 8%, latency 200 ms, jitter 40 ms.");
-    expect(warnCause({ ...v, ms: 20, jitter: 2 }, true)).toBe("Right now: lost data 8%.");
+    expect(warnCause(v)).toBe(
+      "Right now: lost data 8%, slow replies 200 ms, unsteady delay 40 ms.",
+    );
+    expect(warnCause({ ...v, ms: 20, jitter: 2 })).toBe("Right now: lost data 8%.");
   });
 });
 

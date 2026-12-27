@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Network, Play, Undo2 } from "lucide-react";
 import { apiJSON } from "../../api";
-import { useNetworkState } from "../../networkState";
+import { useOptionalNetworkState } from "../../networkState";
 import { startPoll } from "../../useApi";
-import { useUIPrefsContext } from "../../useUIPrefs";
 import type {
   Device,
   GuestWifiGroup,
@@ -21,6 +20,7 @@ import {
   Checkbox,
   Disclosure,
   Field,
+  FineTune,
   FlowShell,
   Select,
   StatusPill,
@@ -51,9 +51,7 @@ export default function VlanWizard({
   initialMoveSsid?: string;
   onComplete?: () => void;
 }) {
-  // The Path test page is Expert only; say so instead of leaving a Simple user to hunt for it.
-  const simpleMode = useUIPrefsContext().simple;
-  const devices: Device[] = useNetworkState().state?.devices ?? [];
+  const devices: Device[] = useOptionalNetworkState()?.state?.devices ?? [];
   const apDevices = devices.filter((d) => d.role === "access_point");
 
   const [step, setStep] = useState(1);
@@ -870,46 +868,49 @@ export default function VlanWizard({
               {existingGuests.length > 0 && (
                 <Select
                   label="Existing Wi-Fi network"
-                  value={existingSection ? "__custom__" : existingSsid}
+                  value={existingSsid}
                   onChange={(v) => {
-                    if (v === "__custom__") {
-                      setExistingSsid("");
-                    } else {
-                      setExistingSsid(v);
-                      setExistingSection("");
-                    }
+                    setExistingSsid(v);
+                    setExistingSection("");
                   }}
                   options={[
                     ...existingGuests.map((g) => ({
                       value: g.ssid,
                       label: `${g.ssid} (currently on ${g.network})`,
                     })),
-                    ...(!simpleMode
-                      ? [{ value: "__custom__", label: "Other (enter UCI section name)" }]
-                      : []),
                   ]}
                 />
               )}
-              {(existingGuests.length === 0 || (!simpleMode && !existingSsid)) && (
+              {existingGuests.length === 0 && (
                 <Field
-                  label={simpleMode ? "Existing Wi-Fi name (SSID)" : "Existing Wi-Fi section name"}
+                  label="Existing Wi-Fi name (SSID)"
                   help="Keeps the existing Wi-Fi name and passphrase unchanged; connected clients reconnect cleanly."
                 >
                   <TextInput
-                    value={simpleMode ? existingSsid : existingSection}
-                    placeholder={simpleMode ? "e.g. Guest-Wifi" : "e.g. default_radio0"}
+                    value={existingSsid}
+                    placeholder="e.g. Guest-Wifi"
                     onChange={(v) => {
-                      if (simpleMode) {
-                        setExistingSsid(v);
-                        setExistingSection("");
-                      } else {
-                        setExistingSection(v);
-                        setExistingSsid("");
-                      }
+                      setExistingSsid(v);
+                      setExistingSection("");
                     }}
                   />
                 </Field>
               )}
+              <FineTune items={["Wi-Fi section name"]} force={Boolean(existingSection)}>
+                <Field
+                  label="Existing Wi-Fi section name"
+                  help="Use the OpenWrt section name instead of the Wi-Fi name."
+                >
+                  <TextInput
+                    value={existingSection}
+                    placeholder="e.g. default_radio0"
+                    onChange={(v) => {
+                      setExistingSection(v);
+                      setExistingSsid("");
+                    }}
+                  />
+                </Field>
+              </FineTune>
             </div>
           )}
           <Checkbox
