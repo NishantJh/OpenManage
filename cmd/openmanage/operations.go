@@ -291,9 +291,6 @@ func (s *deviceSession) runBinary(op operation) ([]byte, operationResult) {
 	return s.executeRaw(op, nil)
 }
 
-// operationCloseGrace is how long a timed-out command gets to end before its connection is dropped.
-var operationCloseGrace = 5 * time.Second
-
 func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operationResult) {
 	result := operationResult{Name: op.Name, Label: op.Label}
 	start := time.Now()
@@ -333,20 +330,11 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		session.Stdin = bytes.NewReader(stdin)
 	}
 	var timedOut atomic.Bool
-	client, returned := s.client, make(chan struct{})
 	timer := time.AfterFunc(op.Timeout, func() {
 		timedOut.Store(true)
 		_ = session.Close()
-		// Closing a channel only asks: a device whose command still runs may never answer, and
-		// Run would wait on. Then drop the connection, so the limit is a real limit.
-		select {
-		case <-returned:
-		case <-time.After(operationCloseGrace):
-			_ = client.Close()
-		}
 	})
 	err = session.Run(op.command)
-	close(returned)
 	timer.Stop()
 	raw = stdout.buf.Bytes()
 	switch {

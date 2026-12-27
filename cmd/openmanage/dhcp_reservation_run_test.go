@@ -155,8 +155,7 @@ func startFakeRouterSSH(t *testing.T, f *fakeRouter) func() (*deviceSession, err
 }
 
 // startFakeSSH serves any exec handler over SSH with a pinned host key.
-// wrap, when given, wraps the server side of each connection.
-func startFakeSSH(t *testing.T, handle func(cmd string, stdin []byte) (string, uint32), wrap ...func(net.Conn) net.Conn) func() (*deviceSession, error) {
+func startFakeSSH(t *testing.T, handle func(cmd string, stdin []byte) (string, uint32)) func() (*deviceSession, error) {
 	t.Helper()
 	signer, _ := generatedSigner(t)
 	hostSigner, _ := generatedSigner(t)
@@ -177,9 +176,6 @@ func startFakeSSH(t *testing.T, handle func(cmd string, stdin []byte) (string, u
 			conn, err := ln.Accept()
 			if err != nil {
 				return
-			}
-			for _, w := range wrap {
-				conn = w(conn)
 			}
 			go func() {
 				defer conn.Close()
