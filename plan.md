@@ -129,7 +129,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Audit W5/W6 (PR 1241): smart-home preset runs through the staged apply, one AP at a time, never downgrades an existing network, 5/6 GHz stop is opt-in; all feed installs share one space and no-partial-upgrade guard. Lab pending.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2. Auto fixes: guest keys reload only, auto channel change window (lab proof pending).
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
-- usteer setup: state shows "Not checked" until the device answers; a timeout names its step; nrsyncd installs without the feed. Real-AP proof open.
+- usteer setup: state shows "Not checked" until the device answers; a timeout names its step; nrsyncd installs without the feed. Apply runs APs in parallel; a nrsyncd that cannot start says why instead of hanging. Real-AP proof open.
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
 - Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
