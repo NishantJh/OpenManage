@@ -7,7 +7,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 - **Updates** in the sidebar: the devices, their versions and the upgrades available.
 - A device's **Firmware** tab: start an upgrade plan for that device.
 - **Updates > Rollouts**: upgrade several devices in stages. If the build server is off, **Create plan** stays off and a line says to turn it on in a device's Firmware tab.
-- **Updates > Extra packages**: install packages by name from a device's software feed, or add your own `.apk`/`.ipk` file and install it. Shown in Simple and Expert mode. Feed installs need an administrator and the typed device name, and are refused if they would change other installed packages.
+- **Updates > Extra packages**: install packages by name from a device's software feed, or add your own `.apk`/`.ipk` file and install it. Feed installs need an administrator and the typed device name, and are refused if they would change other installed packages.
 - **Confirmed packages** (same tab): **Check for update** asks GitHub for a newer release and shows the answer or the error under that package. **Install…** opens a dialog where you pick the device and type its name. After a flash, **Needs reinstalling** lists third-party packages to put back.
 - **Updates > Software**: what a device runs, feed installs, and package sets for each device.
 
@@ -22,7 +22,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 ## Safety and limits
 
 - The pre-flash backup holds your configuration. OpenManage can restore it over SSH while the device is reachable. It does not restore firmware.
-- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. Once on, **Build server** at the bottom of the same card turns it off. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
+- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. Once on, **Build server** at the bottom of the same card turns it off. The same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 - If the device has too little free memory, the plan says how much is free and how much the flash needs, and suggests a reboot or stopping optional services.
 - After a router flash, OpenManage tests the internet: the connection must be up, a public address must answer a ping and a name must resolve (it waits up to 3 minutes). A failed test marks the upgrade "needs attention" and stops a rollout. Access points skip it.

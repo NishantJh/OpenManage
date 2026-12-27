@@ -45,7 +45,7 @@ Status is checked by code search on 2026-12-08.
 | S7b | "Why?" drawer | verified | `web/src/components/clients/useDiagnosis.ts` |
 | S7c | Runbooks backend, 3 typed checks (D7) | verified | `triage.go`, `triage_checks.go` |
 | S7d | Runbooks UI | verified | `web/src/components/runbooks/` |
-| G8 | Simple mode and outcome wording | verified | `ui_prefs.go`, `GET/PUT /api/preferences/ui` |
+| G8 | Plain wording by default, Always open Fine-tune for technical wording | verified | `ui_prefs.go`, `GET/PUT /api/preferences/ui` |
 | G9 | Whole-home presets, replace and retire (G9a) | not started | No preset code |
 | QS1 | Four-part score model | verified | `wifi_score.go`. Weights 40, 40, 10, 10 |
 | QS2 | Link rate and retries from `iw station dump` | verified | `wifi_clients.go`, `wifi_signal_hourly` |
@@ -70,7 +70,7 @@ Status is checked by code search on 2026-12-08.
 
 Each decision still constrains new work.
 
-- D1: Simple mode is on for new installs and off for existing users, who can change it. Built (S8c).
+- D1: replaced by one interface. The Simple/Expert switch is removed; Fine-tune is closed for everyone until they open it, or turn on Always open Fine-tune.
 - D2: Optimize waits for the device to answer, then a fixed 90-second settle. No live client poll in v1. Built (S2b).
 - D3: An AP may restart twice in one run. The tick text says "up to twice". Built (S2b, S2c).
 - D4: Build the home score first and watch it for a week. No trial code before then. Blocks G3 trials.

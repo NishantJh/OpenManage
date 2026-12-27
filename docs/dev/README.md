@@ -5,7 +5,7 @@ For contributors and coding agents. Users start at [docs/README.md](../README.md
 | Doc | What it holds |
 |---|---|
 | [development.md](development.md) | Architecture, code map, checks, CI, runners, lab VM, security tools |
-| [ui.md](ui.md) | UI rules, kit, layout, Simple/Expert, motion, guards, mockup compare, slice index |
+| [ui.md](ui.md) | UI rules, kit, layout, one interface, motion, guards, mockup compare, slice index |
 | [device-data.md](device-data.md) | The device-data store: one write path, buckets, merge rules |
 | [testing.md](testing.md) | UI end-to-end rules, fresh-install checklist, lab rows, open findings |
 | [release.md](release.md) | Tagging a release, images, Windows builds |

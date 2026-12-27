@@ -31,14 +31,12 @@ export default function TreeView({
   matches,
   onToggle,
   onInspectLink,
-  simple = false,
 }: {
   model: InfraModel;
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
   onInspectLink?: (node: InfraNode) => void;
-  simple?: boolean;
 }) {
   const d = useDnd();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -157,7 +155,6 @@ export default function TreeView({
                 <small>{nodeSub(n, filters)}</small>
                 <LinkFactLine
                   node={n}
-                  simple={simple}
                   onInspect={onInspectLink && n.linkFact ? () => onInspectLink(n) : undefined}
                 />
                 {n.warn && <div className="ib-warn">{n.warn}</div>}

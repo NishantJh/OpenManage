@@ -31,7 +31,7 @@ const base = "ui-e2e-b-state";
   // one state file per theme x mode, made by clicking the toggles
   for (const theme of ["light", "dark"]) for (const mode of ["simple", "expert"]) {
     await page.goto(BASE + "/"); await page.waitForTimeout(1000);
-    await page.locator(`button:has-text("${mode === "simple" ? "Simple" : "Expert"}")`).first().click();
+    if (mode === "expert") { await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); }
     const dark = await page.locator("button[aria-label='Switch to light theme']").count();
     if ((theme === "dark") !== (dark > 0)) await page.locator("button[aria-label^='Switch to']").first().click();
     await page.waitForTimeout(500);
@@ -59,8 +59,7 @@ for (const c of combos) {
   const tag = `${c.w}-${c.theme}-${c.mode}`;
   const { browser, page } = await launch(c.w, c.h, c.theme, `${base}-${c.theme}-${c.mode}.json`);
   await page.goto(BASE + "/"); await page.waitForTimeout(800);
-  const modeBtn = page.locator(`button:has-text("${c.mode === "simple" ? "Simple" : "Expert"}")`).first();
-  if (await modeBtn.count()) { await modeBtn.click(); await page.waitForTimeout(500); }
+  if (c.mode === "expert") { await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); await page.waitForTimeout(500); }
   for (const [name, path] of pagesList) {
     page.consoleErrors.length = 0;
     await page.goto(BASE + path); await page.waitForTimeout(1800);

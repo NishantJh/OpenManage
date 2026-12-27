@@ -17,11 +17,11 @@ import {
   roomNamesFromFloorPlan,
 } from "./meshGroupViewHelpers";
 import type { MeshGroupList, MeshGroupMemberView, MeshGroupView } from "./meshGroupTypes";
+import { usePlain } from "../../useUIPrefs";
 
 export function MeshGroupsCardView({
   list,
   roomNames = {},
-  simple = true,
   role = "admin",
   leaveError = "",
   busyKey = "",
@@ -32,7 +32,6 @@ export function MeshGroupsCardView({
 }: {
   list: MeshGroupList | null;
   roomNames?: Record<string, string>;
-  simple?: boolean;
   role?: Role;
   leaveError?: string;
   busyKey?: string;
@@ -41,10 +40,11 @@ export function MeshGroupsCardView({
   onRequestLeave?: (group: MeshGroupView, member: MeshGroupMemberView) => void;
   onRequestDelete?: (group: MeshGroupView) => void;
 }) {
+  const plain = usePlain();
   if (!list) return null;
 
   const canDelete = role === "admin" && Boolean(onRequestDelete);
-  const canLeave = !simple && role === "admin" && Boolean(onRequestLeave);
+  const canLeave = role === "admin" && Boolean(onRequestLeave);
 
   return (
     <Card
@@ -83,11 +83,11 @@ export function MeshGroupsCardView({
                   <div className="mesh-group-ident">
                     <div className="mesh-group-name-row">
                       <span className="mesh-group-name">{group.name}</span>
-                      {!simple && (
+                      {
                         <StatusPill tone="mute" dot={false}>
                           {group.derived ? "Derived" : "Saved"}
                         </StatusPill>
-                      )}
+                      }
                       <StatusPill tone={groupHealth.tone}>{groupHealth.label}</StatusPill>
                     </div>
                     <span className="mesh-group-sub">
@@ -118,10 +118,10 @@ export function MeshGroupsCardView({
                     const room = roomNames[member.device_id];
                     const rowKey = `${group.id}:${member.device_id}`;
                     const rawParts: string[] = [];
-                    if (!simple && member.link_health?.signal_dbm !== undefined) {
+                    if (!plain && member.link_health?.signal_dbm !== undefined) {
                       rawParts.push(`${member.link_health.signal_dbm} dBm`);
                     }
-                    if (!simple && member.link_health?.peers !== undefined) {
+                    if (!plain && member.link_health?.peers !== undefined) {
                       rawParts.push(
                         `${member.link_health.peers} peer${member.link_health.peers === 1 ? "" : "s"}`,
                       );
@@ -197,13 +197,11 @@ export function MeshGroupsCardView({
 }
 
 export default function MeshGroupsCard({
-  simple = true,
   role = "admin",
   initialList,
   initialRoomNames,
   onOpenRoaming,
 }: {
-  simple?: boolean;
   role?: Role;
   initialList?: MeshGroupList | null;
   initialRoomNames?: Record<string, string>;
@@ -303,7 +301,6 @@ export default function MeshGroupsCard({
       <MeshGroupsCardView
         list={list}
         roomNames={roomNames}
-        simple={simple}
         role={role}
         leaveError={leaveError}
         busyKey={busyKey}

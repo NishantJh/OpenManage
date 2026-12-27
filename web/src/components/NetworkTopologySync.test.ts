@@ -85,7 +85,7 @@ describe("NetworkTopologyPage mapView store sync (#1139)", () => {
 
     const { getByRole, container } = render(
       createElement(NetworkStateProvider, {
-        children: createElement(NetworkTopologyPage, { role: "admin", simple: false }),
+        children: createElement(NetworkTopologyPage, { role: "admin" }),
       }),
     );
 

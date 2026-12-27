@@ -156,9 +156,9 @@ function netValue(state: NetworkState): NetworkStateValue {
 
 function prefsValue(simple: boolean): UIPrefsController {
   return {
-    prefs: { simple_mode: simple, pins: [], home_order: [], home_hidden: [], table_cols: {} },
-    simple,
-    setSimple: async () => {},
+    prefs: { fine_tune_open: !simple, pins: [], home_order: [], home_hidden: [], table_cols: {} },
+    setFineTuneOpen: async () => {},
+
     busy: false,
     error: "",
     togglePin: async () => {},
@@ -440,14 +440,12 @@ describe("OB5 SqmTunerCard and dark gate parity", () => {
       createElement(DeviceSettingsPage, {
         devices: [routerDevice, apDevice],
         role: "admin",
-        simple: false,
       }),
     );
     const lockedSchemaHtml = renderToStaticMarkup(
       createElement(DeviceSettingsPage, {
         devices: [routerDevice, apDevice],
         role: "admin",
-        simple: false,
         initialSchema: lockedSchema,
         initialSettings: deviceSettings,
       }),
@@ -459,7 +457,6 @@ describe("OB5 SqmTunerCard and dark gate parity", () => {
       createElement(DeviceSettingsPage, {
         devices: [routerDevice, apDevice],
         role: "admin",
-        simple: false,
         initialSchema: unlockedSchema,
         initialSettings: deviceSettings,
       }),
@@ -471,7 +468,6 @@ describe("OB5 SqmTunerCard and dark gate parity", () => {
       createElement(DeviceSettingsPage, {
         devices: [routerDevice, apDevice],
         role: "admin",
-        simple: false,
         initialSchema: unlockedSchema,
         initialSettings: deviceSettings,
       }),

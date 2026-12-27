@@ -3,7 +3,6 @@ import { COMMON_ZONES } from "../../timezone";
 import { Button, Callout, Checkbox, Disclosure, Field, Select, TextInput } from "../ui";
 
 export default function RouterSetupStep4Network({
-  simple,
   hasRadios,
   adoptHasWifi,
   existingSsids,
@@ -32,7 +31,6 @@ export default function RouterSetupStep4Network({
   onBack,
   onPreview,
 }: {
-  simple: boolean;
   hasRadios: boolean;
   adoptHasWifi: boolean;
   existingSsids: string[];
@@ -61,7 +59,7 @@ export default function RouterSetupStep4Network({
   onBack: () => void;
   onPreview: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(!simple);
+  const [moreOpen, setMoreOpen] = useState(true);
   const [touched, setTouched] = useState(false);
 
   const needWifiInputs = hasRadios && !adoptHasWifi;

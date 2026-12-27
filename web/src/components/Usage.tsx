@@ -393,13 +393,11 @@ function DeviceUsageCard({
 export default function Usage({
   role,
   devices,
-  simple = true,
   onAddRouter,
   networkState: networkStateProp,
 }: {
   role: Role;
   devices: Device[];
-  simple?: boolean;
   onAddRouter?: () => void;
   networkState?: NetworkState | null;
 }) {
@@ -692,7 +690,6 @@ export default function Usage({
             reason="Internet gateway totals need an OpenWrt router. Per-AP and Wi-Fi device counters keep running below."
             excludeReasonId="usage_wan"
             role={role}
-            simple={simple}
             primaryVariant="secondary"
             onAddRouter={onAddRouter}
           />
@@ -945,7 +942,6 @@ export default function Usage({
           label={detailClient.label}
           type={detailClient.type}
           vendor={detailClient.vendor}
-          simple={simple}
           initialTab="data"
           onClose={() => setDetailClient(null)}
         />

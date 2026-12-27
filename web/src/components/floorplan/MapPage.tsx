@@ -121,14 +121,12 @@ export default function MapPage({
   role,
   onChanged,
   presence,
-  simple = false,
   networkState: networkStateProp,
 }: {
   devices: Device[];
   role: Role;
   onChanged: () => void;
   presence?: ReactNode;
-  simple?: boolean;
   networkState?: NetworkState | null;
 }) {
   const netCtx = useOptionalNetworkState();
@@ -1756,7 +1754,7 @@ export default function MapPage({
                 onApplyAll={(scope, material) => void applyAllWalls(scope, material)}
                 onDefaultWall={setDefaultWall}
                 onAddRoom={() => addRoom()}
-                expert={!simple}
+                expert
                 fit={reachData?.fit}
                 overrides={plan.loss_overrides}
                 onOverrides={setLossOverrides}
@@ -1873,7 +1871,6 @@ export default function MapPage({
         <DeviceDetailDrawer
           clientId={detailClient.id}
           label={detailClient.label}
-          simple={simple}
           initialTab="signal"
           onClose={() => setDetailClient(null)}
         />

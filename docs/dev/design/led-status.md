@@ -32,7 +32,7 @@ Show the network state on a device's own LED so a person sees it from across the
 
 ## UI
 
-A card on the device Overview, Simple and Expert. Simple: switch, the five states with their look and **Show**. Expert adds which light, judge by, and per-state color and pattern. Hidden while the gate is closed or when no light was found.
+A card on the device Overview: switch, the five states with their look and **Show**, then which light, judge by, and per-state color and pattern. Hidden while the gate is closed or when no light was found.
 
 ## Lab (open)
 

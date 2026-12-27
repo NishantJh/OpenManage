@@ -8,7 +8,6 @@ import { canApplyRouterSetup, summarizePlanGroup } from "./routerSetupHelpers";
 
 export default function RouterSetupStep5Preview({
   device,
-  simple,
   probe,
   view,
   off,
@@ -25,7 +24,6 @@ export default function RouterSetupStep5Preview({
   onApply,
 }: {
   device: Device;
-  simple: boolean;
   probe: RouterSetupProbe | null;
   view: SetupPlanView | null;
   off: Record<string, boolean>;
@@ -41,7 +39,7 @@ export default function RouterSetupStep5Preview({
   onBack: () => void;
   onApply: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(!simple);
+  const [moreOpen, setMoreOpen] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [touchedConfirm, setTouchedConfirm] = useState(false);
 

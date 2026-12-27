@@ -12,7 +12,6 @@ export default function DdnsFocusView({
   settings,
   deviceName,
   role,
-  simple,
   busy,
   onReload,
   reloading,
@@ -24,7 +23,6 @@ export default function DdnsFocusView({
   settings: DeviceSettings;
   deviceName: string;
   role: string;
-  simple: boolean;
   busy: boolean;
   onReload: () => void | Promise<void>;
   reloading?: boolean;
@@ -95,7 +93,6 @@ export default function DdnsFocusView({
           <SectionList
             section={section}
             settings={settings}
-            simple={simple}
             role={role}
             busy={busy}
             sectionOps={sectionOps}

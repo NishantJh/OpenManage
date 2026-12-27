@@ -23,7 +23,6 @@ import {
   Button,
   Chevron,
   CommandPalette,
-  ModeSwitch,
   ShortcutSheet,
   readAppearancePrefs,
   roleLabel,
@@ -40,9 +39,6 @@ export default function AppShell({
   needsYou,
   devicesNeedYou,
   updatesReady,
-  simple,
-  onSimpleChange,
-  simpleBusy = false,
   onLogout,
   onChangePassword,
   onTwoStep,
@@ -59,9 +55,6 @@ export default function AppShell({
   needsYou: number;
   devicesNeedYou: number;
   updatesReady: number;
-  simple: boolean;
-  onSimpleChange: (simple: boolean) => void;
-  simpleBusy?: boolean;
   onLogout: () => void;
   onChangePassword: () => void;
   onTwoStep: () => void;
@@ -91,7 +84,7 @@ export default function AppShell({
       return false;
     }
   });
-  const rail = railPref && !simple;
+  const rail = railPref;
   function toggleRail() {
     const next = !railPref;
     setRailPref(next);
@@ -103,9 +96,9 @@ export default function AppShell({
   }
   // Keyboard shortcuts. `g` waits briefly for the second key.
   const chordRef = useRef(0);
-  const keyState = useRef({ simple, toggleRail });
+  const keyState = useRef({ toggleRail });
   useEffect(() => {
-    keyState.current = { simple, toggleRail };
+    keyState.current = { toggleRail };
   });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -117,7 +110,7 @@ export default function AppShell({
       else if (action.type === "palette") setPaletteOpen(true);
       else if (action.type === "help") setHelpOpen(true);
       else if (action.type === "rail") {
-        if (!keyState.current.simple) keyState.current.toggleRail();
+        keyState.current.toggleRail();
       } else if (action.type === "go") navigate(pathOf(action.page));
       if (action.type !== "chord") e.preventDefault();
     };
@@ -187,13 +180,6 @@ export default function AppShell({
       label: "Change background or color",
       keywords: "appearance theme colour accent gray grey black navy white blue teal purple pink",
       run: () => navigate("/preferences?tab=appearance"),
-    },
-    {
-      id: "act-mode",
-      group: "Actions" as const,
-      label: simple ? "Switch to Expert" : "Switch to Simple",
-      keywords: "depth mode",
-      run: () => onSimpleChange(!simple),
     },
     {
       id: "act-guest",
@@ -299,9 +285,8 @@ export default function AppShell({
         deviceCount={devices.length}
         devicesNeedYou={devicesNeedYou}
         updatesReady={updatesReady}
-        simple={simple}
         rail={rail}
-        onToggleRail={simple ? undefined : toggleRail}
+        onToggleRail={toggleRail}
       />
       <main className="main">
         <header className="topbar">
@@ -320,7 +305,6 @@ export default function AppShell({
             </kbd>
           </button>
           <div className="top-actions">
-            <ModeSwitch simple={simple} onChange={onSimpleChange} busy={simpleBusy} />
             <Button
               id="mobile-search-toggle"
               variant="icon"

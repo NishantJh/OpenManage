@@ -21,15 +21,7 @@ import { navigate } from "../nav";
 
 // The client list comes from the shared network snapshot, not a page-specific fetch, so it is
 // the same data the Map and the device page read (plan.md Section 18).
-export default function WifiClients({
-  devices,
-  role,
-  simple = false,
-}: {
-  devices: Device[];
-  role: Role;
-  simple?: boolean;
-}) {
+export default function WifiClients({ devices, role }: { devices: Device[]; role: Role }) {
   const { state, error, loading, refresh } = useNetworkState();
   const clients = state?.clients ?? null;
   const [why, setWhy] = useState<WifiClient | null>(null);
@@ -149,7 +141,6 @@ export default function WifiClients({
           label={why.label || why.name || "Device"}
           type={why.type}
           vendor={why.vendor}
-          simple={simple}
           onClose={() => setWhy(null)}
         />
       )}

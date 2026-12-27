@@ -12,7 +12,7 @@ import {
 import NetworkTopologyPage from "./NetworkTopology";
 import { ToastProvider } from "./ui";
 
-function renderPage(role: Role, simple: boolean) {
+function renderPage(role: Role) {
   return renderToStaticMarkup(
     createElement(
       ToastProvider,
@@ -28,7 +28,7 @@ function renderPage(role: Role, simple: boolean) {
             version: 0,
           },
         },
-        createElement(NetworkTopologyPage, { role, simple }),
+        createElement(NetworkTopologyPage, { role }),
       ),
     ),
   );
@@ -72,24 +72,16 @@ const conflictLink: ConnectionLink = {
 };
 
 describe("N3 Connections Expert probe & conflict table", () => {
-  it("shows nothing new in Simple mode on Connections", () => {
-    const html = renderPage("admin", true);
-    expect(html).toContain("Refresh");
-    expect(html).not.toContain("Check connections");
-    expect(html).not.toContain("Runs at most once every 5 minutes");
-    expect(html).not.toContain("Connection conflicts");
-  });
-
   it("hides Expert probe controls for readonly and operator roles", () => {
     for (const role of ["readonly", "operator"] as const) {
-      const html = renderPage(role, false);
+      const html = renderPage(role);
       expect(html).not.toContain("Check connections");
       expect(html).not.toContain("Connection conflicts");
     }
   });
 
-  it("shows Check connections and 5-minute limit text in Expert mode for admin", () => {
-    const html = renderPage("admin", false);
+  it("shows Check connections and 5-minute limit text for admin", () => {
+    const html = renderPage("admin");
     expect(html).toContain("Check connections");
     expect(html).toContain("Refresh");
     expect(html).toContain(

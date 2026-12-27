@@ -78,7 +78,7 @@ Part 0 (improve what we have first):
 | P3 | Skip and Later saved per user | Built |
 | P4 | Undo for manual pool changes | Built; lab proof pending |
 | P5 | One "tidy addresses" card with three rules | Built |
-| P6 | Simple mode shows fewer tabs | Built |
+| P6 | All Addresses tabs show for everyone (the old Simple "More" menu is gone) | Built |
 | P7 | Admin preview names the device | Built |
 | P8 | Fixed-address guess says "Probably fixed" | Built |
 | P9 | Real-router run of I3, I3b, I5 Auto and the stale rule | Open. Lab router first, then main router with the owner present. Do before any new writer |
@@ -107,4 +107,4 @@ Addresses v2 (design, 2026-11-14; owner rule: "must not scare casual users"). Dn
 - Viewing writes nothing. Writes go through the Section 3 workflow.
 - Automatic writers stay opt-in, per router, rate limited and undoable.
 - No new writer ships before P9 (real-router proof).
-- Simple mode hides advanced items behind "More options".
+- Advanced items sit behind "More options" or Fine-tune.

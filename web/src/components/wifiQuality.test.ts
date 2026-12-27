@@ -60,7 +60,11 @@ function makeScoredDay(overrides: Partial<DayScore> & { quality: number }): DayS
   return makeDay({ word: serverWord(overrides.quality), ...overrides });
 }
 
-function renderHome(opts: { simple: boolean; scores: DayScore[] | null; items?: AttentionItem[] }) {
+function renderHome(opts: {
+  simple?: boolean;
+  scores: DayScore[] | null;
+  items?: AttentionItem[];
+}) {
   const networkState: NetworkState = {
     state_version: 1,
     generated_at: "2026-12-02T12:00:00Z",
@@ -95,15 +99,15 @@ function renderHome(opts: { simple: boolean; scores: DayScore[] | null; items?: 
   };
   const prefsCtx: UIPrefsController = {
     prefs: {
-      simple_mode: opts.simple,
+      fine_tune_open: !(opts.simple ?? true),
       pins: [],
       home_order: [],
       home_hidden: [],
       table_cols: {},
     },
-    simple: opts.simple,
-    setSimple: vi.fn(async () => {}),
+
     busy: false,
+    setFineTuneOpen: vi.fn(async () => {}),
     error: "",
     togglePin: vi.fn(async () => {}),
     isPinned: () => false,
@@ -275,7 +279,6 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
 
   it("shows no invented word on Home when no day has enough hours", () => {
     const html = renderHome({
-      simple: true,
       scores: [makeScoredDay({ enough: false, client_hours: 10, quality: 40 })],
     });
     expect(html).not.toContain("Wi-Fi: Good");
@@ -286,7 +289,6 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
 
   it("shows partial notice and one reason without raw metrics", () => {
     const html = renderHome({
-      simple: true,
       scores: [
         makeScoredDay({
           quality: 71,
@@ -312,7 +314,6 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
 
   it("contributes poor-score Needs you item once on Home with Make Wi-Fi better action", () => {
     const html = renderHome({
-      simple: true,
       scores: [
         makeScoredDay({
           quality: 52,

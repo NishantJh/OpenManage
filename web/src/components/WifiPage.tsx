@@ -60,13 +60,11 @@ export default function WifiPage({
   role,
   onChanged,
   onAddDevice,
-  simple = false,
 }: {
   devices: Device[];
   role: Role;
   onChanged: () => void;
   onAddDevice?: () => void;
-  simple?: boolean;
 }) {
   const isAdmin = role === "admin",
     canWrite = isAdmin || role === "operator";
@@ -254,7 +252,6 @@ export default function WifiPage({
           <MeshExtendTab
             devices={devices}
             role={role}
-            simple={simple}
             report={report}
             onAddDevice={onAddDevice}
             onOpenRoaming={() => changeTab("roaming")}
@@ -262,7 +259,7 @@ export default function WifiPage({
           />
         )}
 
-        {tab === "clients" && <WifiClients devices={devices} role={role} simple={simple} />}
+        {tab === "clients" && <WifiClients devices={devices} role={role} />}
 
         {tab === "roaming" && (
           <>
@@ -335,11 +332,7 @@ export default function WifiPage({
             <WidgetBoundary name="Channel congestion">
               <ChannelCongestion refreshTick={channelScanTick} />
             </WidgetBoundary>
-            <AutoChannel
-              onChanged={onChanged}
-              onChecked={() => setChannelScanTick((n) => n + 1)}
-              simple={simple}
-            />
+            <AutoChannel onChanged={onChanged} onChecked={() => setChannelScanTick((n) => n + 1)} />
           </section>
         )}
 

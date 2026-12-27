@@ -29,7 +29,6 @@ function modeOf(device: Device, member?: MeshGroupMemberView): DeviceMode {
 export default function MeshExtendTab({
   devices,
   role,
-  simple,
   report,
   onAddDevice,
   onOpenRoaming,
@@ -37,7 +36,6 @@ export default function MeshExtendTab({
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   report: RoamingReport | null;
   onAddDevice?: () => void;
   onOpenRoaming: () => void;
@@ -245,29 +243,27 @@ export default function MeshExtendTab({
               return "Cable";
             },
           },
-          ...(!simple
-            ? [
-                {
-                  key: "signal",
-                  label: "Signal to parent",
-                  render: (d: Device) => {
-                    const m = memberByDevice.get(d.id);
-                    return m?.link_health?.signal_dbm !== undefined
-                      ? `${m.link_health.signal_dbm} dBm`
-                      : "—";
-                  },
-                },
-                {
-                  key: "status",
-                  label: "Status",
-                  render: (d: Device) => (
-                    <StatusPill tone={d.status === "online" ? "ok" : "warn"}>
-                      {d.status === "online" ? "Online" : "Offline"}
-                    </StatusPill>
-                  ),
-                },
-              ]
-            : []),
+          ...[
+            {
+              key: "signal",
+              label: "Signal to parent",
+              render: (d: Device) => {
+                const m = memberByDevice.get(d.id);
+                return m?.link_health?.signal_dbm !== undefined
+                  ? `${m.link_health.signal_dbm} dBm`
+                  : "—";
+              },
+            },
+            {
+              key: "status",
+              label: "Status",
+              render: (d: Device) => (
+                <StatusPill tone={d.status === "online" ? "ok" : "warn"}>
+                  {d.status === "online" ? "Online" : "Offline"}
+                </StatusPill>
+              ),
+            },
+          ],
         ]}
       />
     </Card>
@@ -287,7 +283,7 @@ export default function MeshExtendTab({
           label="Access points"
           value={String(wifiDevices.length)}
           footer={
-            !simple && (cableCount > 0 || wifiBackhaulCount > 0)
+            cableCount > 0 || wifiBackhaulCount > 0
               ? `${cableCount} cable · ${wifiBackhaulCount} Wi-Fi backhaul`
               : "Wi-Fi devices managed"
           }
@@ -337,25 +333,15 @@ export default function MeshExtendTab({
         />
       </div>
 
-      {simple ? (
-        <>
-          {extendCard}
-          {modeCard}
-          {apListCard}
-        </>
-      ) : (
-        <>
-          {apListCard}
-          {modeCard}
-          {extendCard}
-        </>
-      )}
+      {extendCard}
+      {modeCard}
+      {apListCard}
 
       <WidgetBoundary name="Mesh">
-        <MeshGroupsCard role={role} simple={simple} onOpenRoaming={onOpenRoaming} />
+        <MeshGroupsCard role={role} onOpenRoaming={onOpenRoaming} />
       </WidgetBoundary>
 
-      <LuciFold simple={simple} luciPath="Network → Wireless" />
+      <LuciFold luciPath="Network → Wireless" />
 
       {linkFlowDevice && (
         <WifiLinkFlow

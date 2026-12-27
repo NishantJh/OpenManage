@@ -194,7 +194,6 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     const simpleHtml = renderToStaticMarkup(
       createElement(AddWizardMeshStep, {
         device: newAp,
-        simple: true,
         initialList: sampleList,
         initialPhase: "plan",
         initialSelection: "stored:1",
@@ -207,7 +206,7 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     expect(simpleHtml).toContain("Review the mesh plan");
     expect(simpleHtml).toContain("Set up this access point");
     expect(simpleHtml).toContain("Turn on fast roaming");
-    expect(simpleHtml).not.toContain("More choices");
+    expect(simpleHtml).toContain("More choices");
 
     const beforeDetails = simpleHtml.split("<details")[0];
     expect(beforeDetails).not.toMatch(/\b(802\.11s|802\.11r|SAE|channel)\b/i);
@@ -217,7 +216,6 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     const expertHtml = renderToStaticMarkup(
       createElement(AddWizardMeshStep, {
         device: newAp,
-        simple: false,
         initialList: sampleList,
         initialPhase: "plan",
         initialSelection: "stored:1",
@@ -373,7 +371,6 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     const blockedHtml = renderToStaticMarkup(
       createElement(AddWizardMeshStep, {
         device: newAp,
-        simple: true,
         initialList: sampleList,
         initialPhase: "plan",
         initialSelection: "stored:1",

@@ -191,15 +191,9 @@ function PortNote({
 // shows ports, link state, existing VLANs and where each access point is plugged in.
 // Read-only for devices: nothing is changed. The managed-switch inventory is the one
 // stored exception, and OpenManage still never reads or configures those switches.
-export default function NetworkTopologyPage({
-  role,
-  simple = false,
-}: {
-  role: Role;
-  simple?: boolean;
-}) {
+export default function NetworkTopologyPage({ role }: { role: Role }) {
   const isAdmin = role === "admin";
-  const showExpertProbe = !simple && isAdmin;
+  const showExpertProbe = isAdmin;
   const loadSeq = useRef(0);
   const [topology, setTopology] = useState<NetworkTopology | null>(null);
   const [error, setError] = useState("");
@@ -627,7 +621,6 @@ export default function NetworkTopologyPage({
               loading={loading}
               onRefresh={() => void load(true)}
               canEdit={isAdmin}
-              simple={simple}
               onLinksChanged={refreshLinks}
             />
           )}
@@ -641,7 +634,6 @@ export default function NetworkTopologyPage({
               connectionLinks={storeLinks}
               hasLinkFeed={hasLinkFeed}
               canEdit={isAdmin}
-              simple={simple}
               apOnly={apOnly}
               routerKind={routerKind}
               focusRequest={focusRequest}

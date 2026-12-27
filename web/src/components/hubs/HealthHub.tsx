@@ -41,7 +41,6 @@ function readHealthTab(): HealthTab {
 export default function HealthHub({
   devices,
   role,
-  simple,
   monitorError,
   monitorHistory,
   onReloadMonitoring,
@@ -52,7 +51,6 @@ export default function HealthHub({
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   monitorError: string;
   monitorHistory: MonitoringCheck[];
   onReloadMonitoring: () => void;
@@ -220,7 +218,7 @@ export default function HealthHub({
             }
           />
         ))}
-      <LuciFold simple={simple} luciPath={meta.luci} />
+      <LuciFold luciPath={meta.luci} />
     </div>
   );
 }

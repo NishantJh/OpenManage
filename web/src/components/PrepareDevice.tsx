@@ -14,7 +14,6 @@ import type {
   NetworkState,
 } from "../types";
 import { startPoll } from "../useApi";
-import { useOptionalUIPrefs } from "../useUIPrefs";
 import EasyApStep1, { AddressModeChoice } from "./EasyApStep1";
 import EasyApStep2 from "./EasyApStep2";
 import EasyApStep3 from "./EasyApStep3";
@@ -77,7 +76,6 @@ export default function PrepareDevice({
   onReady,
   onAdopted,
   networkState: networkStateProp,
-  simple: simpleProp,
   initialStep,
   initialPlan,
   initialFindResult,
@@ -93,7 +91,6 @@ export default function PrepareDevice({
   onReady: (address: string, role: "access_point" | "router") => void;
   onAdopted?: (device: Device) => void;
   networkState?: NetworkState | null;
-  simple?: boolean;
   initialStep?: number;
   initialPlan?: FirstContactPlan | null;
   initialFindResult?: FirstContactFindResult | null;
@@ -106,10 +103,8 @@ export default function PrepareDevice({
   initialAdopted?: { device: Device; found?: FirstContactFoundDevice; warning?: string } | null;
 }) {
   const netCtx = useOptionalNetworkState();
-  const uiPrefs = useOptionalUIPrefs();
   const networkState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
   const apOnly = isApOnlyMode(networkState);
-  const simple = simpleProp !== undefined ? simpleProp : (uiPrefs?.simple ?? true);
 
   const [step, setStep] = useState(initialStep ?? 1);
   const [role, setRole] = useState<"ap" | "router">("ap");
@@ -462,7 +457,6 @@ export default function PrepareDevice({
         {step === 1 && (
           <EasyApStep1
             plan={plan}
-            simple={simple}
             addressMode={addressMode}
             onAddressModeChange={(m) => void switchAddressMode(m)}
             disconnect={disconnect}
@@ -529,7 +523,6 @@ export default function PrepareDevice({
         {(step === 4 || (step === 3 && activeFallback)) && (
           <EasyApStep4
             plan={plan}
-            simple={simple}
             found={visibleFound}
             selectedMac={selectedMac}
             onSelectMac={setSelectedMac}
@@ -629,7 +622,7 @@ export default function PrepareDevice({
     >
       {step === 1 && (
         <>
-          {easyUnlocked && !simple && (
+          {easyUnlocked && (
             <AddressModeChoice
               addressMode={addressMode}
               busy={busy}

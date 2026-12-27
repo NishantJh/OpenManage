@@ -1,5 +1,5 @@
 // Layout guard (UXG): opens the demo build on every main page at three widths, light and dark,
-// Simple and Expert, normal and stress data, and fails on broken layout.
+// Fine-tune closed and open, normal and stress data, and fails on broken layout.
 // Usage: node scripts/ui-layout-guard.mjs <base-url | --serve dist-dir> [out-dir] [--quick] [--shots]
 // `--serve <dir>` serves a built `dist` itself on a free port (single-page fallback), so CI needs no
 // background server and parallel jobs on one host cannot collide on a port.

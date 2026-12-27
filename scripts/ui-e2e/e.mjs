@@ -11,7 +11,7 @@ if (!code || !AP) { console.error("set OM_SETUP_CODE and DEV_AP"); process.exit(
 const state = "ui-e2e-e-state.json";
 const overlay = page => page.locator(".ui-modal-overlay:visible, .ui-flow-overlay:visible, [role=dialog]:visible").first();
 const otext = async page => (await overlay(page).innerText().catch(() => "")).replace(/\n+/g, " | ");
-const expert = async page => { await page.goto(BASE + "/"); await page.locator('button:has-text("Expert")').first().click(); };
+const expert = async page => { await page.goto(BASE + "/"); await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); };
 const openDevice = async page => { await page.goto(BASE + "/devices"); await page.waitForTimeout(1500); await page.locator("tr:has-text('Living') >> text=Open").last().click(); await page.waitForTimeout(1500); };
 
 // ---- setup: first run, then add the AP through the wizard (E1.1) ----

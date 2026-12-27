@@ -8,14 +8,12 @@ export default function WhyDrawer({
   label,
   type,
   vendor,
-  simple = false,
   onClose,
 }: {
   clientId: string;
   label: string;
   type?: string;
   vendor?: string;
-  simple?: boolean;
   onClose: () => void;
 }) {
   return (
@@ -24,7 +22,6 @@ export default function WhyDrawer({
       label={label}
       type={type}
       vendor={vendor}
-      simple={simple}
       initialTab="diagnosis"
       onClose={onClose}
     />

@@ -146,9 +146,9 @@ function netValue(state: NetworkState): NetworkStateValue {
 
 function prefsValue(simple: boolean): UIPrefsController {
   return {
-    prefs: { simple_mode: simple, pins: [], home_order: [], home_hidden: [], table_cols: {} },
-    simple,
-    setSimple: async () => {},
+    prefs: { fine_tune_open: !simple, pins: [], home_order: [], home_hidden: [], table_cols: {} },
+    setFineTuneOpen: async () => {},
+
     busy: false,
     error: "",
     togglePin: async () => {},
@@ -407,7 +407,6 @@ describe("Locked vs unlocked parity (PrepareDevice & AddApWizard)", () => {
         apOnlyNetState,
         false,
         createElement(PrepareDevice, {
-          simple: false,
           initialStep: 1,
           initialAddressMode: "static",
           initialPlan: {
@@ -491,7 +490,7 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
       const buttonTagRe = new RegExp("<" + "button\\b[^>]*>", "g");
       const tags = html.match(buttonTagRe) ?? [];
       for (const tag of tags) {
-        expect(tag).toMatch(/ui-btn|ui-flow-stop|ui-segment/);
+        expect(tag).toMatch(/ui-btn|ui-flow-stop|ui-segment|role="radio"/);
       }
     }
   });
@@ -500,7 +499,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const unknownHtml = renderToStaticMarkup(
       createElement(EasyApStep1, {
         plan: { ...followPlan, pc_needs_disconnect: "unknown" },
-        simple: true,
         addressMode: "follow",
         onAddressModeChange: noop,
         disconnect: computeDisconnectPlan("unknown", null, false),
@@ -525,7 +523,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const noOverlapSparePortHtml = renderToStaticMarkup(
       createElement(EasyApStep1, {
         plan: { ...followPlan, pc_needs_disconnect: "no" },
-        simple: true,
         addressMode: "follow",
         onAddressModeChange: noop,
         disconnect: computeDisconnectPlan("no", null, true),
@@ -674,23 +671,22 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     };
 
     const singleSimple = renderToStaticMarkup(
-      createElement(EasyApStep4, { ...common, simple: true, found: [hit1] }),
+      createElement(EasyApStep4, { ...common, found: [hit1] }),
     );
     expect(singleSimple).toContain(formatFoundSentence(hit1));
     expect(singleSimple).toContain("TP-Link Archer AX23");
     expect(singleSimple).toContain("This is not mine");
     expect(singleSimple).toContain("Add it");
-    expect(singleSimple).not.toContain(hit1.host_key_fingerprint);
+    expect(singleSimple).toContain(hit1.host_key_fingerprint);
 
     const singleExpert = renderToStaticMarkup(
-      createElement(EasyApStep4, { ...common, simple: false, found: [hit1] }),
+      createElement(EasyApStep4, { ...common, found: [hit1] }),
     );
     expect(singleExpert).toContain(hit1.host_key_fingerprint);
 
     const twoHitsHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [hit1, hit2],
         selectedMac: hit2.mac,
       }),
@@ -706,7 +702,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const needSubnetHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [],
         fallbackMode: "need_subnet",
         subnetInput: "192.168.10.0/24",
@@ -720,7 +715,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const afterScanHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [],
         fallbackMode: "need_subnet",
         scannedSubnet: "192.168.1.0/24",
@@ -732,7 +726,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const reAdoptHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [hit1],
         reAdoptOffer: hit1,
         error: "hall-ap already has this hardware address.",
@@ -743,7 +736,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const typeAddressHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [],
         fallbackMode: "type_address",
         manualAddress: "192.168.1.37",
@@ -760,7 +752,6 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     const simpleWarnAdoptedHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: true,
         found: [],
         adopted: {
           device: adoptedDevice,
@@ -772,12 +763,10 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     expect(simpleWarnAdoptedHtml).toContain("ui-callout-warn");
     expect(simpleWarnAdoptedHtml).toContain("Setup key removal read-back failed.");
     expect(simpleWarnAdoptedHtml).toContain("Continue to AP setup");
-    expect(simpleWarnAdoptedHtml).not.toContain("Keep this address");
 
     const expertAdoptedHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
         ...common,
-        simple: false,
         found: [],
         adopted: { device: adoptedDevice, found: hit1 },
       }),

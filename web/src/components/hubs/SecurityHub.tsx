@@ -48,13 +48,11 @@ function readSecurityTab(): SecurityTab {
 export default function SecurityHub({
   devices,
   role,
-  simple,
   onAddRouter,
   onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   onAddRouter?: () => void;
   onRefreshDevices?: () => Promise<void>;
 }) {
@@ -100,7 +98,6 @@ export default function SecurityHub({
         <PortForwardingPage
           devices={devices}
           role={role}
-          simple={simple}
           onAddRouter={onAddRouter}
           onRefreshDevices={onRefreshDevices}
         />
@@ -120,7 +117,6 @@ export default function SecurityHub({
                   key={`${router.id}:firewall`}
                   devices={devices}
                   role={role}
-                  simple={simple}
                   focus="firewall"
                   initialDeviceId={router.id}
                   onAddRouter={onAddRouter}
@@ -131,7 +127,6 @@ export default function SecurityHub({
                   key={`${router.id}:upnp`}
                   devices={devices}
                   role={role}
-                  simple={simple}
                   focus="upnp"
                   initialDeviceId={router.id}
                   onAddRouter={onAddRouter}
@@ -142,7 +137,6 @@ export default function SecurityHub({
                   key={`${router.id}:wireguard`}
                   devices={devices}
                   role={role}
-                  simple={simple}
                   focus="wireguard"
                   initialDeviceId={router.id}
                   onAddRouter={onAddRouter}
@@ -155,7 +149,7 @@ export default function SecurityHub({
           )}
         </RouterHubShell>
       )}
-      <LuciFold simple={simple} luciPath={meta.luci} />
+      <LuciFold luciPath={meta.luci} />
     </div>
   );
 }

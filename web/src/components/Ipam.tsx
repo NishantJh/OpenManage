@@ -105,7 +105,6 @@ export function apOnlyCopyListText(addresses: IpamAddress[]): string {
 
 export default function Ipam({
   role,
-  simple = false,
   onAddRouter,
   networkState: networkStateProp,
   initialView,
@@ -113,7 +112,6 @@ export default function Ipam({
   embedded = false,
 }: {
   role: Role;
-  simple?: boolean;
   onAddRouter?: () => void;
   networkState?: NetworkState | null;
   initialView?: IpamView;
@@ -396,7 +394,7 @@ export default function Ipam({
         ) : undefined
       }
     >
-      <IpamHolders holders={c.holders} isAdmin={isAdmin} simple={simple} />
+      <IpamHolders holders={c.holders} isAdmin={isAdmin} />
       {dhcpCapable && fixKey === fixId(c) && c.fix && (
         <IpamConflictFix
           conflict={c}
@@ -498,12 +496,8 @@ export default function Ipam({
     return p >= 0 && p <= 30 ? Math.max(1, 2 ** (32 - p) - 2) : 0;
   };
   const shown = tabs.filter(tabShown);
-  // Simple mode keeps Overview and Addresses in the tab row; the rest stay under "More" and are
-  // never removed (P6). A direct ?tab= link still works.
-  const baseTabs = simple
-    ? shown.filter((t) => t.key === "overview" || t.key === "addresses")
-    : shown;
-  const moreTabs = simple ? shown.filter((t) => !baseTabs.includes(t)) : [];
+  const baseTabs = shown;
+  const moreTabs: typeof shown = [];
   const moreCurrent = moreTabs.find((t) => t.key === tab);
   const [subnetFilter, setSubnetFilter] = useState("");
   const filtered = rows.filter((a) => !subnetFilter || a.subnet === subnetFilter);
@@ -663,7 +657,6 @@ export default function Ipam({
           <IpamCheckQueue
             isAdmin={isAdmin}
             apOnly={apOnly}
-            simple={simple}
             reloadKey={view}
             onDone={() => void load()}
             onReserve={reserve}
@@ -1042,7 +1035,6 @@ export default function Ipam({
                 reason="Your main router's DHCP server runs outside OpenManage. Copy these address details into your router's reservation page, or add an OpenWrt router to manage leases here."
                 excludeReasonId="dhcp"
                 role={role}
-                simple={simple}
                 primaryVariant="secondary"
                 onAddRouter={onAddRouter}
               />
@@ -1273,7 +1265,6 @@ export default function Ipam({
             <RouterRequiredCard
               action="apply_dhcp_reservation"
               role={role}
-              simple={simple}
               onAddRouter={onAddRouter}
             />
           ) : (

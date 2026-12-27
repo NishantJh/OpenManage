@@ -12,16 +12,7 @@ export function HubTabHeader({ purpose }: { purpose: string }) {
 }
 
 // Expert-only folded "Where to see this in LuCI" card at the bottom of each hub tab (H6).
-export function LuciFold({
-  simple,
-  luciPath,
-  note,
-}: {
-  simple: boolean;
-  luciPath: string;
-  note?: string;
-}) {
-  if (simple) return null;
+export function LuciFold({ luciPath, note }: { luciPath: string; note?: string }) {
   return (
     <Card
       collapsible={{

@@ -6,6 +6,7 @@ import { radarLine } from "./radarLine";
 import { DfsRulesCard } from "./DfsRulesCard";
 import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime, Loading } from "./ui";
 import { useAutoChannelPreview } from "./useAutoChannelPreview";
+import { usePlain } from "../useUIPrefs";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
 const actionText: Record<string, string> = {
@@ -64,12 +65,11 @@ function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[
 export default function AutoChannel({
   onChanged,
   onChecked,
-  simple = false,
 }: {
   onChanged?: () => void;
   onChecked?: () => void;
-  simple?: boolean;
 }) {
+  const plain = usePlain();
   const [st, setSt] = useState<AutoChannelStatus | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -242,7 +242,7 @@ export default function AutoChannel({
             }
             help={
               unlocked && noRules
-                ? simple
+                ? plain
                   ? `DFS is not available on ${noRulesNames} with its country setting.`
                   : `${noRulesNames}: ` +
                     noRules.dfs_note +
@@ -261,7 +261,6 @@ export default function AutoChannel({
                 country={r.country ?? ""}
                 fix={r.dfs_fix ?? ""}
                 issueUrl={r.dfs_issue_url}
-                simple={simple}
                 onChanged={() => void load()}
                 onApplied={(msg, name) =>
                   setRulesOn((p) => ({ msg, names: [...new Set([...p.names, name])] }))

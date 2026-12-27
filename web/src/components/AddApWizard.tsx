@@ -68,7 +68,6 @@ export default function AddApWizard({
   networkState: networkStateProp,
   onPrepareAp,
   role: userRole = "admin",
-  simple = true,
   initialMeshGroups,
   devices = [],
   onClose,
@@ -81,7 +80,6 @@ export default function AddApWizard({
   networkState?: NetworkState | null;
   onPrepareAp?: () => void;
   role?: Role;
-  simple?: boolean;
   initialMeshGroups?: MeshGroupList | null;
   /** Devices already added, so an address that is taken is flagged before any probe. */
   devices?: Device[];
@@ -620,7 +618,6 @@ export default function AddApWizard({
           device={added}
           cablePresent={cabled}
           role={userRole}
-          simple={simple}
           finishLabel={wantsRadius ? "Continue to RADIUS" : "Finish"}
           initialList={meshGroups}
           onStepsChange={setChosenMeshSteps}

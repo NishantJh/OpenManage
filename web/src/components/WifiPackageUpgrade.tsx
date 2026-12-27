@@ -10,6 +10,7 @@ import type {
   WifiPackagePreview,
   WifiPackageUpgrade as Upgrade,
 } from "../types";
+import { usePlain } from "../useUIPrefs";
 
 const kib = (kb: number) =>
   kb < 1024 ? kb + " KiB" : (kb / 1024).toFixed(kb < 10240 ? 1 : 0) + " MiB";
@@ -30,12 +31,11 @@ const msg = (e: unknown, f: string) => (e instanceof Error ? e.message : f);
 export default function WifiPackageUpgrade({
   device,
   onChanged,
-  simple = false,
 }: {
   device: Device;
   onChanged: () => void;
-  simple?: boolean;
 }) {
+  const plain = usePlain();
   const [preview, setPreview] = useState<WifiPackagePreview | null>(null),
     [jobs, setJobs] = useState<Upgrade[]>([]),
     [busy, setBusy] = useState(false),
@@ -131,10 +131,10 @@ export default function WifiPackageUpgrade({
         "POST",
         {
           confirm_name: typed,
-          apply_now: simple || applyNow,
+          apply_now: plain || applyNow,
           acknowledge_wifi_restart: ack,
           acknowledge_extra_packages: extraAck,
-          auto: simple,
+          auto: plain,
         },
         "Could not start the upgrade",
       );
@@ -171,7 +171,7 @@ export default function WifiPackageUpgrade({
     !!preview &&
     preview.eligible &&
     !preview.full &&
-    (simple ||
+    (plain ||
       (typed === device.name && applyNow && (!preview?.also_upgraded?.length || extraAck))) &&
     ack &&
     !busy &&
@@ -229,7 +229,7 @@ export default function WifiPackageUpgrade({
               <p>This access point already has a full Wi-Fi package. Nothing to do.</p>
             ) : (
               <>
-                {simple ? (
+                {plain ? (
                   <p>
                     {preview.eligible
                       ? "There is enough free space. The old software is saved first and put back if anything goes wrong."
@@ -245,7 +245,7 @@ export default function WifiPackageUpgrade({
                     counted three times for their installed size, plus a margin.
                   </p>
                 )}
-                {!simple && (
+                {
                   <ul className="check-list">
                     {preview.checks.map((c, i) => (
                       <li key={i} className={"check-" + c.status}>
@@ -253,7 +253,7 @@ export default function WifiPackageUpgrade({
                       </li>
                     ))}
                   </ul>
-                )}
+                }
                 {preview.eligible ? (
                   <>
                     <p>
@@ -262,7 +262,7 @@ export default function WifiPackageUpgrade({
                       restarts for a short time and clients reconnect. If Wi-Fi does not come back
                       with BSS transition support, the old package is reinstalled automatically.
                     </p>
-                    {!simple && (
+                    {
                       <div className="snapshot-controls">
                         <TextInput
                           ariaLabel="Device name"
@@ -271,7 +271,7 @@ export default function WifiPackageUpgrade({
                           onChange={setTyped}
                         />
                       </div>
-                    )}
+                    }
                     {preview.also_upgraded.length > 0 && (
                       <Callout tone="warn">
                         This also upgrades {preview.also_upgraded.length} other{" "}
@@ -283,14 +283,14 @@ export default function WifiPackageUpgrade({
                         .
                       </Callout>
                     )}
-                    {!simple && (
+                    {
                       <Checkbox
                         checked={applyNow}
                         onChange={setApplyNow}
                         label="Apply now: replace the package now, with a 60 second automatic rollback."
                       />
-                    )}
-                    {!simple && preview.also_upgraded.length > 0 && (
+                    }
+                    {preview.also_upgraded.length > 0 && (
                       <Checkbox
                         checked={extraAck}
                         onChange={setExtraAck}
@@ -301,7 +301,7 @@ export default function WifiPackageUpgrade({
                       checked={ack}
                       onChange={setAck}
                       label={
-                        simple
+                        plain
                           ? "Wi-Fi restarts for a short time and devices reconnect. Go ahead."
                           : "I understand Wi-Fi restarts on this device and its clients reconnect."
                       }

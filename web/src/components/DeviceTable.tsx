@@ -146,7 +146,7 @@ export default function DeviceTable({
           onQuery={onQuery}
           columns={ui.prefs.table_cols["devices"]}
           onColumns={(cols) => void ui.setTableCols("devices", cols)}
-          expert={!ui.simple}
+          expert
           apOnly={apOnly}
           routerKind={routerKind}
           role={role}

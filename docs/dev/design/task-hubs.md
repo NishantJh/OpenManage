@@ -12,7 +12,7 @@ Task-first sidebars group by what the user wants to do: Internet, Local network,
 - Sidebar stays at 12 items or fewer (ui.md layout rule 1).
 - A hub tab renders the same settings component, store read and basket as the device Settings page. No second write path. The device Settings page keeps every LuCI-style page for Expert.
 - A hub that edits the router picks the device whose role is router. With more than one router, a device picker shows in the header. In AP-only mode (main router is not OpenWrt) the Internet hub shows a read-only notice and no fields.
-- Simple: one guided card at a time, plain names. Expert: tables, technical names in small mono text, and a folded "Where to see this in LuCI" row on each hub tab.
+- One guided card at a time with plain names; technical names are in Fine-tune. Each hub tab ends with a folded "Where to see this in LuCI" row.
 - Every hub page has an eyebrow (hub name), a title and a one-line purpose.
 
 ## Sidebar after
@@ -50,12 +50,12 @@ Kick a client off Wi-Fi (PR 1182) stays a row action on Wi-Fi & mesh > Clients a
 | H3 | Local network hub: Addresses, DHCP and DNS, VLAN, Path test | H0 |
 | H4 | Security hub: Port forwarding, Firewall, UPnP, VPN, Blocked clients | H0 |
 | H5 | Health & logs hub, Map > Network picture tab | H0 |
-| H6 | Hub header (eyebrow, purpose), Expert LuCI fold, docs/features pages | H1-H5 |
+| H6 | Hub header (eyebrow, purpose), LuCI fold, docs/features pages | H1-H5 |
 
-Each slice: real mockup | build (1440 + 390, light + dark, Simple + Expert), layout guards green, ui.md route map and docs/features updated in the same PR, lab UI run before its gate opens.
+Each slice: real mockup | build (1440 + 390, light + dark, Fine-tune closed + open), layout guards green, ui.md route map and docs/features updated in the same PR, lab UI run before its gate opens.
 
 ## Done when
 
-- Every row in "What moves where" is reachable from the sidebar in Simple and Expert, old URLs redirect, and the palette finds each tab.
+- Every row in "What moves where" is reachable from the sidebar, old URLs redirect, and the palette finds each tab.
 - A new user finds the internet connection, dual WAN, DNS and port forwarding without opening a device page.
 - Lab UI run passes on the lab router and AX23.

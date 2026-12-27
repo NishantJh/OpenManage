@@ -110,6 +110,7 @@ import {
   type DeviceSettingsFocus,
 } from "../settings/settingsFocus";
 import "../settings.css";
+import { usePlain } from "../useUIPrefs";
 
 const pageIcons: Record<string, typeof Router> = {
   interfaces: Network,
@@ -154,7 +155,6 @@ function focusFieldsHelp(focus: DeviceSettingsFocus): string {
 export default function DeviceSettings({
   devices,
   role,
-  simple = false,
   onAddRouter,
   onRead,
   initialSchema,
@@ -164,7 +164,6 @@ export default function DeviceSettings({
 }: {
   devices: Device[];
   role: string;
-  simple?: boolean;
   onAddRouter?: () => void;
   onRead?: (read: { at: string; source: string } | null) => void;
   initialSchema?: DeviceSettingsSchema | null;
@@ -174,6 +173,7 @@ export default function DeviceSettings({
   focus?: DeviceSettingsFocus;
   initialDeviceId?: string;
 }) {
+  const plain = usePlain();
   const [deviceId, setDeviceId] = useState(() => initialDeviceId ?? deviceFromPath()),
     [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
     [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
@@ -934,14 +934,14 @@ export default function DeviceSettings({
                 </div>
               )}
               <FieldRow
-                label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
+                label={niceLabel(fieldLabel(current?.key ?? "", f, plain && !isFine(f)))}
                 help={
                   edited
-                    ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
-                    : fieldHelp(f, simple)
+                    ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, plain && !isFine(f))
+                    : fieldHelp(f, plain && !isFine(f))
                 }
                 technical={f.key}
-                showTechnical={!simple || isFine(f)}
+                showTechnical={!plain || isFine(f)}
                 state={edited ? "edited" : locked ? "locked" : undefined}
                 render={({ controlId, describedBy }) =>
                   editable ? (
@@ -966,7 +966,6 @@ export default function DeviceSettings({
                         inputId={controlId}
                         describedBy={describedBy}
                         band={sectionBand(settings, f.section)}
-                        simple={simple}
                         dfsUnlocked={dfs.unlocked}
                         dfsAllowed={dfs.allowed}
                         dfsRegion={
@@ -984,7 +983,6 @@ export default function DeviceSettings({
                               country={dfsInfo(f.section)?.country ?? ""}
                               fix={dfsInfo(f.section)?.fix ?? ""}
                               issueUrl={dfsInfo(f.section)?.issueUrl}
-                              simple={simple}
                               onChanged={() => setDfsReload((n) => n + 1)}
                             />
                           ) : undefined
@@ -1029,7 +1027,6 @@ export default function DeviceSettings({
         key={`${sec.package}.${sec.type}`}
         section={sec}
         settings={settings}
-        simple={simple}
         role={role}
         busy={busy}
         sectionOps={sectionOps}
@@ -1142,7 +1139,6 @@ export default function DeviceSettings({
                 key={`${sec.package}.${sec.type}`}
                 section={sec}
                 settings={settings}
-                simple={simple}
                 role={role}
                 busy={busy}
                 sectionOps={sectionOps}
@@ -1192,7 +1188,6 @@ export default function DeviceSettings({
                           key={`${sec.package}.${sec.type}`}
                           section={sec}
                           settings={settings}
-                          simple={simple}
                           role={role}
                           busy={busy}
                           sectionOps={sectionOps}
@@ -1334,7 +1329,6 @@ export default function DeviceSettings({
                     deviceId={deviceId}
                     deviceName={selectedDevice.name}
                     settings={settings}
-                    simple={simple}
                     onChanged={() => void refreshSettings(true)}
                   />
                 )}
@@ -1381,7 +1375,6 @@ export default function DeviceSettings({
                     deviceId={deviceId}
                     deviceName={selectedDevice.name}
                     role={role}
-                    simple={simple}
                   />
                 )}
                 {current?.key === "startup" && selectedDevice && (
@@ -1389,11 +1382,7 @@ export default function DeviceSettings({
                 )}
                 {role === "admin" && current?.key === "access" && selectedDevice && (
                   <>
-                    <DeviceAccessCard
-                      deviceId={deviceId}
-                      deviceName={selectedDevice.name}
-                      simple={simple}
-                    />
+                    <DeviceAccessCard deviceId={deviceId} deviceName={selectedDevice.name} />
                   </>
                 )}
                 {focus === "wan" && settings && selectedDevice && (
@@ -1424,7 +1413,6 @@ export default function DeviceSettings({
                     settings={settings}
                     deviceName={selectedDevice?.name ?? ""}
                     role={role}
-                    simple={simple}
                     busy={busy}
                     onReload={() => {
                       setMessage(null);
@@ -1437,7 +1425,7 @@ export default function DeviceSettings({
                     onRemoveQueuedOp={removeQueuedSectionOp}
                   />
                 )}
-                {simple && !focus && current?.key === "interfaces" && settings && (
+                {!focus && current?.key === "interfaces" && settings && (
                   <SimpleNetworkCards settings={settings} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
@@ -1445,7 +1433,6 @@ export default function DeviceSettings({
                   <FasterRoutingCard
                     device={selectedDevice}
                     role={role}
-                    simple={simple}
                     onAddRouter={onAddRouter}
                     onApplied={() => void refreshSettings()}
                   />
@@ -1543,7 +1530,7 @@ export default function DeviceSettings({
                     ))}
                   </FineTune>
                 )}
-                {packageNames.length > 0 && (!simple || current?.key === "advanced") && (
+                {packageNames.length > 0 && current?.key === "advanced" && (
                   <details className="settings-more settings-tech">
                     <summary>
                       <Wrench size={16} />{" "}

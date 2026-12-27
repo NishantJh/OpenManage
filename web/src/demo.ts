@@ -2636,15 +2636,15 @@ const connectionDemoItem: T.AttentionItem = {
   ask: connectionDemoAsk,
 };
 let connectionDemoSnoozed = false;
-// New users start in Simple mode; ?expert opens the demo in Expert mode.
+// ?expert opens the demo with every Fine-tune section open.
 let uiPrefs: {
-  simple_mode: boolean;
+  fine_tune_open: boolean;
   pins: string[];
   home_order: string[];
   home_hidden: string[];
   table_cols: Record<string, string[]>;
 } = {
-  simple_mode: !(typeof location !== "undefined" && location.search.includes("expert")),
+  fine_tune_open: typeof location !== "undefined" && location.search.includes("expert"),
   pins: [],
   home_order: [],
   home_hidden: [],

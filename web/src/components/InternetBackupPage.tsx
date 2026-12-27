@@ -9,13 +9,11 @@ import { apiJSON } from "../api";
 export default function InternetBackupPage({
   devices,
   role,
-  simple = true,
   onAddRouter,
   onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
-  simple?: boolean;
   onAddRouter?: () => void;
   onRefreshDevices?: () => Promise<void>;
 }) {
@@ -109,7 +107,6 @@ export default function InternetBackupPage({
         key={deviceId}
         devices={devices}
         role={role}
-        simple={simple}
         onAddRouter={onAddRouter}
         focus="internet-backup"
         initialDeviceId={deviceId}

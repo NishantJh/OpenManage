@@ -10,13 +10,11 @@ import { apiJSON } from "../api";
 export default function PortForwardingPage({
   devices,
   role,
-  simple = true,
   onAddRouter,
   onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
-  simple?: boolean;
   onAddRouter?: () => void;
   onRefreshDevices?: () => Promise<void>;
 }) {
@@ -117,17 +115,16 @@ export default function PortForwardingPage({
           />
         </div>
       )}
-      {!simple && (
+      {
         <Callout tone="info">
           Forwards use the firewall zones this router defines. Ports 22, 80, 443 and the OpenManage
           port ask for an extra confirmation.
         </Callout>
-      )}
+      }
       <DeviceSettings
         key={deviceId}
         devices={devices}
         role={role}
-        simple={simple}
         onAddRouter={onAddRouter}
         focus="port-forwarding"
         initialDeviceId={deviceId}

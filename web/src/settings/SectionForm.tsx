@@ -10,6 +10,7 @@ import {
   validateSectionDraft,
   validateSectionOption,
 } from "./sectionUtils";
+import { usePlain } from "../useUIPrefs";
 
 function optionChoices(
   opt: CatalogOption,
@@ -41,7 +42,6 @@ function optionChoices(
 export default function SectionForm({
   section,
   settings,
-  simple = false,
   submitLabel,
   initialValues,
   onSubmit,
@@ -49,12 +49,12 @@ export default function SectionForm({
 }: {
   section: CatalogSection;
   settings: DeviceSettings | null;
-  simple?: boolean;
   submitLabel: string;
   initialValues?: Record<string, string>;
   onSubmit: (values: Record<string, string>, name?: string) => void;
   onCancel: () => void;
 }) {
+  const plain = usePlain();
   const [values, setValues] = useState<Record<string, string>>(() => {
     const base = initialSectionValues(section);
     // Editing: an unset choice-from-list option (a rule with no zone) means "any", not the
@@ -130,7 +130,7 @@ export default function SectionForm({
         label={opt.label}
         help={help}
         technical={`${section.package}.${section.type}.${opt.name}`}
-        showTechnical={!simple || isFine(opt)}
+        showTechnical={!plain || isFine(opt)}
         state={err ? "edited" : undefined}
         render={({ controlId, describedBy }) =>
           isDropdown ? (

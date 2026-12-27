@@ -2,7 +2,7 @@
 
 The rules, shell, page map, kit, motion, guards and review process for the web UI (`web/`), v3 design. Feature status is in [design/](design/). Mockups: [../mockups/ui-v3/README.md](../mockups/ui-v3/README.md) (PNG is the approved look, `html/` is the source).
 
-Run the app with demo data: `cd web && VITE_DEMO=1 npm run dev`. The demo starts in Simple mode. Query flags: `?expert`, `?stress` (5 access points, long names), `?empty` (every empty state).
+Run the app with demo data: `cd web && VITE_DEMO=1 npm run dev`. Query flags: `?expert` (Always open Fine-tune on), `?stress` (5 access points, long names), `?empty` (every empty state).
 
 ## Principles
 
@@ -88,11 +88,11 @@ Rules:
 
 Regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). H0 and H2-H5 built; H1 and H6 open.
 
-**Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
+**Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Everyone can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
 
 **Phone (760 px and under).** Bottom bar: Home, Devices, Wi-Fi, Map, More. More opens a `BottomSheet` with the other sections. Tables become cards. Targets are 44 px (24 px or more with a mouse); under 375 px wide the top bar buttons are 34 px wide.
 
-**Top bar.** Search (opens the palette), `ModeSwitch` (Simple | Expert), theme toggle, bell (red when Needs you is above 0), account menu.
+**Top bar.** Search (opens the palette), theme toggle, bell (red when Needs you is above 0), account menu.
 
 **Placement rule.** A planned feature fits the built shell and kit. It gets a card, a tab, or a Settings row. It gets no new top-level item unless a decision below says so. A feature that acts on one device is a device-page tab or card. A feature that acts on the whole network is a sidebar page or a tab inside one.
 
@@ -113,7 +113,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
-| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. All three show as tabs in Simple and Expert (user-started custom installs) |
+| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. All three show as tabs (user-started custom installs) |
 | Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Diagnostics (`?tab=diagnostics`, device Tools) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
@@ -126,25 +126,25 @@ Routes that are not in the sidebar:
 
 Labels "Updates" and "Connections" are label changes only; URLs are unchanged.
 
-## Simple and Expert (was 2.1)
+## One interface (was 2.1)
 
-One switch in the top bar (`ModeSwitch`) stores the `simple_mode` preference (`PUT /api/preferences/ui`). New users start in Simple. Same pages, same tabs, same URLs, same safety. The switch will be removed (see Fine-tune below). Each page has three layers: 1 Verdict (one sentence and one button, both modes), 2 Details (on click in Simple, open in Expert), 3 Raw (behind "More" in Simple, on click in Expert).
+There is no Simple | Expert switch. Every user sees the same pages, tabs, URLs and safety. A page has three layers: 1 Verdict (one sentence and one button), 2 Details (on click), 3 Fine-tune (technical names, raw values and extra settings, closed by default). Preview, backup, the 60-second automatic undo, a typed device name before a flash, and a password before a restore stay on every page.
 
-Simple uses one guided card at a time, plain words, and cards with pictures. Expert shows the full list, tables, technical names in small mono text, and compact density. Expert removes explanation and clicks, never safety. Expert keeps preview, backup, the 60-second automatic undo, a typed device name before a flash, and a password before a restore.
+One personal setting, **Always open Fine-tune** (Settings > Appearance, stored as `fine_tune_open` through `PUT /api/preferences/ui`), opens every Fine-tune section and turns on technical wording: raw setting names, UCI paths, DFS and link details, and technical error text. `usePlain()` in `useUIPrefs.tsx` is the one read of it. It is true while the setting is off; use it for wording or the short guided version of a flow, never to hide a feature. A person who needs a feature must find it on the page without any setting.
 
 **Tabs.** Every tab and device settings page shows in both modes. A feature that is not set up carries an **Off** label (Dual WAN, Dynamic DNS, IPv6, UPnP, VPN, Wi-Fi users). The label comes from stored router settings (`components/hubs/offFeatures.ts`). When a fact is unknown there is no label.
 
-**Fine-tune.** Settings pages and add or edit forms keep extra settings in one closed section, the `FineTune` kit part. It names what is inside and how many values are set (in a form, how many differ from the default). It opens by itself for an unsaved edit, an error or a search, and starts open in Expert mode. A page with nothing else to show has no Fine-tune section. Cards (Roaming, Dual WAN, Internet health, Home, Smart queue, VLAN plan, Faster routing, AP speed test) show the same content in both modes, with one plain name each; technical names and extra detail are in their Fine-tune. What goes there: `settingscatalog/levels.go`, mirrored for the demo in `web/src/settings/fineTune.json`.
+**Fine-tune.** Settings pages and add or edit forms keep extra settings in one closed section, the `FineTune` kit part. It names what is inside and how many values are set (in a form, how many differ from the default). It opens by itself for an unsaved edit, an error or a search, and starts open when Always open Fine-tune is on. A page with nothing else to show has no Fine-tune section. Cards (Roaming, Dual WAN, Internet health, Home, Smart queue, VLAN plan, Faster routing, AP speed test) show one view with one plain name each; technical names and extra detail are in their Fine-tune. What goes there: `settingscatalog/levels.go`, mirrored for the demo in `web/src/settings/fineTune.json`.
 
 ## Shortcuts and palette (was 2.2)
 
-Keys (`web/src/shortcuts.ts`, same in both modes):
+Keys (`web/src/shortcuts.ts`, same for everyone):
 
 | Keys | Action |
 | --- | --- |
 | Ctrl/⌘ K, or `/` | Open the command palette and search |
 | `g` then `h d w i l m u s` | Go to Home, Devices, Wi-Fi & mesh, Internet, Local network (also `g a`), Map, Updates, Settings |
-| `[` | Fold or open the sidebar (Expert) |
+| `[` | Fold or open the sidebar |
 | `?` | Show the shortcut list |
 | `Esc` | Close what is open |
 
@@ -152,9 +152,9 @@ Single keys never fire while the user types in a field. Ctrl/⌘ K works everywh
 
 Palette groups: Go to (pages and tabs), Devices, Actions. Actions navigate, toggle the theme or mode, or open the normal preview of a change. The palette never applies a change.
 
-Not built yet: Clients and Settings-field results in the palette (needs the settings catalog), the `j k e r` list keys, and key hints on buttons in Simple.
+Not built yet: Clients and Settings-field results in the palette (needs the settings catalog), the `j k e r` list keys, and key hints on buttons.
 
-Workspace (UX14, built): Expert can pin pages and devices, reorder Home cards and choose table columns. Stored in `users.ui_prefs`; Simple keeps the defaults.
+Workspace (UX14, built): Everyone can pin pages and devices, reorder Home cards and choose table columns. Stored in `users.ui_prefs`.
 
 ## Colour meaning (was 3.1)
 
@@ -212,7 +212,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 
 ## Home and guided flows (was 4.1, 4.2)
 
-**Home.** Greeting and a count of items that need the user. One warm "Needs you" `GuidedCard` at a time in Simple. The hero keeps the network picture. Below it: **Needs you**, **Connected devices** (client type icon and maker badge), **Your devices**, **At a glance** tiles (online count, Wi-Fi clients by band with a quality word, data today, updates ready), **Internet health** (compact vertical bars, uptime, median delay, outages), **Internet speed**, **Do something**, and **Recent activity**. The usage chart stays on Home (decision 6). Wi-Fi quality poor adds one Needs you item that links to Wi-Fi. The "Needs you" Retry calls `GET /api/attention?refresh=1` and reports what happened. The next item comes from `components/attention/nextItem.ts`.
+**Home.** Greeting and a count of items that need the user. One warm "Needs you" `GuidedCard` at a time. The hero keeps the network picture. Below it: **Needs you**, **Connected devices** (client type icon and maker badge), **Your devices**, **At a glance** tiles (online count, Wi-Fi clients by band with a quality word, data today, updates ready), **Internet health** (compact vertical bars, uptime, median delay, outages), **Internet speed**, **Do something**, and **Recent activity**. The usage chart stays on Home (decision 6). Wi-Fi quality poor adds one Needs you item that links to Wi-Fi. The "Needs you" Retry calls `GET /api/attention?refresh=1` and reports what happened. The next item comes from `components/attention/nextItem.ts`.
 
 **Guided flows.** `FlowShell` gives full-screen steps with device art and a step checklist. It can also be embedded in a page. `CopyBlock`, `SubSteps` and `CheckButton` are presentation only. The flow logic lives with each flow (for example `web/src/components/setup/`). A flow's state is a union. Each flow's design lives in its feature design doc.
 
@@ -244,7 +244,7 @@ CI runs the layout guard, retry guard and control gate on every PR (`.github/wor
 - **Z-layers** (tokens in `theme.css`): coach 22, search and popover 40, modal 50, sheet 60, confirm 65 (above any open dialog), toast 70. Test: `confirmLayer.test.ts`.
 - **Layout guard** (`scripts/ui-layout-guard.mjs`, rules in `ui-layout-rules.mjs`, self test `node --test scripts/ui-layout-guard.test.mjs`). Walks every route and tab at 390 and 1440, both themes, stress and empty data. Every route needs an entry in `scripts/ui-mockup-map.json`. Baseline: `scripts/ui-layout-baseline.txt`, updated only with a reason. Rule (o) checks side-by-side controls share a top and height; rule (s) checks field labels in one row share a top and buttons or switches beside a field line up with its control.
 - **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls and font sizes that are not tokens against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
-- **Accessibility:** axe (WCAG 2.2 AA) on layout-guard routes, both themes, 390 and 1440, Simple and Expert. Fix serious and critical findings; never silence them.
+- **Accessibility:** axe (WCAG 2.2 AA) on layout-guard routes, both themes, 390 and 1440, Fine-tune closed and open. Fix serious and critical findings; never silence them.
 - **Dead CSS** (`node scripts/ui-dead-css.mjs`; documented helpers in `scripts/ui-dead-css.allow`). **Duplicate CSS** (`node scripts/ui-css-dupes.mjs`): do not merge a kept duplicate without a pixel and computed-style check.
 - **Passwords:** `TextInput type="password"` with the eye toggle. No raw password inputs. Say "device", not "router", unless the router role is meant.
 
@@ -252,7 +252,7 @@ CI runs the layout guard, retry guard and control gate on every PR (`.github/wor
 
 One slice = one thread = one PR. Slices share `theme.css`, `ui.css` and `nav.ts`, so run them one at a time. Do not start a slice without the owner assigning it. Ask the owner before merging any UI slice.
 
-A UI PR attaches side-by-side images under `designs/ui-v3/<slice>/` (mockup left, build right) at 1440 and 390 px, light and dark, Simple and Expert where they differ, normal and `?stress` data. Pages with no mockup (Usage, Connections, Roaming, Addresses, Updates, Guest Wi-Fi, Activity) show before | after, and the PR says so.
+A UI PR attaches side-by-side images under `designs/ui-v3/<slice>/` (mockup left, build right) at 1440 and 390 px, light and dark, Fine-tune closed and open where they differ, normal and `?stress` data. Pages with no mockup (Usage, Connections, Roaming, Addresses, Updates, Guest Wi-Fi, Activity) show before | after, and the PR says so.
 
 The PR body carries the element checklist, the layout guard result, a manual keyboard and screen-reader check for touched controls, and a "Differs from mockup" list. A non-empty list needs the owner's OK. Mockup sources and PNGs: `docs/mockups/ui-v3/`.
 
@@ -303,8 +303,8 @@ Decisions still in force (from the v3 plan):
 | # | Decision | Answer |
 | --- | --- | --- |
 | 1 | Sidebar labels "Updates" and "Connections"; URLs unchanged | Yes |
-| 2 | Simple/Expert switch in the top bar | Yes |
-| 3 | Single-key shortcuts in both modes | Yes |
+| 2 | One interface; the Simple/Expert switch is removed | Yes |
+| 3 | Single-key shortcuts | Yes |
 | 4 | Device pictures drawn by type, no per-model photos | Yes |
 | 5 | Guest Wi-Fi stays its own sidebar item | Yes |
 | 6 | Home keeps the usage chart next to the network picture | Yes |

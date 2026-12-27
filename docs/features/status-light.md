@@ -15,7 +15,7 @@ Open the device and find **Status light** on the Overview.
 
 A light with several colors uses colors (green, yellow, blue, red). A one-color light uses blinking instead. Breathing needs a device that supports it; otherwise the light is steady and the card says so.
 
-Expert mode also lets you pick which light, judge by the gateway only (for a device with no internet by design) and change each look. **Use the preset** goes back.
+You can also pick which light, judge by the gateway only (for a device with no internet by design) and change each look. **Use the preset** goes back.
 
 The light is set during automatic checks (Settings > Schedules). If they are off, the card offers to turn them on.
 

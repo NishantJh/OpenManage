@@ -3,6 +3,7 @@ import { GitCompareArrows } from "lucide-react";
 import { apiJSON } from "../api";
 import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
+import { usePlain } from "../useUIPrefs";
 import type { ConfigCheckProblem, DeviceChange, Role } from "../types";
 import { Button, Callout, Card, EmptyState, ListRow, StatusPill, timeAgo } from "./ui";
 
@@ -15,11 +16,11 @@ export function plainSummary(summary: string): string {
 }
 
 // groupRows collapses the per-key and per-radio copies of one change set. Rows from one read
-// share the device and time; Simple mode groups by the plain sentence.
-export function groupRows(changes: DeviceChange[], simple: boolean): DeviceChange[] {
+// share the device and time; the plain view groups by the plain sentence.
+export function groupRows(changes: DeviceChange[], plain: boolean): DeviceChange[] {
   const seen = new Set<string>();
   return changes.filter((c) => {
-    const key = c.device_id + "|" + c.at + "|" + (simple ? plainSummary(c.summary) : c.summary);
+    const key = c.device_id + "|" + c.at + "|" + (plain ? plainSummary(c.summary) : c.summary);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -33,13 +34,12 @@ export default function ChangesCard({
   deviceId,
   role,
   limit = 20,
-  simple = false,
 }: {
   deviceId?: string;
   role: Role;
   limit?: number;
-  simple?: boolean;
 }) {
+  const plain = usePlain();
   const { version } = useNetworkState();
   const [changes, setChanges] = useState<DeviceChange[] | null>(null);
   const [problems, setProblems] = useState<ConfigCheckProblem[]>([]);
@@ -84,7 +84,7 @@ export default function ChangesCard({
     }
   }
 
-  const rows = groupRows(changes ?? [], simple);
+  const rows = groupRows(changes ?? [], plain);
   const firstNew = new Set<string>();
   const keepRow = new Set<number>();
   for (const c of rows) {
@@ -131,7 +131,7 @@ export default function ChangesCard({
               title={
                 <span className="ui-cluster">
                   {c.outside && !c.reviewed && <StatusPill tone="warn">New</StatusPill>}
-                  <span>{simple ? plainSummary(c.summary) : c.summary}</span>
+                  <span>{plain ? plainSummary(c.summary) : c.summary}</span>
                 </span>
               }
               subtitle={

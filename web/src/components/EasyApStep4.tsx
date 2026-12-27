@@ -132,7 +132,6 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
 
 export default function EasyApStep4({
   plan,
-  simple,
   found,
   selectedMac,
   onSelectMac,
@@ -163,7 +162,6 @@ export default function EasyApStep4({
   onFinishAdopted,
 }: {
   plan: FirstContactPlan;
-  simple: boolean;
   found: FirstContactFoundDevice[];
   selectedMac: string;
   onSelectMac: (mac: string) => void;
@@ -212,7 +210,7 @@ export default function EasyApStep4({
           </Callout>
         )}
 
-        {!simple && (
+        {
           <div className="easy-keep-address">
             <h4>Keep this address</h4>
             <p className="muted">
@@ -221,7 +219,7 @@ export default function EasyApStep4({
             </p>
             <CopyBlock tabs={[{ key: "keep", label: "Keep this address", text: keepLine }]} />
           </div>
-        )}
+        }
 
         <div className="modal-actions">
           <Button variant="primary" onClick={onFinishAdopted}>
@@ -361,7 +359,7 @@ export default function EasyApStep4({
                 <code>{d.mac}</code>
               </dd>
             </div>
-            {!simple && d.host_key_fingerprint && (
+            {d.host_key_fingerprint && (
               <div>
                 <dt>Host key</dt>
                 <dd>
@@ -416,7 +414,7 @@ export default function EasyApStep4({
                   <span className="muted">
                     {foundDeviceName(d, plan)} · <code>{d.address}</code> · <code>{d.mac}</code>
                   </span>
-                  {!simple && d.host_key_fingerprint && (
+                  {d.host_key_fingerprint && (
                     <small className="muted">
                       <code>{d.host_key_fingerprint}</code>
                     </small>

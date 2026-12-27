@@ -60,7 +60,7 @@ Read [plan.md](plan.md) before you plan work. It holds the status of every featu
 ## UI
 
 - Changes under `web/` follow [docs/dev/ui.md](docs/dev/ui.md).
-- Every UI PR attaches side-by-side images (mockup left, build right) at 1440 and 390, light and dark, Simple and Expert. List every "Differs from mockup" item in the PR body.
+- Every UI PR attaches side-by-side images (mockup left, build right) at 1440 and 390, light and dark, Fine-tune closed and open where they differ. List every "Differs from mockup" item in the PR body.
 - The PR may merge automatically only when that list is empty and the layout guard passes.
 
 ## Review

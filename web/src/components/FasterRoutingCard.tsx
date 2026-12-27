@@ -29,14 +29,12 @@ import {
 export default function FasterRoutingCard({
   device,
   role,
-  simple = false,
   onAddRouter,
   onApplied,
   networkState: networkStateProp,
 }: {
   device: Device;
   role: string;
-  simple?: boolean;
   onAddRouter?: () => void;
   onApplied?: () => void;
   networkState?: NetworkState | null;
@@ -104,7 +102,6 @@ export default function FasterRoutingCard({
       <RouterRequiredCard
         action="apply_device_offload"
         role={toRole(role)}
-        simple={simple}
         onAddRouter={onAddRouter}
         className="offload-card"
       />

@@ -12,7 +12,8 @@ import { apiJSON } from "./api";
 import { setPlainErrors } from "./plainError";
 
 export type UIPrefs = {
-  simple_mode: boolean;
+  /** Open every Fine-tune section and show technical names and errors. */
+  fine_tune_open: boolean;
   pins: string[];
   home_order: string[];
   home_hidden: string[];
@@ -20,16 +21,17 @@ export type UIPrefs = {
 };
 
 const emptyPrefs: UIPrefs = {
-  simple_mode: false,
+  fine_tune_open: false,
   pins: [],
   home_order: [],
   home_hidden: [],
   table_cols: {},
 };
 
+// The old simple_mode value in a stored copy is ignored: there is one interface now.
 function normalize(prefs: Partial<UIPrefs> | null | undefined): UIPrefs {
   return {
-    simple_mode: Boolean(prefs?.simple_mode),
+    fine_tune_open: prefs?.fine_tune_open === true,
     pins: Array.isArray(prefs?.pins) ? prefs.pins : [],
     home_order: Array.isArray(prefs?.home_order) ? prefs.home_order : [],
     home_hidden: Array.isArray(prefs?.home_hidden) ? prefs.home_hidden : [],
@@ -49,7 +51,7 @@ export function useUIPrefs() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => setPlainErrors(prefs.simple_mode), [prefs.simple_mode]);
+  useEffect(() => setPlainErrors(!prefs.fine_tune_open), [prefs.fine_tune_open]);
 
   useEffect(() => {
     let alive = true;
@@ -98,9 +100,9 @@ export function useUIPrefs() {
     }
   }, []);
 
-  const setSimple = useCallback(
+  const setFineTuneOpen = useCallback(
     async (next: boolean) => {
-      await save({ simple_mode: next });
+      await save({ fine_tune_open: next });
     },
     [save],
   );
@@ -142,8 +144,7 @@ export function useUIPrefs() {
   return useMemo(
     () => ({
       prefs,
-      simple: prefs.simple_mode,
-      setSimple,
+      setFineTuneOpen,
       busy,
       error,
       togglePin,
@@ -154,7 +155,7 @@ export function useUIPrefs() {
     }),
     [
       prefs,
-      setSimple,
+      setFineTuneOpen,
       busy,
       error,
       togglePin,
@@ -188,4 +189,11 @@ export function useUIPrefsContext(): UIPrefsController {
 
 export function useOptionalUIPrefs(): UIPrefsController | null {
   return useContext(UIPrefsContext);
+}
+
+// True while a person has not asked for the technical view: pages then use plain names and the
+// short, guided version of a flow. "Always open Fine-tune" (Appearance) turns it off. Safe
+// outside the provider (tests, the sign-in screens): plain.
+export function usePlain(): boolean {
+  return useContext(UIPrefsContext)?.prefs.fine_tune_open !== true;
 }

@@ -33,6 +33,7 @@ import UsersSection from "./UsersSection";
 import StatusLogsCard from "./devices/StatusLogsCard";
 import UpdateCard from "./UpdateCard";
 import type { SettingsTab } from "./SettingsLink";
+import { useUIPrefsContext } from "../useUIPrefs";
 
 const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
   { key: "general", label: "General", icon: <SlidersHorizontal size={15} /> },
@@ -50,6 +51,7 @@ function tabFromURL(): SettingsTab {
 }
 
 function AppearanceCard() {
+  const ui = useUIPrefsContext();
   const [prefs, setPrefs] = useState(readAppearancePrefs);
   useEffect(() => {
     const sync = () => setPrefs(readAppearancePrefs());
@@ -97,17 +99,21 @@ function AppearanceCard() {
           }
           onChange={(on) => setPrefs(saveAppearancePrefs({ motion: on ? "reduce" : "standard" }))}
         />
-        <p className="field-help">
-          <b>{appearanceLabels.depthLabel}:</b> {appearanceLabels.depthNote}
-        </p>
+        <Toggle
+          label={appearanceLabels.fineTuneLabel}
+          checked={ui.prefs.fine_tune_open}
+          stateText={
+            (ui.prefs.fine_tune_open ? "On" : "Off") + " · " + appearanceLabels.fineTuneHelp
+          }
+          onChange={(on) => void ui.setFineTuneOpen(on)}
+        />
       </div>
     </Card>
   );
 }
 
 // One home for app-wide settings (F1): fleet time/NTP, schedules, notifications and
-// integrations. Simple/Expert depth is set from the top bar (ModeSwitch); this page only
-// lists the pages that stay Expert-only.
+// integrations.
 export default function AppSettings({
   username,
   role,

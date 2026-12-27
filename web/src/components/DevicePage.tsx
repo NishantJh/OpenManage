@@ -123,7 +123,6 @@ type Props = {
   healthBusy: boolean;
   healthDetail?: HealthDetail;
   attentionItems: AttentionItem[];
-  simple: boolean;
   onHealthCheck: (d: Device) => void;
   onEnroll: (d: Device) => void;
   onRemove: (d: Device) => void;
@@ -146,7 +145,6 @@ export default function DevicePage({
   healthBusy,
   healthDetail,
   attentionItems,
-  simple,
   onHealthCheck,
   onEnroll,
   onRemove,
@@ -580,7 +578,7 @@ export default function DevicePage({
                         },
                       ]
                     : []),
-                  ...(simple && canWrite && locateCaps?.locate_led
+                  ...(canWrite && locateCaps?.locate_led
                     ? [
                         {
                           label: locating ? "Stop blinking the light" : "Find this device",
@@ -717,9 +715,7 @@ export default function DevicePage({
                 {(role === "admin" || role === "operator") && (
                   <DevicePortsCard device={device} role={role} />
                 )}
-                {device.status !== "offline" && (
-                  <StatusLightCard deviceId={device.id} simple={simple} />
-                )}
+                {device.status !== "offline" && <StatusLightCard deviceId={device.id} />}
                 <Card
                   icon={<Users size={16} />}
                   tone="green"
@@ -890,7 +886,7 @@ export default function DevicePage({
                   meshView={effectiveMeshView}
                   onOpenFlow={() => setWifiLinkOpen(true)}
                 />
-                <ChangesCard deviceId={device.id} role={role} limit={4} simple={simple} />
+                <ChangesCard deviceId={device.id} role={role} limit={4} />
                 <ApSpeedCard role={role} device={device} devices={devices} />
                 {device.role === "router" && role === "admin" && (
                   <Card
@@ -933,7 +929,6 @@ export default function DevicePage({
                       <SetupPreview
                         device={device}
                         compact
-                        simple={simple}
                         meshView={effectiveMeshView}
                         onOpenWifiLink={() => setWifiLinkOpen(true)}
                       />
@@ -998,7 +993,6 @@ export default function DevicePage({
             <DeviceSettings
               devices={devices}
               role={role}
-              simple={simple}
               onAddRouter={onAddRouter}
               onRead={setSettingsRead}
             />
@@ -1031,13 +1025,12 @@ export default function DevicePage({
               role={role}
               singleDevice
               onChanged={onChanged}
-              simple={simple}
             />
             {role === "admin" && device.has_key && device.role === "router" && (
               <WpadAtAdd device={device} />
             )}
             {role === "admin" && device.has_key && device.role !== "router" && (
-              <WifiPackageUpgrade device={device} onChanged={onChanged} simple={simple} />
+              <WifiPackageUpgrade device={device} onChanged={onChanged} />
             )}
             <details className="table-card plan-details">
               <summary className="table-meta">
@@ -1088,7 +1081,6 @@ export default function DevicePage({
           label={detailClient.label}
           type={detailClient.type}
           vendor={detailClient.vendor}
-          simple={simple}
           initialTab="signal"
           onClose={() => setDetailClient(null)}
         />

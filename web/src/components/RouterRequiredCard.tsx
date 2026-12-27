@@ -8,6 +8,7 @@ import {
 } from "../networkMode";
 import type { Role, RouterCapabilityAction } from "../types";
 import { DeviceArt, GuidedCard } from "./ui";
+import { usePlain } from "../useUIPrefs";
 
 // Exported for pure unit verification of deduplicated Expert reasons (rule (k) layout guard).
 export function otherApOnlyReasons(
@@ -30,7 +31,6 @@ export default function RouterRequiredCard({
   title,
   reason,
   excludeReasonId,
-  simple = true,
   role,
   onAddRouter,
   secondary,
@@ -41,13 +41,13 @@ export default function RouterRequiredCard({
   title?: string;
   reason?: string;
   excludeReasonId?: string;
-  simple?: boolean;
   role?: Role;
   onAddRouter?: () => void;
   secondary?: { label: string; onClick: () => void };
   primaryVariant?: "primary" | "secondary";
   className?: string;
 }) {
+  const plain = usePlain();
   const [whyOpen, setWhyOpen] = useState(false);
   const cap = capabilityFor(action);
   const heading = title ?? cap.feature;
@@ -60,7 +60,7 @@ export default function RouterRequiredCard({
       : "Requires an enrolled router device running OpenWrt";
   const otherReasons = otherApOnlyReasons(action, bodyReason, excludeReasonId);
 
-  const extra = simple ? (
+  const extra = plain ? (
     whyOpen ? (
       <div className="ap-only-why">
         <p className="muted">
@@ -86,7 +86,7 @@ export default function RouterRequiredCard({
 
   const secondaryAction =
     secondary ??
-    (simple
+    (plain
       ? {
           label: whyOpen ? "Hide explanation" : "Why?",
           ariaExpanded: whyOpen,

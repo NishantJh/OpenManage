@@ -47,13 +47,11 @@ function readInternetTab(): InternetTab {
 export default function InternetHub({
   devices,
   role,
-  simple,
   onAddRouter,
   onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
-  simple: boolean;
   onAddRouter?: () => void;
   onRefreshDevices?: () => Promise<void>;
 }) {
@@ -116,7 +114,6 @@ export default function InternetHub({
                 key={`${router.id}:wan`}
                 devices={devices}
                 role={role}
-                simple={simple}
                 focus="wan"
                 initialDeviceId={router.id}
                 onAddRouter={onAddRouter}
@@ -126,7 +123,6 @@ export default function InternetHub({
               <InternetBackupPage
                 devices={devices}
                 role={role}
-                simple={simple}
                 onAddRouter={onAddRouter}
                 onRefreshDevices={onRefreshDevices}
               />
@@ -136,7 +132,6 @@ export default function InternetHub({
                 key={`${router.id}:sqm`}
                 devices={devices}
                 role={role}
-                simple={simple}
                 focus="sqm"
                 initialDeviceId={router.id}
                 onAddRouter={onAddRouter}
@@ -147,7 +142,6 @@ export default function InternetHub({
                 key={`${router.id}:ddns`}
                 devices={devices}
                 role={role}
-                simple={simple}
                 focus="ddns"
                 initialDeviceId={router.id}
                 onAddRouter={onAddRouter}
@@ -158,7 +152,6 @@ export default function InternetHub({
                 key={`${router.id}:ipv6`}
                 devices={devices}
                 role={role}
-                simple={simple}
                 focus="ipv6"
                 initialDeviceId={router.id}
                 onAddRouter={onAddRouter}
@@ -168,7 +161,7 @@ export default function InternetHub({
         )}
       </RouterHubShell>
       {/* Dual WAN says where it is in LuCI inside its own Fine-tune. */}
-      {tab !== "dual-wan" && <LuciFold simple={simple} luciPath={meta.luci} />}
+      {tab !== "dual-wan" && <LuciFold luciPath={meta.luci} />}
     </div>
   );
 }

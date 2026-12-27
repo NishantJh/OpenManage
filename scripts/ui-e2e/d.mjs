@@ -11,7 +11,7 @@ if (!code || !IP || !pw) { console.error("set OM_SETUP_CODE, DEV_ROUTER and OM_R
 const state = "ui-e2e-d-state.json";
 const overlay = page => page.locator(".ui-modal-overlay:visible, .ui-flow-overlay:visible, [role=dialog]:visible").first();
 const otext = async page => (await overlay(page).innerText().catch(() => "")).replace(/\n+/g, " | ");
-const expert = async page => { await page.goto(BASE + "/"); await page.locator('button:has-text("Expert")').first().click(); };
+const expert = async page => { await page.goto(BASE + "/"); await page.goto(BASE + "/preferences?tab=appearance"); await page.getByLabel("Always open Fine-tune").check().catch(() => {}); await page.goto(BASE + "/"); };
 const openDevice = async (page, name) => { await page.goto(BASE + "/devices"); await page.waitForTimeout(1500); await page.locator(`tr:has-text('${name}') >> text=Open`).last().click(); await page.waitForTimeout(1500); };
 const section = async (page, name) => { await page.getByRole("tab", { name: "Settings" }).click(); await page.waitForTimeout(1000); await page.getByText(name, { exact: true }).first().click(); await page.waitForTimeout(2500); };
 

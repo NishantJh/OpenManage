@@ -10,7 +10,6 @@ function view(props: Partial<Parameters<typeof DfsRulesCard>[0]> = {}) {
       deviceName: "Hall AP",
       country: "IN",
       fix: "available",
-      simple: true,
       ...props,
     }),
   );

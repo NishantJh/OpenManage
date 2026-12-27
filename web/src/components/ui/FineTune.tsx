@@ -5,7 +5,7 @@ import { useOptionalUIPrefs } from "../../useUIPrefs";
 import { Disclosure } from "./kit";
 
 // The one closed section for the settings most people leave alone. It names what is inside and
-// how many values are set, so nothing is hidden silently. Expert mode starts it open.
+// how many values are set, so nothing is hidden silently. The personal setting "Always open Fine-tune" starts it open.
 export function FineTune({
   items,
   count = 0,
@@ -21,7 +21,7 @@ export function FineTune({
   force?: boolean;
   children: ReactNode;
 }) {
-  const expert = useOptionalUIPrefs()?.simple === false;
+  const expert = useOptionalUIPrefs()?.prefs.fine_tune_open === true;
   const [picked, setPicked] = useState<boolean | null>(null);
   const open = force || (picked ?? expert);
   const names = [...new Set(items)];

@@ -30,7 +30,7 @@ import {
 // OB6 / OB6a: Guided "Link by Wi-Fi" card. Uses stored package/signal readiness,
 // verifies wpad-mesh-* matches via MeshWpadCard, enforces cable-in + reconnect opt-in,
 // applies WPA3 SAE mesh with a 5-minute rollback, and prompts to unplug after wireless peer proof.
-export default function LinkByWifiCard({ role, simple = false }: { role: Role; simple?: boolean }) {
+export default function LinkByWifiCard({ role }: { role: Role }) {
   const isAdmin = role === "admin";
   const [view, setView] = useState<MeshView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -209,10 +209,9 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
         </p>
       ) : (
         <div className="ui-stack">
-          {(!simple || !view.wpad.ready) && view.wpad.nodes.length > 0 && (
+          {!view.wpad.ready && view.wpad.nodes.length > 0 && (
             <MeshWpadCard
               view={view.wpad}
-              simple={simple}
               onUpgrade={async (id, target) => {
                 setError("");
                 const problem = await runWifiSwapJob(id, target).catch((e) =>
@@ -223,7 +222,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
               }}
             />
           )}
-          {simple && !view.wpad.ready && view.wpad.auto_swap && (
+          {!view.wpad.ready && view.wpad.auto_swap && (
             <AutoWpadSwap wpad={view.wpad} onChanged={() => void load()} />
           )}
 
@@ -247,7 +246,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                     checked={selectedIDs.includes(n.device_id)}
                     onChange={(on) => toggleNode(n.device_id, on)}
                     disabled={!isAdmin || busy}
-                    help={!simple ? meshNodeSummary(n) : undefined}
+                    help={meshNodeSummary(n)}
                   />
                   <StatusPill tone={meshNodeLinkState(n).tone}>
                     {meshNodeLinkState(n).label}
@@ -273,7 +272,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
             />
           </Field>
 
-          {!simple && (
+          {
             <div className="ui-grid-2">
               <Field
                 label="Backhaul band"
@@ -307,7 +306,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 />
               </Field>
             </div>
-          )}
+          }
 
           {isAdmin && (
             <>

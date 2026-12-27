@@ -21,6 +21,7 @@ import {
   Loading,
 } from "../ui";
 import { useLinkEvents } from "./useLinkEvents";
+import { usePlain } from "../../useUIPrefs";
 
 export type LinkDetailTarget = {
   deviceId: string;
@@ -46,24 +47,23 @@ function sourceBadge(link?: ConnectionLink): {
 
 export default function LinkDetailDrawer({
   target,
-  simple = false,
   canEdit = false,
   onFixLink,
   onClose,
 }: {
   target: LinkDetailTarget;
-  simple?: boolean;
   canEdit?: boolean;
   onFixLink?: () => void;
   onClose: () => void;
 }) {
+  const plain = usePlain();
   const phone = useMediaQuery(PHONE_QUERY);
   const { events, loading, error, reload } = useLinkEvents([
     target.deviceId,
     target.parentDeviceId ?? "",
   ]);
 
-  const d = describeLink(target.linkFact, simple);
+  const d = describeLink(target.linkFact, plain);
   const src = sourceBadge(target.connectionLink);
   const isWifiBackhaul = target.linkFact.medium === "wifi_backhaul";
   const samePort = (evPort: string, want?: string) =>
@@ -162,7 +162,7 @@ export default function LinkDetailDrawer({
           <dt>Hops from router</dt>
           <dd>{d.hopBadge || "Unknown"}</dd>
         </div>
-        {!simple && target.connectionLink && (
+        {target.connectionLink && (
           <div>
             <dt>Confidence</dt>
             <dd>{target.connectionLink.confidence}%</dd>

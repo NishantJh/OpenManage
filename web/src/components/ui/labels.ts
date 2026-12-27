@@ -79,8 +79,8 @@ export const appearanceLabels = {
   densityCompact: "Compact",
   motionLabel: "Reduce motion",
   motionHelp: "Use simple fades and stop pulsing lights.",
-  depthLabel: "Depth",
-  depthNote: "Switch between Simple and Expert in the top bar.",
+  fineTuneLabel: "Always open Fine-tune",
+  fineTuneHelp: "Open the extra settings on every card, with the OpenWrt names shown.",
 } as const;
 
 export function normalizeTheme(value: string | null | undefined): ThemeMode {
