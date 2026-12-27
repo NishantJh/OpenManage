@@ -72,6 +72,11 @@ func (a *app) installSettingsPackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "settings_package", deviceID, target.Name, "Installing packages")
+	if !tracked {
+		return
+	}
+	defer end()
 	releaseOp, claimed := a.claimOpsOrReply(w, r, "settings_package", deviceID)
 	if !claimed {
 		return

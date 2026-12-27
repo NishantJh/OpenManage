@@ -526,6 +526,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	}
 	dctx, cancel := context.WithTimeout(ctx, usteerDeviceTimeout)
 	defer cancel()
+	jobStep(ctx, deviceID, "Connecting")
 
 	target, err := a.loadDeviceTarget(dctx, deviceID)
 	if err != nil {
@@ -547,6 +548,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		a.saveUsteerDeviceSetup(ctx, setup)
 		return setup, errors.New(setup.Detail)
 	}
+	jobStep(ctx, deviceID, "Installing and setting up usteer and nrsyncd")
 	op := usteerSetupOperation(usteerConfigValues(set), steerOnly...)
 	res := session.runWriteFixed(op)
 	if res.Status != "ok" {
@@ -566,6 +568,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	// nrsyncd comes from the server, so it installs without the feed when its
 	// dependencies are already on the device.
 	if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
+		jobStep(ctx, deviceID, "Installing nrsyncd")
 		installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
 		if !installed && reason == "" {
 			installed, reason = installPinnedNrsyncd(dctx, session)
@@ -599,6 +602,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		})
 		return setup, nil
 	}
+	jobStep(ctx, deviceID, "Checking the result")
 	if setup.ConfigApplied {
 		// Read back the live export as OpenManage's own change so the outside-change check
 		// never flags /etc/config/usteer drift on the next status poll.
@@ -782,24 +786,44 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	var failed []string
 	var notes []string
+	progress := make([]jobDevice, len(targets))
+	for i, d := range targets {
+		progress[i] = jobDevice{ID: d.ID, Name: d.Name}
+	}
+	job, err := a.startLongJob(r.Context(), "usteer_setup", in.DeviceID, progress)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	defer job.finish()
 	for _, d := range targets {
-		setup, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set)
+		setup, err := a.setupOneUsteerDevice(withJobStep(r.Context(), job), d.ID, d.Name, ingestSourceManual, user.ID, set)
 		if setup.NoWifiRadios {
+			job.done(d.ID, "skipped", "No Wi-Fi radios.")
 			continue
 		}
 		if err != nil {
 			failed = append(failed, d.Name)
 			if !(setup.Status == "partial" && setup.UsteerInstalled && setup.UsteerRunning && setup.ConfigApplied) {
+				job.done(d.ID, "failed", setup.Detail)
 				continue
 			}
 		}
 		if in.ApplyWireless11k {
+			job.step(d.ID, "Turning on 802.11k/v")
 			note, err := a.apply11kWirelessOptIn(r.Context(), d.ID, user.ID)
 			if err != nil {
 				failed = append(failed, d.Name)
+				job.done(d.ID, "failed", "Could not turn on 802.11k/v: "+err.Error())
+				continue
 			} else if note != "" {
 				notes = append(notes, d.Name+": "+note)
 			}
+		}
+		if setup.Status == "ok" {
+			job.done(d.ID, "ok", "")
+		} else {
+			job.done(d.ID, "failed", setup.Detail)
 		}
 	}
 	if tx, err := a.db.Begin(r.Context()); err == nil {

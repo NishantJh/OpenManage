@@ -23,6 +23,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
    Each package installs on its own, after one feed refresh, so one missing package no longer blocks the others. The package list refresh stops after 60 seconds. A failed install names the reason (no feed, no space, would upgrade other packages), and a timeout names the step it stopped at.
    If only `nrsyncd` is missing and `umdns` and `iwinfo` are installed, the device does not use its package feed: OpenManage sends `nrsyncd`.
    **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
+   While it applies, each access point shows its step, result and time taken, with the usual time once OpenManage has three earlier runs. You can leave the page and come back. Mesh links, guest networks, speed tests, backups and package installs show the same view.
 
 ## Networks that must not roam
 

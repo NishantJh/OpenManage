@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import type { ApSpeedResult, ApSpeedState, Device, Role } from "../../types";
@@ -133,6 +134,7 @@ export default function ApSpeedCard({
               Cancel
             </Button>
           </div>
+          <LongJobProgress kind="ap_speed_install" target={installTarget.id} active={busy} />
         </div>
       ) : (
         <div className="ap-speed-form">
@@ -161,6 +163,7 @@ export default function ApSpeedCard({
             </Button>
           </div>
           {!state.installed && <p className="muted">{AP_SPEED_COPY.firstTime}</p>}
+          <LongJobProgress kind="ap_speed" target={device.id} active={busy} />
         </div>
       )}
 

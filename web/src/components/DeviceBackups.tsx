@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
 import { Download, HardDriveDownload, RotateCcw, Trash2 } from "lucide-react";
@@ -236,6 +237,7 @@ export default function DeviceBackups({
           )}
         </div>
       </div>
+      {deviceId && <LongJobProgress kind="backup" target={deviceId} active={busy} />}
       {error && (
         <Callout tone="error" className="backup-message">
           {error}

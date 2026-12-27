@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useEffect, useState } from "react";
 import { Radar, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
@@ -483,6 +484,8 @@ export default function LinkByWifiCard({ role }: { role: Role }) {
           )}
         </div>
       )}
+      <LongJobProgress kind="mesh_apply" active={busyAction === "apply"} onSettled={load} />
+      <LongJobProgress kind="mesh_undo" active={busyAction === "undo"} onSettled={load} />
     </Card>
   );
 }

@@ -692,13 +692,29 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		a.applyNetworkMeshNoCable(w, r, req, names, user.ID, band, ch, meshID, passphrase, generatedPassphrase)
 		return
 	}
+	progress := make([]jobDevice, len(req.DeviceIDs))
+	for i, id := range req.DeviceIDs {
+		progress[i] = jobDevice{ID: id, Name: names[id]}
+	}
+	job, err := a.startLongJob(r.Context(), "mesh_apply", "", progress)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	defer job.finish()
 	results := make([]meshApplyNodeResult, 0, len(req.DeviceIDs))
 	var applied []meshNodeUndo
 	allOK := true
 	allUnplugReady := true
 	for _, id := range req.DeviceIDs {
+		job.step(id, "Setting up the mesh link")
 		nodeRes, undo := a.applyMeshSAEOneDevice(r.Context(), id, names[id], user.ID, band, ch, meshID, passphrase)
 		results = append(results, nodeRes)
+		if nodeRes.Status == "applied" {
+			job.done(id, "ok", "")
+		} else {
+			job.done(id, "failed", nodeRes.Detail)
+		}
 		if nodeRes.Status != "applied" {
 			allOK = false
 			allUnplugReady = false
@@ -729,8 +745,10 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
+			job.step(id, "Putting the old setting back")
 			undoStatus, detail := a.undoMeshSAEOneDevice(context.WithoutCancel(r.Context()), undo, user.ID)
 			markMeshNodesRolledBack(results, []string{id}, undoStatus, detail)
+			job.done(id, "skipped", "Rolled back: "+detail)
 			if undoStatus == "applied" {
 				a.markMeshUndone(context.WithoutCancel(r.Context()), id)
 			}

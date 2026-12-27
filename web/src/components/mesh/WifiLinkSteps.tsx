@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useId, useState } from "react";
 import type { RefObject } from "react";
 import {
@@ -448,6 +449,9 @@ export function WifiLinkStep3({
                 ? "Wired setup restored"
                 : "Applying Wi-Fi link"}
       </h3>
+      {(state.phase === "applying" || state.phase === "restored") && (
+        <LongJobProgress kind="mesh_apply" active={state.phase === "applying"} />
+      )}
 
       {state.phase === "applying" && (
         <Callout tone="info" title="Setting up the link">

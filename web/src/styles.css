@@ -8713,3 +8713,56 @@ progress.easy-spinner:indeterminate {
   gap: 4px;
   justify-items: start;
 }
+
+/* Long actions: one row per device with its step, time and result (components/LongJob.tsx). */
+.long-job {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+}
+.long-job p {
+  margin: 0;
+}
+.long-job-head {
+  font-weight: 600;
+}
+.long-job ul {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.long-job li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 0;
+}
+.long-job-mark {
+  width: 16px;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+.long-job-ok .long-job-mark {
+  color: var(--ok-ink);
+}
+.long-job-failed .long-job-mark {
+  color: var(--bad-ink);
+}
+.long-job-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.long-job-text small {
+  display: block;
+}
+.long-job-slow {
+  color: var(--warn-ink);
+}
+.long-job-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

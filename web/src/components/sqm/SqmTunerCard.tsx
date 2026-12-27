@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { Gauge, RefreshCw } from "lucide-react";
 import type { Device, Role, SqmTunerState } from "../../types";
 import { Button, Callout, Card, Skeleton, StatusPill, shortTime } from "../ui";
@@ -207,6 +208,11 @@ export default function SqmTunerCard({
                     <span className="muted small">Last test {shortTime(lastTest.tested_at)}</span>
                   )}
                 </div>
+                <LongJobProgress
+                  kind="sqm_tuner"
+                  target={device.id}
+                  active={tuner.busyKind === "run"}
+                />
               </div>
             </div>
             <div className="sqm-tuner-step">

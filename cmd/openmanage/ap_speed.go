@@ -344,6 +344,11 @@ func (a *app) installAPSpeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer releaseOp()
+	w, r, end, tracked := a.trackDevice(w, r, "ap_speed_install", deviceID, target.Name, "Installing the test tool")
+	if !tracked {
+		return
+	}
+	defer end()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)
@@ -423,6 +428,11 @@ func (a *app) runAPSpeed(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "the other device has no private address")
 		return
 	}
+	w, r, end, tracked := a.trackDevice(w, r, "ap_speed", clientID, ct.Name, "Testing the link")
+	if !tracked {
+		return
+	}
+	defer end()
 	if !apSpeedClaim(clientID, peerID) {
 		writeError(w, http.StatusConflict, "a speed test is already running on one of these devices")
 		return
