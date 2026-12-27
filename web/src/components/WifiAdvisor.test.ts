@@ -58,7 +58,8 @@ describe("a finding's Review", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     const box = await screen.findByRole("checkbox", { name: /Lower the transmit power on AP1/ });
-    expect((box as HTMLInputElement).checked).toBe(true);
+    // The panel ticks its items in an effect, one render after the box appears.
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
     expect(box.closest(".advisor-row")).not.toBeNull();
     expect(screen.queryByText("Change the channel on AP3")).toBeNull();
     expect(screen.queryByText(/your choice/)).toBeNull();
