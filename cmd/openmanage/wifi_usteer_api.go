@@ -19,7 +19,7 @@ import (
 
 // usteer + 802.11k neighbour sharing HTTP handlers, store persistence, and daily auto-tune scheduler.
 
-const usteerDeviceTimeout = 120 * time.Second
+const usteerDeviceTimeout = 300 * time.Second
 
 func (a *app) loadUsteerSettings(ctx context.Context) (usteerSettings, error) {
 	s := defaultUsteerSettings()
