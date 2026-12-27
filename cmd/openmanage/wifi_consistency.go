@@ -216,7 +216,8 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 	if len(pass) > 1 {
 		add("problem", "passphrase_differs", "The passphrase is not the same on every radio. Clients that know one will fail on another.")
 	}
-	if len(off) > 0 {
+	// Off on every radio is uniform; only a mix is worth a note.
+	if len(off) > 0 && len(off) < len(members) {
 		add("note", "disabled", "Turned off on "+join(off)+".")
 	}
 	if len(r[true]) > 0 && len(r[false]) > 0 {

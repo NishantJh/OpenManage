@@ -42,6 +42,7 @@ type ItemView struct {
 	Notice     string      `json:"notice"`
 	DeviceName string      `json:"device_name"`
 	SSID       string      `json:"ssid,omitempty"`
+	DeviceID   string      `json:"device_id,omitempty"`
 	Changes    []RadioItem `json:"changes"`
 	Risk       string      `json:"risk"`
 	Selected   bool        `json:"selected"`

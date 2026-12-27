@@ -351,6 +351,54 @@ func usteerSSIDListCommands(steerOnly []string) string {
 	return b.String()
 }
 
+// nrsyncdRestartScript restarts nrsyncd without hanging on it. Its init script waits up to
+// 5 minutes until there is one hostapd object per enabled AP network, then gives up. When the
+// counts differ (a network on a switched-off radio, or one hostapd refused), the restart is left
+// running on the device and the counts are reported instead.
+const nrsyncdRestartScript = "  want=0\n" +
+	"  wst=$(ubus -t 3 call network.wireless status 2>/dev/null)\n" +
+	"  for s in $(uci -X -q show wireless | sed -n \"s/^wireless\\.\\([^.=]*\\)=wifi-iface$/\\1/p\"); do\n" +
+	"    [ \"$(uci -q get \"wireless.$s.mode\")\" = ap ] && [ \"$(uci -q get \"wireless.$s.disabled\")\" != 1 ] || continue\n" +
+	"    want=$((want+1))\n" +
+	"    [ -n \"$wst\" ] || continue\n" +
+	"    ifn=$(echo \"$wst\" | jsonfilter -e \"@[*].interfaces[@.section=\\\"$s\\\"].ifname\" 2>/dev/null)\n" +
+	"    [ -n \"$ifn\" ] && [ -n \"$(ubus -t 3 list \"hostapd.$ifn\" 2>/dev/null)\" ] && continue\n" +
+	"    off=\"\"; [ \"$(uci -q get \"wireless.$(uci -q get \"wireless.$s.device\").disabled\")\" = 1 ] && off=\" (its radio is off)\"\n" +
+	"    echo \"NRSYNCD_OFF:$(uci -q get \"wireless.$s.ssid\")$off\"\n" +
+	"  done\n" +
+	"  up=$(ubus -t 3 list \"hostapd.*\" 2>/dev/null | wc -l)\n" +
+	"  if [ $up -eq $want ]; then\n" +
+	"    om_t " + feedUpdateSeconds + " /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
+	"  else\n" +
+	"    echo NRSYNCD_WAIT:$up:$want\n" +
+	"    ( /etc/init.d/nrsyncd restart >/dev/null 2>&1 </dev/null & )\n" +
+	"  fi\n"
+
+// nrsyncdWaitWords explains a nrsyncd that cannot start yet, or "" when nothing is missing.
+func nrsyncdWaitWords(out string) string {
+	var up, want string
+	var off []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if v, ok := strings.CutPrefix(line, "NRSYNCD_WAIT:"); ok {
+			up, want, _ = strings.Cut(v, ":")
+		}
+		if v, ok := strings.CutPrefix(line, "NRSYNCD_OFF:"); ok {
+			off = append(off, v)
+		}
+	}
+	if up == "" {
+		return ""
+	}
+	msg := "nrsyncd only starts when every enabled Wi-Fi network is broadcasting (enabled: " + want + ", broadcasting: " + up + ")."
+	if len(off) > 0 {
+		msg += " Not broadcasting: " + strings.Join(off, ", ") + ". Fix it or turn it off, then retry. A 5 GHz radio on a DFS channel is silent for 1 to 10 minutes while it checks for radar; refresh after that."
+	} else {
+		msg += " Fix or turn off the network that is not broadcasting, then retry. A 5 GHz radio on a DFS channel is silent for 1 to 10 minutes while it checks for radar; refresh after that."
+	}
+	return msg
+}
+
 // usteerSetupOperation installs usteer + nrsyncd (if missing), writes validated /etc/config/usteer
 // options, enables/restarts both services when present, and reports structured key=value status.
 // All interpolated keys and values are strictly validated integers or fixed literals.
@@ -422,7 +470,7 @@ func usteerSetupOperation(vals map[string]string, steerOnly ...string) operation
 		"if [ -f /etc/init.d/nrsyncd ]; then\n" +
 		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
 		"  echo STEP:restart:nrsyncd\n" +
-		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
+		nrsyncdRestartScript +
 		"fi\n" +
 		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
 		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
@@ -543,6 +591,9 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			missing = append(missing, "UCI config")
 		}
 		res.Detail = "Incomplete setup: " + strings.Join(missing, ", ") + " not ready." + errSuffix
+		if wait := nrsyncdWaitWords(out); wait != "" && !res.NrsyncdRunning {
+			res.Detail += " " + wait
+		}
 	default:
 		res.Status = "failed"
 		res.Detail = "Could not install or start usteer and nrsyncd on this device." + errSuffix

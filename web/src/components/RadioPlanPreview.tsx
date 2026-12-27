@@ -15,7 +15,7 @@ import {
 
 // Read-only preview of the exact channel and power changes "Make my Wi-Fi better" would make.
 // It never applies anything; applying stays in the optimize panel, with a backup and undo.
-export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: () => void }) {
+export default function RadioPlanPreview() {
   const [plan, setPlan] = useState<AdvisorRadioPlan | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
@@ -125,14 +125,10 @@ export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: (
               />
             )}
             {!empty && (
-              <>
-                <p className="muted">
-                  To make these changes with a backup and undo, use Make my Wi-Fi better.
-                </p>
-                <div>
-                  <Button onClick={onOpenOptimize}>Open Make my Wi-Fi better</Button>
-                </div>
-              </>
+              <p className="muted">
+                To make these changes with a backup and undo, open the finding above, or use Change
+                several at once.
+              </p>
             )}
           </>
         )}

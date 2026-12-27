@@ -633,9 +633,14 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 			return "offline", "SSH port unreachable", deviceInventory{}, configCheck{}
 		}
 	}
+	if signInRefused(err) {
+		// The device answered but refused the sign-in (reset, key removed, new host key). That
+		// is not an outage, and it is not a healthy device either.
+		return "degraded", monitorSignInFailed, deviceInventory{}, configCheck{}
+	}
 	if err != nil {
-		// Do not label authentication or host-key verification failures as device outages.
-		return "error", "SSH authentication or pinned host-key verification failed", deviceInventory{}, configCheck{}
+		// A dropped or slow handshake proves nothing either way: keep the last status.
+		return "error", "SSH handshake did not finish", deviceInventory{}, configCheck{}
 	}
 	defer session.Close()
 
@@ -680,11 +685,18 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 }
 
 const (
-	monitorHeldPrefix = "held: "
-	monitorRetryDelay = 4 * time.Second
+	monitorHeldPrefix   = "held: "
+	monitorSignInFailed = "SSH authentication or pinned host-key verification failed"
+	monitorRetryDelay   = 4 * time.Second
 	// monitorAlertMisses is how many checks in a row must be bad before an alert goes out.
 	monitorAlertMisses = 2
 )
+
+// signInRefused reports that the device itself turned the stored identity down.
+func signInRefused(err error) bool {
+	return err != nil && (errors.Is(err, errHostKeyMismatch) || errors.Is(err, errKeyNotUsed) ||
+		strings.Contains(err.Error(), "unable to authenticate"))
+}
 
 func monitorStatusBad(s string) bool { return s == "offline" || s == "degraded" }
 

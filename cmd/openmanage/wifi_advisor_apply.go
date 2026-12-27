@@ -84,12 +84,12 @@ func (a *app) wifiAdvisorRadioPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep := analyzeAdvisor(in, now)
-	writeJSON(w, http.StatusOK, buildAdvisorRadioPlan(rep, in.Devices, roles, now))
+	writeJSON(w, http.StatusOK, buildAdvisorRadioPlan(rep, in.Devices, roles, now, in.RoamingExcluded))
 }
 
 // buildAdvisorRadioPlan turns the setting suggestions into one batch per device. It never
 // writes anything; the caller stores the batches at apply time through the normal engine.
-func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map[string]string, now time.Time) advisorRadioPlan {
+func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map[string]string, now time.Time, excluded ...map[string]bool) advisorRadioPlan {
 	plan := advisorRadioPlan{GeneratedAt: now, Batches: []advisorRadioBatch{}, Skipped: []advisorRadioSkip{},
 		Physical: []string{}, Notes: []string{}}
 	cfgByID := map[string]uciConfig{}
@@ -130,7 +130,15 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		plan.Skipped = append(plan.Skipped, advisorRadioSkip{DeviceName: device, Item: item, Reason: reason})
 	}
 
-	// Transmit power: the weak AP for a sticky client, and one of the two overlapping/bouncing APs.
+	// fixes collects, per finding, the changes its card offers. rep.Suggestions shares its
+	// array with the caller, so the cards get them.
+	for i := range rep.Suggestions {
+		if rep.Suggestions[i].Kind == "setting" {
+			rep.Suggestions[i].Fix = &advisorFix{Items: []advisorFixItem{}}
+		}
+	}
+	// Transmit power: the weak AP for a sticky client, and one of the two overlapping/bouncing
+	// APs. An AP that another finding needs to stay loud is never lowered.
 	hasFixedPowerAboveMin := func(devID string) bool {
 		cfg := cfgByID[devID]
 		if cfg == nil {
@@ -147,23 +155,73 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		}
 		return false
 	}
-	powerTargets := map[string]bool{}
+	keepLoud := map[string]string{}
 	for _, s := range rep.Suggestions {
 		switch s.Code {
 		case "sticky_clients":
-			if len(s.DeviceIDs) > 0 {
-				powerTargets[s.DeviceIDs[0]] = true
+			for _, id := range s.StrongerIDs {
+				keepLoud[id] = "devices need to move to it (see \u201c" + s.Title + "\u201d)"
 			}
-		case "ap_overlap", "ping_pong":
-			if len(s.DeviceIDs) > 0 {
-				// Prefer an AP in the pair that actually has a lowerable fixed txpower; fall back
-				// to the first sorted device ID so the skip reason is still reported.
-				chosen := s.DeviceIDs[0]
-				if !hasFixedPowerAboveMin(chosen) && len(s.DeviceIDs) > 1 && hasFixedPowerAboveMin(s.DeviceIDs[1]) {
-					chosen = s.DeviceIDs[1]
+		case "weak_coverage":
+			for _, id := range s.DeviceIDs {
+				if keepLoud[id] == "" {
+					keepLoud[id] = "the signal around it is already weak (see \u201c" + s.Title + "\u201d)"
 				}
-				powerTargets[chosen] = true
 			}
+		}
+	}
+	leftAlone := func(id string) string {
+		name := nameByID[id]
+		if name == "" {
+			name = "That access point"
+		}
+		return name + " is not turned down because " + keepLoud[id] + "."
+	}
+	powerTargets := map[string]bool{}
+	powerFor := map[int]string{}
+	blocked := map[int]string{}
+	// Clinging findings first, so a bouncing pair reuses their target.
+	for _, code := range []string{"sticky_clients", "ap_overlap", "ping_pong"} {
+		for i, s := range rep.Suggestions {
+			if s.Code != code || len(s.DeviceIDs) == 0 {
+				continue
+			}
+			ids := s.DeviceIDs
+			if code == "sticky_clients" {
+				ids = ids[:1]
+			}
+			free := []string{}
+			why := []string{}
+			for _, id := range ids {
+				if keepLoud[id] == "" {
+					free = append(free, id)
+				} else {
+					why = append(why, leftAlone(id))
+				}
+			}
+			if len(free) == 0 {
+				if s.Fix != nil {
+					s.Fix.Why = strings.Join(why, " ")
+				}
+				continue
+			}
+			// Prefer an AP already being lowered, then one with a lowerable fixed power.
+			chosen := free[0]
+			for _, id := range free {
+				if hasFixedPowerAboveMin(id) {
+					chosen = id
+					break
+				}
+			}
+			for _, id := range free {
+				if powerTargets[id] {
+					chosen = id
+					break
+				}
+			}
+			powerTargets[chosen] = true
+			powerFor[i] = chosen
+			blocked[i] = strings.Join(why, " ")
 		}
 	}
 	for _, id := range advisorKeys(powerTargets) {
@@ -203,6 +261,11 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		}
 	}
 
+	fixes := func(f *advisorFix, kind, id string) {
+		if f != nil {
+			f.Items = append(f.Items, advisorFixItem{Kind: kind, DeviceID: id})
+		}
+	}
 	// Channels: move the later AP of a clashing pair when a whole free channel exists.
 	fleet := advisorFleetRadios(cfgByID)
 	updateFleet := func(id, radio, band string, target int) {
@@ -230,6 +293,17 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 			continue
 		}
 		pair := *s.RadioPair
+		// A clash that an earlier change already solves offers that same change.
+		solved := ""
+		for _, r := range []advisorRadio{pair.B, pair.A} {
+			if cfg := cfgByID[r.DeviceID]; cfg != nil && solved == "" && plannedChannel[r.DeviceID+"\x00"+advisorRadioSection(cfg, r)] {
+				solved = r.DeviceID
+			}
+		}
+		if solved != "" {
+			fixes(s.Fix, "channel", solved)
+			continue
+		}
 		id, radio, target, why := advisorChannelTarget(pair.B, cfgByID, fleet, plannedChannel)
 		if target == 0 {
 			id, radio, target, why = advisorChannelTarget(pair.A, cfgByID, fleet, plannedChannel)
@@ -240,6 +314,9 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 				deviceName = s.Devices[0]
 			}
 			skip(deviceName, "Channel ("+bandName(pair.B.Band)+")", why)
+			if s.Fix != nil {
+				s.Fix.Why = why
+			}
 			continue
 		}
 		cfg := cfgByID[id]
@@ -251,6 +328,7 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		add(id, "wireless."+radio+".channel", "Channel ("+radio+", "+bandName(pair.B.Band)+")", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
 		plannedChannel[id+"\x00"+radio] = true
 		updateFleet(id, radio, pair.B.Band, target)
+		fixes(s.Fix, "channel", id)
 	}
 
 	// DFS radar hits: move a 5 GHz radio with repeated hits off DFS onto a free non-DFS channel.
@@ -281,6 +359,7 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		}
 		if cfg := cfgByID[s.RadarRadio.DeviceID]; cfg != nil {
 			if radio := advisorRadioSection(cfg, *s.RadarRadio); radio != "" && plannedChannel[s.RadarRadio.DeviceID+"\x00"+radio] {
+				fixes(s.Fix, "channel", s.RadarRadio.DeviceID)
 				continue
 			}
 		}
@@ -290,6 +369,9 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 			if !skippedRadar[skipKey] {
 				skippedRadar[skipKey] = true
 				skip(deviceName, "Channel (5 GHz)", why)
+			}
+			if s.Fix != nil {
+				s.Fix.Why = why
 			}
 			continue
 		}
@@ -306,6 +388,42 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		add(id, "wireless."+radio+".channel", "Channel ("+radio+", 5 GHz)", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
 		plannedChannel[id+"\x00"+radio] = true
 		updateFleet(id, radio, "5g", target)
+		fixes(s.Fix, "channel", id)
+	}
+
+	// Each card gets its own power change and the roaming options its access points miss.
+	for i, s := range rep.Suggestions {
+		if s.Fix == nil {
+			continue
+		}
+		if s.Code == "sticky_clients" || s.Code == "ap_overlap" || s.Code == "ping_pong" {
+			for _, ssid := range advisor.GapSSIDs(advisorInput{Devices: devices, RoamingExcluded: first(excluded)}, append(append([]string{}, s.DeviceIDs...), s.StrongerIDs...)) {
+				s.Fix.Items = append(s.Fix.Items, advisorFixItem{Kind: "roaming", SSID: ssid})
+			}
+		}
+		if id, ok := powerFor[i]; ok {
+			power := []string{}
+			if b := batches[id]; b != nil {
+				for _, it := range b.Items {
+					if strings.HasSuffix(it.Setting, ".txpower") {
+						power = append(power, strings.Split(it.Setting, ".")[1]+" "+it.OldValue+" \u2192 "+it.NewValue)
+					}
+				}
+			}
+			name := nameByID[id]
+			if len(power) > 0 {
+				fixes(s.Fix, "power", id)
+				rep.Suggestions[i].Setting = "Turn down " + name + " by 3 dB (" + strings.Join(power, ", ") + " dBm)."
+			} else {
+				rep.Suggestions[i].Setting = ""
+				s.Fix.Why = name + " chooses its transmit power by itself, or is already at the lowest safe value. To turn it down, set a fixed power on " + name + "\u2019s device page."
+				if blocked[i] != "" {
+					s.Fix.Why += " " + blocked[i]
+				}
+			}
+		} else if s.Code == "sticky_clients" || s.Code == "ap_overlap" || s.Code == "ping_pong" {
+			rep.Suggestions[i].Setting = ""
+		}
 	}
 
 	// Batch engine limits, and router last so its Wi-Fi (if any) is changed after the APs.
@@ -342,6 +460,13 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		plan.Notes = append(plan.Notes, "No transmit-power or channel change is needed from the current snapshots.")
 	}
 	return plan
+}
+
+func first(m []map[string]bool) map[string]bool {
+	if len(m) == 0 {
+		return nil
+	}
+	return m[0]
 }
 
 func roleOrder(role string) int {
@@ -425,7 +550,7 @@ func advisorChannelTarget(r advisorRadio, cfgByID map[string]uciConfig, fleet []
 	}
 	sort.Ints(cands)
 	for _, c := range cands {
-		if c == r.Channel {
+		if c == r.Channel || (band == "2g" && c != 1 && c != 6 && c != 11) {
 			continue
 		}
 		cov, ok := autochannel.Usable(pr, c, autochannel.Settings{AllowDFS: false})
@@ -437,7 +562,7 @@ func advisorChannelTarget(r advisorRadio, cfgByID map[string]uciConfig, fleet []
 			if used.Band != band || (used.DeviceID == r.DeviceID && used.Radio == radio) {
 				continue
 			}
-			if channelsIntersect(cov, used.Covered) {
+			if channelsIntersect(cov, used.Covered) || (band == "2g" && advisor.ChannelsOverlap(band, c, used.Channel)) {
 				taken = true
 				break
 			}

@@ -41,11 +41,13 @@ export default function OptimizeResult({
   onUndo,
   onClose,
   undoBusy,
+  closeLabel = "Start over",
 }: {
   run: OptimizeRun;
   onUndo?: () => void;
   onClose?: () => void;
   undoBusy?: boolean;
+  closeLabel?: string;
 }) {
   const failed = run.items.some((i) => i.status === "failed");
   return (
@@ -66,14 +68,16 @@ export default function OptimizeResult({
         {closure(run)}
       </Callout>
       <ul>
-        {run.items.map((i: OptimizeItem) => (
-          <li key={i.id} className={i.status}>
-            <b>{i.title}</b>
-            {i.device_name || i.ssid ? <small>{i.device_name || i.ssid}</small> : null}
-            <StatusPill tone={tone[i.status] ?? "mute"}>{label[i.status] ?? i.status}</StatusPill>
-            {i.detail && <span className="optimize-item-detail">{i.detail}</span>}
-          </li>
-        ))}
+        {run.items
+          .filter((i) => i.detail !== "Not selected.")
+          .map((i: OptimizeItem) => (
+            <li key={i.id} className={i.status}>
+              <b>{i.title}</b>
+              {i.device_name || i.ssid ? <small>{i.device_name || i.ssid}</small> : null}
+              <StatusPill tone={tone[i.status] ?? "mute"}>{label[i.status] ?? i.status}</StatusPill>
+              {i.detail && <span className="optimize-item-detail">{i.detail}</span>}
+            </li>
+          ))}
       </ul>
       {run.detail && <small>{run.detail}</small>}
       <div className="tools">
@@ -90,7 +94,7 @@ export default function OptimizeResult({
         )}
         {onClose && (
           <Button variant="ghost" onClick={onClose}>
-            Start over
+            {closeLabel}
           </Button>
         )}
       </div>

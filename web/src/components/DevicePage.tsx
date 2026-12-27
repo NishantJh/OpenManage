@@ -1,4 +1,5 @@
 import TrackingOff, { useTracking } from "./TrackingOff";
+import { statusText, statusTone } from "../deviceStatus";
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
@@ -94,18 +95,6 @@ const tabs: { key: DeviceTab; label: string; icon: ReactNode }[] = [
   { key: "backups", label: "Backups", icon: <DatabaseBackup size={16} /> },
   { key: "updates", label: "Firmware", icon: <Download size={16} /> },
 ];
-const statusText: Record<Device["status"], string> = {
-  online: "Online",
-  offline: "Offline",
-  degraded: "Degraded",
-  unknown: "Not checked yet",
-};
-const statusTone: Record<Device["status"], "ok" | "bad" | "warn" | "mute"> = {
-  online: "ok",
-  offline: "bad",
-  degraded: "warn",
-  unknown: "mute",
-};
 function go(path: string) {
   return (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

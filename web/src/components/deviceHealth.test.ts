@@ -88,7 +88,7 @@ describe("deviceReadText", () => {
   it("says what Degraded means", () => {
     expect(
       deviceReadText({ status: "degraded", lastSeenAt: "2026-12-06T11:59:50Z", now }),
-    ).toContain("some of its read-only checks failed");
+    ).toContain("could not sign in or read all of it");
   });
 
   it("picks the later of the poll and read times", () => {

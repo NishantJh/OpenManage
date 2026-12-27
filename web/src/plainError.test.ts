@@ -70,3 +70,9 @@ describe("plainError", () => {
     expect(plainError("encryption key")).toBe("encryption key");
   });
 });
+
+it("says a refused sign-in is not an unreachable device", () => {
+  setPlainErrors(true);
+  expect(plainError("the device refused the sign-in")).toContain("sign in");
+  setPlainErrors(false);
+});
