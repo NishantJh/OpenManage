@@ -23,6 +23,10 @@ const rules: [RegExp, string][] = [
     /UCI configuration export|current settings from the device/i,
     "The device did not give its settings. Try again.",
   ],
+  [
+    /device refused the sign-in/i,
+    "The device answered but did not let OpenManage sign in. It may have been reset, or its SSH key removed. Remove the device and add it again.",
+  ],
   [/ssh|rpcd/i, unreachable],
   [/\buci\b/i, "The device could not apply that. Nothing was changed. Try again."],
 ];

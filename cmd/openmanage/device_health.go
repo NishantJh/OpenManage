@@ -45,6 +45,15 @@ func (b *boundedBuffer) String() string {
 	return b.buf.String()
 }
 
+// markSignInFailed stops a device that refused the sign-in from showing as online. Scheduled
+// checks are off by default, so a manual check must record it too.
+func (a *app) markSignInFailed(ctx context.Context, deviceID string) {
+	tag, err := a.db.Exec(ctx, `UPDATE devices SET status='degraded',updated_at=NOW() WHERE id=$1 AND status<>'degraded'`, deviceID)
+	if err == nil && tag.RowsAffected() > 0 {
+		a.invalidateNetworkState()
+	}
+}
+
 func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	if _, ok := pathDeviceID(w, r); !ok {
 		return
@@ -89,9 +98,17 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "could not connect to the enrolled device over SSH")
 		return
 	}
+	if signInRefused(err) {
+		a.markSignInFailed(r.Context(), target.ID)
+	}
 	if errors.Is(err, errHostKeyMismatch) {
 		a.recordHealthCheckOutcome(r, "device.health_check.failed", target.ID, "host_key_changed")
 		writeErrorCode(w, http.StatusConflict, hostKeyChangedCode, hostKeyChangedText)
+		return
+	}
+	if signInRefused(err) {
+		a.recordHealthCheckOutcome(r, "device.health_check.failed", target.ID, "ssh_or_host_key_failed")
+		writeError(w, http.StatusBadGateway, "the device refused the sign-in")
 		return
 	}
 	if err != nil {

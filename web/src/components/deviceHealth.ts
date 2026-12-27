@@ -43,7 +43,7 @@ export function deviceReadText({
   if (status === "degraded")
     return (
       updated +
-      " · the device answers, but some of its read-only checks failed. Run a check for details."
+      " · the device answers, but OpenManage could not sign in or read all of it. Run a check for details."
     );
   return updated;
 }

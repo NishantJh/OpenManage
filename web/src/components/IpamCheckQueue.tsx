@@ -34,12 +34,14 @@ const label = { problem: "Problem", warning: "Check", advice: "Advice" } as cons
 export default function IpamCheckQueue({
   isAdmin,
   apOnly = false,
+  noDhcpHost = false,
   reloadKey,
   onDone,
   onReserve,
 }: {
   isAdmin: boolean;
   apOnly?: boolean;
+  noDhcpHost?: boolean; // nothing marked as handing out addresses: DHCP was not checked
   reloadKey: unknown;
   onDone: () => void;
   onReserve: (d: ReservationDraft) => void;
@@ -158,7 +160,11 @@ export default function IpamCheckQueue({
         (hidden.length > 0 ? (
           <Callout tone="ok">Nothing left to check. {hidden.length} hidden for you.</Callout>
         ) : (
-          <Callout tone="ok">All good. Nothing to check.</Callout>
+          <Callout tone={noDhcpHost ? "warn" : "ok"}>
+            {noDhcpHost
+              ? "Not fully checked. No device is marked as handing out addresses (DHCP)."
+              : "All good. Nothing to check."}
+          </Callout>
         ))}
       {open && !cur && (
         <Callout tone="ok">

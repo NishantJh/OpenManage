@@ -56,6 +56,7 @@ export function useHealthCheck({
       setHealthDevice(null);
       if ((e as { code?: string }).code === "host_key_changed") setHostKeyDevice(d);
       else setNotice(e instanceof Error ? e.message : "Health check failed");
+      void load(true); // a refused sign-in changes the device's status
     } finally {
       setHealthBusy(false);
     }
