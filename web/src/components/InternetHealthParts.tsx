@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ArrowRight, Gamepad2, Gauge, Globe, RefreshCw, Tv, Video, WifiOff } from "lucide-react";
 import { navigate } from "../nav";
 import { Button, KpiTile, StatusPill, shortTime } from "./ui";
@@ -293,7 +293,8 @@ export function Events({
   rangeLabel: string;
   at: (t: number) => string;
 }) {
-  const shown = events.slice(0, 6);
+  const [all, setAll] = useState(false);
+  const shown = all ? events : events.slice(0, 6);
   return (
     <div className="ih-box">
       <h3>
@@ -320,8 +321,10 @@ export function Events({
           ))}
         </ul>
       )}
-      {events.length > shown.length && (
-        <p className="muted">+{events.length - shown.length} earlier. Choose a shorter range.</p>
+      {events.length > 6 && (
+        <Button variant="link" ariaExpanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show ${events.length - 6} earlier`}
+        </Button>
       )}
     </div>
   );

@@ -114,8 +114,18 @@ export default function NetworkTopologyGraph({
   const pendingScrollSeq = useRef(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [fix, setFix] = useState<"change" | "switch" | null>(null);
+  // Devices whose client chips are all drawn, and whether the panel lists every client.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [listAll, setListAll] = useState(false);
+  const toggleClients = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   function pickNode(next: string | null) {
     setPicked(next);
+    setListAll(false);
     setFix(null);
   }
   const router = devices.find((d) => d.role === "router");
@@ -292,9 +302,15 @@ export default function NetworkTopologyGraph({
   // Router flanks: its direct clients sit on both sides so the links to the tier below stay clear.
   const routerClients = router ? (clientsByDevice.get(router.device_id) ?? []) : [];
   const flank = 3;
-  const leftClients = routerClients.slice(0, flank);
-  const rightClients = routerClients.slice(flank, flank * 2);
   const routerOverflow = Math.max(0, routerClients.length - flank * 2);
+  const routerOpen = !!router && expanded.has(router.device_id);
+  // Opened, the extra clients alternate sides, so the chips already on screen stay put.
+  const extra = routerOpen ? routerClients.slice(flank * 2) : [];
+  const leftClients = [...routerClients.slice(0, flank), ...extra.filter((_, i) => i % 2 === 1)];
+  const rightClients = [
+    ...routerClients.slice(flank, flank * 2),
+    ...extra.filter((_, i) => i % 2 === 0),
+  ];
   const flankRows = Math.max(
     leftClients.length,
     rightClients.length + (routerOverflow > 0 ? 1 : 0),
@@ -305,10 +321,15 @@ export default function NetworkTopologyGraph({
     cx = W / 2;
   const infraTop = routerY + Math.max(NH, flankRows * (CH + CGAP)) + 46;
 
-  const slotCount = (it: (typeof items)[number]) => {
-    const n = it.device ? (clientsByDevice.get(it.device.device_id)?.length ?? 0) : 0;
-    return Math.min(n, 4) + (n > 4 ? 1 : 0);
+  // Client chips under an access point: four, or all once opened, plus the "more/fewer" button.
+  const chipsOf = (id: string) => {
+    const list = clientsByDevice.get(id) ?? [];
+    const overflow = Math.max(0, list.length - 4);
+    const visible = expanded.has(id) ? list : list.slice(0, 4);
+    return { visible, overflow, rows: visible.length + (overflow ? 1 : 0) };
   };
+  const slotCount = (it: (typeof items)[number]) =>
+    it.device ? chipsOf(it.device.device_id).rows : 0;
   const chunks: { level: number; items: typeof items; y: number }[] = [];
   let nextY = infraTop;
   for (const level of levels) {
@@ -555,18 +576,14 @@ export default function NetworkTopologyGraph({
     });
   }
 
-  const clientChip = (c: GraphClient | null, x: number, y: number, more = 0) => {
-    const tone = c ? (c.kind === "wired" ? "var(--cyan)" : "var(--violet)") : "var(--muted)";
-    const brand = c ? brandInfo(c.vendor) : null;
+  const clientChip = (c: GraphClient, x: number, y: number) => {
+    const tone = c.kind === "wired" ? "var(--cyan)" : "var(--violet)";
+    const brand = brandInfo(c.vendor);
     return (
-      <g key={c?.key ?? "more-" + x + "-" + y} className="topo-client">
-        <title>
-          {c
-            ? `${c.label} — ${c.detail}`
-            : `${more} more client${more === 1 ? "" : "s"}; open the device to see all`}
-        </title>
+      <g key={c.key} className="topo-client">
+        <title>{`${c.label} — ${c.detail}`}</title>
         <rect x={x} y={y} width={CW} height={CH} rx={7} fill="var(--surface-3)" />
-        {c && <rect x={x} y={y} width={CW} height={CH} rx={7} fill={tone} opacity={0.12} />}
+        <rect x={x} y={y} width={CW} height={CH} rx={7} fill={tone} opacity={0.12} />
         <rect
           x={x}
           y={y}
@@ -574,35 +591,76 @@ export default function NetworkTopologyGraph({
           height={CH}
           rx={7}
           fill="none"
-          stroke={c ? tone : "var(--faint)"}
-          strokeOpacity={c ? 0.65 : 1}
-          strokeWidth={c ? 1.2 : 1}
+          stroke={tone}
+          strokeOpacity={0.65}
+          strokeWidth={1.2}
         />
-        {c ? (
-          brand?.logo ? (
-            <svg
-              x={x + 3}
-              y={y + CH / 2 - 7}
-              width={14}
-              height={14}
-              viewBox={brand.logo.viewBox}
-              aria-hidden="true"
-            >
-              <path d={brand.logo.path} fill="var(--text)" />
-            </svg>
-          ) : (
-            <circle cx={x + 11} cy={y + CH / 2} r={3} fill={tone} />
-          )
+        {brand?.logo ? (
+          <svg
+            x={x + 3}
+            y={y + CH / 2 - 7}
+            width={14}
+            height={14}
+            viewBox={brand.logo.viewBox}
+            aria-hidden="true"
+          >
+            <path d={brand.logo.path} fill="var(--text)" />
+          </svg>
         ) : (
-          <text x={x + 11} y={y + CH / 2 + 3} fill={tone} fontSize="10" textAnchor="middle">
-            +
-          </text>
+          <circle cx={x + 11} cy={y + CH / 2} r={3} fill={tone} />
         )}
         <text x={x + 20} y={y + 13} fill="var(--text)" fontSize="9.5" fontWeight="600">
-          {c ? clip(c.label, 21) : `+${more} more`}
+          {clip(c.label, 21)}
         </text>
         <text x={x + 20} y={y + 24} fill="var(--muted)" fontSize="8">
-          {c ? c.sub : "open the device"}
+          {c.sub}
+        </text>
+      </g>
+    );
+  };
+
+  // Shows the clients that do not fit, in place; works by mouse, touch and keyboard.
+  const moreChip = (device: NetworkDevice, x: number, y: number, hidden: number) => {
+    const open = expanded.has(device.device_id);
+    const title = open ? "Show fewer" : `+${hidden} more`;
+    const clients = `${hidden} client${hidden === 1 ? "" : "s"}`;
+    const hint = open ? `hide ${clients}` : "show them here";
+    return (
+      <g
+        key={"more-" + device.device_id}
+        className="topo-more"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${open ? "Hide" : "Show"} ${hidden} more client${hidden === 1 ? "" : "s"} of ${device.device_name}`}
+        onClick={() => toggleClients(device.device_id)}
+        onKeyDown={(ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            toggleClients(device.device_id);
+          }
+        }}
+      >
+        {/* A taller hit area than the chip, for fingers on a phone. */}
+        <rect x={x} y={y} width={CW} height={CH + 12} fill="transparent" />
+        <rect
+          x={x}
+          y={y}
+          width={CW}
+          height={CH}
+          rx={7}
+          fill="var(--surface-3)"
+          stroke="var(--faint)"
+          className="topo-more-box"
+        />
+        <text x={x + 11} y={y + CH / 2 + 3} fill="var(--muted)" fontSize="10" textAnchor="middle">
+          {open ? "−" : "+"}
+        </text>
+        <text x={x + 20} y={y + 13} fill="var(--text)" fontSize="9.5" fontWeight="600">
+          {title}
+        </text>
+        <text x={x + 20} y={y + 24} fill="var(--muted)" fontSize="8">
+          {hint}
         </text>
       </g>
     );
@@ -620,8 +678,6 @@ export default function NetworkTopologyGraph({
           if (!n.device) return [];
           const list = clientsByDevice.get(n.device.device_id) ?? [];
           if (!list.length) return [];
-          const visible = list.slice(0, 4),
-            more = list.length - visible.length;
           if (n.kind === "router") {
             return [
               ...leftClients.map((c, i) => (
@@ -652,7 +708,7 @@ export default function NetworkTopologyGraph({
                 : []),
             ];
           }
-          const bottom = n.y + NH + 8 + (visible.length + (more > 0 ? 1 : 0)) * (CH + CGAP) - CGAP;
+          const bottom = n.y + NH + 8 + chipsOf(n.device.device_id).rows * (CH + CGAP) - CGAP;
           return [
             <path
               key={"cb-" + n.id}
@@ -675,8 +731,9 @@ export default function NetworkTopologyGraph({
           // instead of over a box.
           const blocked = (x: number, y: number) =>
             nodes.some((n) => {
-              const clients = n.device ? (clientsByDevice.get(n.device.device_id)?.length ?? 0) : 0;
-              const extra = (Math.min(clients, 4) + (clients > 4 ? 1 : 0)) * (CH + CGAP);
+              // The router's clients sit beside it (flank rows), not below.
+              const rows = !n.device || n.kind === "router" ? 0 : chipsOf(n.device.device_id).rows;
+              const extra = rows * (CH + CGAP);
               return x > n.x - 30 && x < n.x + NW + 30 && y > n.y - 14 && y < n.y + NH + 6 + extra;
             });
           const pointAt = (t: number) => {
@@ -820,17 +877,25 @@ export default function NetworkTopologyGraph({
               ...leftClients.map((c, i) => clientChip(c, left, n.y + i * (CH + CGAP))),
               ...rightClients.map((c, i) => clientChip(c, right, n.y + i * (CH + CGAP))),
               ...(routerOverflow > 0
-                ? [clientChip(null, right, n.y + rightClients.length * (CH + CGAP), routerOverflow)]
+                ? [
+                    moreChip(
+                      n.device,
+                      right,
+                      n.y + rightClients.length * (CH + CGAP),
+                      routerOverflow,
+                    ),
+                  ]
                 : []),
             ];
           }
           const start = n.y + NH + 8,
             x = n.x + (NW - CW) / 2;
-          const visible = list.slice(0, 4),
-            more = list.length - visible.length;
+          const { visible, overflow } = chipsOf(n.device.device_id);
           return [
             ...visible.map((c, i) => clientChip(c, x, start + i * (CH + CGAP))),
-            ...(more > 0 ? [clientChip(null, x, start + visible.length * (CH + CGAP), more)] : []),
+            ...(overflow
+              ? [moreChip(n.device, x, start + visible.length * (CH + CGAP), overflow)]
+              : []),
           ];
         })}
         {nodes.map((n, idx) => {
@@ -1078,7 +1143,7 @@ export default function NetworkTopologyGraph({
             </small>
           ) : selectedClients.length > 0 ? (
             <ul className="topo-clients">
-              {selectedClients.slice(0, 20).map((c) => (
+              {(listAll ? selectedClients : selectedClients.slice(0, 20)).map((c) => (
                 <li key={c.key}>
                   <span>
                     {c.label} <BrandBadge vendor={c.vendor} />
@@ -1087,8 +1152,14 @@ export default function NetworkTopologyGraph({
                 </li>
               ))}
               {selectedClients.length > 20 && (
-                <li className="muted">
-                  +{selectedClients.length - 20} more; open the device page for the full list.
+                <li>
+                  <Button
+                    variant="link"
+                    ariaExpanded={listAll}
+                    onClick={() => setListAll(!listAll)}
+                  >
+                    {listAll ? "Show fewer" : `Show ${selectedClients.length - 20} more`}
+                  </Button>
                 </li>
               )}
             </ul>
