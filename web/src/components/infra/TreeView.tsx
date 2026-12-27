@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Globe, Minus, Plus } from "lucide-react";
 import { navigate } from "../../nav";
 import { flatten, type InfraModel, type InfraNode } from "../../infraModel";
@@ -49,12 +49,23 @@ export default function TreeView({
     setWrapW(el.clientWidth);
     return () => ro.disconnect();
   }, []);
+  const [heights, setHeights] = useState<ReadonlyMap<string, number>>(new Map());
+  // Runs after every render: a filter, a font or a narrower box can rewrap a card.
+  useLayoutEffect(() => {
+    const next = new Map<string, number>();
+    wrapRef.current
+      ?.querySelectorAll<HTMLElement>(".ib-node[data-node]")
+      .forEach((el) => next.set(el.dataset.node!, el.offsetHeight));
+    if (next.size !== heights.size || [...next].some(([id, h]) => heights.get(id) !== h))
+      setHeights(next);
+  });
   const hiddenPorts = new Set<string>();
   const lay = layoutFace(model, {
     collapsed: filters.collapsed,
     hiddenPorts,
     showWan: filters.showWan,
     showVpn: filters.showVpn,
+    heights,
   });
   const q = filters.query;
   const hasHit = (id: string) => {
@@ -130,6 +141,7 @@ export default function TreeView({
           return (
             <div
               key={n.id}
+              data-node={n.id}
               className={
                 "abs ib-node" +
                 (n.look === "guess" || n.look === "unsure" ? " guess" : "") +

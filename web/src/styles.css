@@ -5022,6 +5022,22 @@ td:nth-child(4) {
 .topo-client rect {
   pointer-events: none;
 }
+.topo-more,
+.net-more {
+  cursor: pointer;
+  outline: none;
+}
+.topo-more:hover .topo-more-box,
+.topo-more:focus-visible .topo-more-box {
+  stroke: var(--primary);
+}
+.net-more text {
+  text-decoration: underline;
+}
+.net-more:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
 .topo-hint {
   margin: 6px 0 0;
   font-size: var(--fs-micro);

@@ -35,6 +35,7 @@ import { apiFetch, apiJSON } from "../api";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
 import { can } from "../permissions";
+import { navigate } from "../nav";
 import type {
   IpamAddress,
   IpamConflict,
@@ -1272,7 +1273,10 @@ export default function Ipam({
               {routers.length === 0 && (
                 <p className="muted">
                   Nothing to automate yet. Open the device that hands out addresses, then set it as
-                  the DHCP host in its Role card.
+                  the DHCP host in its Role card.{" "}
+                  <Button variant="link" onClick={() => navigate("/devices")}>
+                    Open Devices
+                  </Button>
                 </p>
               )}
               <IpamTidy

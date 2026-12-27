@@ -83,3 +83,40 @@ describe("faceplate layout", () => {
     expect(looseNodes(model)).toEqual([]);
   });
 });
+
+describe("faceplate layout with wrapped cards", () => {
+  // Cards are as tall as their text; a tall one must not cover the card or link under it.
+  it("keeps cards in one column apart", () => {
+    const aps = ["a1", "a2", "a3"].map((id) => ({ ...ap, device_id: id, device_name: id }));
+    const link = (child: string, parent: string, port: string) => ({
+      child_kind: "device" as const,
+      child_id: child,
+      child_port: "",
+      parent_kind: "device" as const,
+      parent_id: parent,
+      parent_port: port,
+      medium: "cable" as const,
+      state: "confirmed" as const,
+      confidence: 100,
+      source: "wiring" as const,
+    });
+    const tree = buildInfra({
+      devices: [router, ...aps],
+      switches: [],
+      links: [link("a1", "r1", "lan1"), link("a2", "a1", ""), link("a3", "r1", "lan2")],
+      usage: [],
+      clients: [],
+    });
+    const heights = new Map([
+      ["device:a1", 150],
+      ["device:a2", 150],
+      ["device:a3", 150],
+    ]);
+    const lay = layoutFace(tree, { ...opt, heights });
+    expect(lay.nodes.length).toBe(3);
+    for (const a of lay.nodes)
+      for (const b of lay.nodes)
+        if (a !== b && a.x === b.x && b.y > a.y) expect(b.y - a.y).toBeGreaterThanOrEqual(150);
+    expect(lay.height).toBeGreaterThanOrEqual(Math.max(...lay.nodes.map((n) => n.y - 29 + 150)));
+  });
+});

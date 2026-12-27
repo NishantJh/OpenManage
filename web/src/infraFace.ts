@@ -98,7 +98,15 @@ export type FaceLayout = {
 
 export function layoutFace(
   model: InfraModel,
-  opt: { collapsed: Set<string>; hiddenPorts: Set<string>; showWan: boolean; showVpn: boolean },
+  opt: {
+    collapsed: Set<string>;
+    hiddenPorts: Set<string>;
+    showWan: boolean;
+    showVpn: boolean;
+    // Drawn card heights. A card with wrapped text takes a taller row, so it cannot cover the
+    // card (and the links) below it.
+    heights?: ReadonlyMap<string, number>;
+  },
 ): FaceLayout {
   const plugs = plugsOf(model, opt);
   const plugY = (i: number) => PAD + FACE_HEAD + i * (PLUG_H + PLUG_GAP) + PLUG_H / 2;
@@ -108,10 +116,8 @@ export function layoutFace(
   const edges: FaceEdge[] = [];
   let cursor = PAD;
 
-  const leaves = (n: InfraNode): number =>
-    opt.collapsed.has(n.id) || !n.children.length
-      ? 1
-      : n.children.reduce((a, c) => a + leaves(c), 0);
+  // Height each placed subtree takes, so the next one starts below its lowest card.
+  const block = new Map<string, number>();
 
   function place(n: InfraNode, depth: number, top: number): FaceNode {
     const open = !opt.collapsed.has(n.id);
@@ -120,7 +126,7 @@ export function layoutFace(
     if (open)
       for (const c of n.children) {
         kids.push(place(c, depth + 1, cy));
-        cy += leaves(c) * ROW;
+        cy += block.get(c.id)!;
       }
     const y = kids.length ? (kids[0].y + kids[kids.length - 1].y) / 2 : top + ROW / 2;
     const p: FaceNode = {
@@ -131,6 +137,9 @@ export function layoutFace(
       hidden: open ? 0 : n.children.length,
     };
     nodes.push(p);
+    // A parent sits midway between its children, so its own card can reach below them.
+    const card = Math.max(NODE_H, opt.heights?.get(n.id) ?? 0);
+    block.set(n.id, Math.max(ROW, cy - top, y - top - NODE_H / 2 + card + 8));
     for (const k of kids)
       edges.push({
         id: `${n.id}>${k.node.id}`,
@@ -152,7 +161,7 @@ export function layoutFace(
       for (const c of pl.node.children) {
         const placed = place(c, 0, cursor);
         roots.push(placed);
-        cursor += leaves(c) * ROW;
+        cursor += block.get(c.id)!;
       }
     else cursor += ROW * 0.6;
     for (const r of roots)
@@ -170,7 +179,7 @@ export function layoutFace(
   // Loose connections hang off the faceplate header.
   for (const n of looseNodes(model)) {
     const placed = place(n, 0, cursor);
-    cursor += leaves(n) * ROW;
+    cursor += block.get(n.id)!;
     edges.push({
       id: `head>${n.id}`,
       x1: FACE_X + FACE_W + 6,

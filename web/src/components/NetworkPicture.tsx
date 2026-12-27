@@ -1,6 +1,7 @@
 import type { InternetState } from "./internetHealth";
 import { Globe, Router, Wifi, WifiOff } from "lucide-react";
 import { FOREIGN_ROUTER_ID } from "../networkMode";
+import { navigate } from "../nav";
 import type { Device, RouterKind } from "../types";
 
 // The picture of the network on the Home hero: glass tiles for the internet, the main router and
@@ -157,7 +158,8 @@ export function NetworkPicture({
     <svg
       className="net-pic"
       viewBox={"0 0 560 " + h}
-      role="img"
+      // "img" would hide the "+N more" link from screen readers.
+      role={more > 0 ? "group" : "img"}
       aria-label={devices.length + " devices: " + offline + " not answering"}
     >
       {links.map((l) => {
@@ -231,9 +233,24 @@ export function NetworkPicture({
         );
       })}
       {more > 0 && (
-        <text x="420" y={h - 2} className="net-sub">
-          +{more} more
-        </text>
+        <g
+          className="net-more"
+          role="link"
+          tabIndex={0}
+          aria-label={`${more} more access points: open Devices`}
+          onClick={() => navigate("/devices")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navigate("/devices");
+            }
+          }}
+        >
+          <rect x="400" y={h - 20} width="140" height="22" fill="transparent" />
+          <text x="420" y={h - 2} className="net-sub">
+            +{more} more in Devices
+          </text>
+        </g>
       )}
     </svg>
   );

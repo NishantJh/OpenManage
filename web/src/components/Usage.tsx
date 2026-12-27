@@ -220,10 +220,20 @@ export function wanHours(list: UsageInterface[], hours: number, now = Date.now()
 // A client with an ID opens on the floor plan like a Wi-Fi device does. The stored place is the
 // title, and a client behind a switch says so, because its own switch port is unknown (C8).
 export function portClients(i: UsageInterface, openMap: (id: string) => void) {
-  const c = i.clients ?? [];
-  if (c.length === 0) return "";
-  const shown = c.slice(0, 3),
-    rest = c.length - shown.length;
+  if (!i.clients?.length) return "";
+  return <PortClients clients={i.clients} openMap={openMap} />;
+}
+
+function PortClients({
+  clients: c,
+  openMap,
+}: {
+  clients: NonNullable<UsageInterface["clients"]>;
+  openMap: (id: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? c : c.slice(0, 3),
+    rest = c.length - 3;
   return (
     <>
       {shown.map((x, idx) => (
@@ -252,7 +262,14 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
           {x.ip ? " (" + x.ip + ")" : ""}
         </span>
       ))}
-      {rest > 0 ? " +" + rest + " more" : ""}
+      {rest > 0 && (
+        <>
+          {" "}
+          <Button variant="link" ariaExpanded={all} onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : "+" + rest + " more"}
+          </Button>
+        </>
+      )}
     </>
   );
 }

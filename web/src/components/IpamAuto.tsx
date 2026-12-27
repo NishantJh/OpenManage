@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import { can } from "../permissions";
+import { navigate } from "../nav";
 import type {
   ChatDestination,
   IpamAuto,
@@ -448,7 +449,10 @@ export default function IpamAutoRules({
       {data && data.rules.length === 0 && (
         <div className="muted">
           Nothing to automate yet. Open the device that hands out addresses, then set it as the DHCP
-          host in its Role card.
+          host in its Role card.{" "}
+          <Button variant="link" onClick={() => navigate("/devices")}>
+            Open Devices
+          </Button>
         </div>
       )}
       {data?.rules.map((r) => (
