@@ -658,6 +658,7 @@ export default function Ipam({
           <IpamCheckQueue
             isAdmin={isAdmin}
             apOnly={apOnly}
+            noDhcpHost={!apOnly && !!view && routers.length === 0}
             reloadKey={view}
             onDone={() => void load()}
             onReserve={reserve}

@@ -7,7 +7,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 - **Wi-Fi** in the sidebar. Tabs:
   - **Networks**: each network card. The **Password** button shows its password. The **Mesh** card lists your mesh groups.
   - **Clients**: the Wi-Fi clients connected now. Each row shows a device-type icon guessed from the name (phone, tablet, laptop, TV, smart-home or other) and the maker and brand logo from the bundled IEEE OUI database when the MAC prefix is known. **Disconnect** kicks one off Wi-Fi. **Why?** opens the device details on **Why & health** (the advice), with tabs for **Signal** (24 hours or 7 days), **Roams** (recent moves between access points and time on each), **Data** (use per day for 7 or 30 days), and **Sites** (top websites for 24 hours or 7 days, only after you turn on **Settings > General > Sites visited**; turn it off per device or **Clear history**; administrators and operators only). You can also open device details from a client row in **Usage**, a client on **Map**, or a client listed on a device page.
-  - **Roaming**: **Make roaming better** (the two most useful suggestions; **Show all** for the rest) and **Help phones switch access points**. Its **Fine-tune** holds 802.11v, band steering, signal thresholds, per-device status, **Roaming check**, **Roaming profile** and **Learned roaming settings**. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
+  - **Roaming**: **Make roaming better** (one list of problems, each with its own fix) and **Help phones switch access points**. Its **Fine-tune** holds 802.11v, band steering, signal thresholds, per-device status, **Roaming check**, **Roaming profile** and **Learned roaming settings**. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
   - **Channels**: the **Channel congestion** card and the **Auto channel** card.
   - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
 - **More checks** on the **Networks** tab (administrators): best-practice checks.
@@ -15,7 +15,11 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 
 ## How to use it
 
-1. Open **Roaming** and read the **Roaming check**. The advisor says when no device is struggling. After you apply or undo changes from the advisor, it refreshes its suggestions once.
+1. Open **Roaming**. Problems are listed once, most important first.
+2. Select **Review** on a problem. Its own changes open below it, already ticked, with the access points that restart Wi-Fi. Tick the confirmation, then **Apply**. The result and **Undo** stay in the same place. If OpenManage cannot fix it, the card says why.
+3. To change several things in one run, use **Make my Wi-Fi better** under the list.
+
+Advice never works against itself: an access point that devices should move to is not turned down, and on 2.4 GHz only channels 1, 6 and 11 are offered. After a change, only signal history since that change counts for that access point.
 2. To use one set of roaming settings on every access point, press **Apply roaming profile** in the **Roaming profile** card. Keep the undo available.
 3. Open **Channels** to see **Channel congestion** for each Wi-Fi device: one tile per channel, coloured by how busy it is, with the current channel outlined and a spectrum strip below. It reads the last stored channel scan; **Refresh** reloads the stored view. For automatic changes, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. It changes channels only in a quiet window (default 02:00 to 05:00, your local time) and only watches the rest of the day. A DFS channel where radar was seen at least twice in the last 14 days is not picked again for that device. Or pick channels yourself.
 4. To see a password, open the network card, press **Password**, then the eye button. It hides after 30 seconds. The copy button copies it.

@@ -13,7 +13,13 @@ import { useEffect, useState } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { useRoamingExcludedChange } from "./roamingExclude";
-import type { AdvisorTypeStat, AdvisorReport, AdvisorSuggestion, Role } from "../types";
+import type {
+  AdvisorTypeStat,
+  AdvisorReport,
+  AdvisorSuggestion,
+  Role,
+  UsteerState,
+} from "../types";
 import OptimizePanel from "./optimize/OptimizePanel";
 import RadioPlanPreview from "./RadioPlanPreview";
 
@@ -34,14 +40,7 @@ export default function WifiAdvisor({
   const [report, setReport] = useState<AdvisorReport | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
-    [updated, setUpdated] = useState(""),
-    [localTrigger, setLocalTrigger] = useState(0);
-  function triggerOptimize() {
-    setLocalTrigger((n) => n + 1);
-    const el = document.getElementById("optimize-panel");
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    el?.focus({ preventScroll: true });
-  }
+    [updated, setUpdated] = useState("");
   async function load() {
     setLoading(true);
     setError("");
@@ -67,19 +66,6 @@ export default function WifiAdvisor({
   useRoamingExcludedChange(() => void load());
   return (
     <div className="table-card wifi-advisor">
-      {/* The advisor's own guided panel leads the tab: its primary action sits in a plain
-          header row, not a tinted card (audit P9). */}
-      <div id="optimize-panel" tabIndex={-1}>
-        <OptimizePanel
-          role={role}
-          autoTrigger={autoFixTrigger + localTrigger}
-          onAutoTriggered={() => {
-            setLocalTrigger(0);
-            onAutoFixTriggered?.();
-          }}
-          onDone={() => void load()}
-        />
-      </div>
       <div className="advisor-meta">
         <span className="muted">
           {report
@@ -119,9 +105,24 @@ export default function WifiAdvisor({
       {report && report.suggestions.length > 0 && (
         <SuggestionList
           groups={groupSuggestions(report.suggestions)}
-          onApply={role === "admin" ? triggerOptimize : undefined}
+          role={role}
+          onDone={() => void load()}
         />
       )}
+      <div className="roaming-section-pad">
+        <h3>Change several at once</h3>
+        <div id="optimize-panel">
+          <OptimizePanel
+            role={role}
+            autoTrigger={autoFixTrigger}
+            onAutoTriggered={() => {
+              document.getElementById("optimize-panel")?.scrollIntoView({ block: "start" });
+              onAutoFixTriggered?.();
+            }}
+            onDone={() => void load()}
+          />
+        </div>
+      </div>
       <div className="roaming-section-pad">
         <FineTune items={["By device type", "Radio plan"]}>
           {report && report.types.length > 0 && (
@@ -151,15 +152,7 @@ export default function WifiAdvisor({
               </div>
             </Disclosure>
           )}
-          {role === "admin" && (
-            <RadioPlanPreview
-              onOpenOptimize={() => {
-                const el = document.getElementById("optimize-panel");
-                el?.scrollIntoView({ behavior: "smooth", block: "start" });
-                el?.focus({ preventScroll: true });
-              }}
-            />
-          )}
+          {role === "admin" && <RadioPlanPreview />}
         </FineTune>
       </div>
     </div>
@@ -172,26 +165,29 @@ function firstSentence(group: AdvisorSuggestion[]) {
   return text.split(/(?<=\.)\s/)[0];
 }
 
-// The short list: the two findings worth most, each opening into its full card with evidence.
+// One ordered list of problems, most important first. Review opens the finding with its fix
+// right below it; nothing jumps elsewhere on the page.
 function SuggestionList({
   groups,
-  onApply,
+  role,
+  onDone,
 }: {
   groups: AdvisorSuggestion[][];
-  onApply?: () => void;
+  role: Role;
+  onDone: () => void;
 }) {
-  const [all, setAll] = useState(false);
   const [open, setOpen] = useState("");
   const sorted = [...groups].sort(
     (a, b) => Number(b[0].severity === "warning") - Number(a[0].severity === "warning"),
   );
-  const shown = all ? sorted : sorted.slice(0, 2);
   return (
     <div className="advisor-list">
-      {shown.map((g) => {
+      {sorted.map((g) => {
         const s = g[0];
         const key = g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|");
-        const title = (g.length > 1 && sharedText(g)?.title) || s.title;
+        const title =
+          (g.length > 1 && sharedText(g)?.title) ||
+          (g.length > 1 ? `${s.title} (+${g.length - 1} more)` : s.title);
         return (
           <div className="advisor-row" key={key}>
             <div className="advisor-row-head">
@@ -209,16 +205,117 @@ function SuggestionList({
               </Button>
             </div>
             {open !== key && <small className="muted">{firstSentence(g)}</small>}
-            {open === key && <Suggestion group={g} onApply={onApply} />}
+            {open === key && (
+              <Suggestion group={g} role={role} onDone={onDone} onClose={() => setOpen("")} />
+            )}
           </div>
         );
       })}
-      {sorted.length > 2 && (
-        <Button size="sm" variant="secondary" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${sorted.length}`}
-        </Button>
-      )}
     </div>
+  );
+}
+
+// The fix for one finding: its own changes, or why there is none.
+function CardFix({
+  group,
+  role,
+  onDone,
+  onClose,
+}: {
+  group: AdvisorSuggestion[];
+  role: Role;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const items = group.flatMap((g) => g.fix?.items ?? []);
+  // In a card for several findings, say which one each reason belongs to.
+  const why = [
+    ...new Set(
+      group.flatMap((g) =>
+        g.fix?.why ? [group.length > 1 ? `${g.title}: ${g.fix.why}` : g.fix.why] : [],
+      ),
+    ),
+  ];
+  return (
+    <>
+      {why.map((w) => (
+        <Callout tone="info" key={w} icon={<Info size={14} />}>
+          {w}
+        </Callout>
+      ))}
+      {items.length > 0 && (
+        <OptimizePanel role={role} only={items} onDone={onDone} onClose={onClose} />
+      )}
+    </>
+  );
+}
+
+// Neighbour report sync is installed by the steering setup, offered right in its card.
+function SyncSetup({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false),
+    [current, setCurrent] = useState<UsteerState | null>(null),
+    [result, setResult] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
+  useEffect(() => {
+    apiJSON<UsteerState>("/api/wifi/usteer", "GET", undefined, "Could not load steering settings")
+      .then(setCurrent)
+      .catch(() => {
+        /* the set-up call reports its own error */
+      });
+  }, []);
+  const off = current?.settings?.enabled === false;
+  async function setUp() {
+    setBusy(true);
+    setResult(null);
+    const fallback = "Could not set up neighbour sharing";
+    try {
+      if (off && current) {
+        const st = current.settings;
+        setCurrent(
+          await apiJSON<UsteerState>(
+            "/api/wifi/usteer",
+            "PUT",
+            {
+              enabled: true,
+              ask_to_move: st.ask_to_move,
+              band_steering: st.band_steering,
+              auto_tune: st.auto_tune,
+              hard_kick: st.hard_kick,
+              acknowledge_hard_kick: Boolean(st.hard_kick_acknowledged_at),
+              roam_scan_snr: st.roam_scan_snr,
+              roam_trigger_snr: st.roam_trigger_snr,
+              min_snr: st.min_snr,
+              band_steering_min_snr: st.band_steering_min_snr,
+            },
+            fallback,
+          ),
+        );
+      }
+      const r = await apiJSON<UsteerState>("/api/wifi/usteer/setup", "POST", {}, fallback);
+      setResult(
+        r.warning
+          ? { tone: "warn", text: r.warning }
+          : { tone: "ok", text: "Neighbour sharing is set up on the access points." },
+      );
+      if (!r.warning) onDone();
+    } catch (e) {
+      setResult({ tone: "error", text: e instanceof Error ? e.message : fallback });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <p className="muted">
+        Installs the helper software on the access points. Wi-Fi does not restart.
+        {off && " It also turns on phone guiding, which this needs (gentle hints only)."}
+      </p>
+      {result && <Callout tone={result.tone}>{result.text}</Callout>}
+      <div className="tools">
+        <Button size="sm" variant="primary" busy={busy} disabled={busy} onClick={() => setUp()}>
+          {off ? "Turn on phone guiding and set up" : "Set up neighbour sharing"}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -252,7 +349,17 @@ function sharedText(group: AdvisorSuggestion[]) {
   };
 }
 
-function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: () => void }) {
+function Suggestion({
+  group,
+  role,
+  onDone,
+  onClose,
+}: {
+  group: AdvisorSuggestion[];
+  role: Role;
+  onDone: () => void;
+  onClose: () => void;
+}) {
   const s = group[0];
   const many = group.length > 1;
   const shared = many ? sharedText(group) : null;
@@ -269,12 +376,6 @@ function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: 
       }
       {...focusAttr("advisor:" + s.code)}
     >
-      <div className="roaming-head">
-        <b>{many && shared ? shared.title : s.title}</b>
-        <StatusPill tone={s.severity === "warning" ? "warn" : "info"}>
-          {s.severity === "warning" ? "Worth fixing" : "Worth a look"}
-        </StatusPill>
-      </div>
       {many && shared ? (
         <>
           <p>{shared.text}</p>
@@ -302,38 +403,12 @@ function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: 
       )}
       {s.kind === "setting" && s.setting && (
         <p className="roaming-setting-line">
-          <b>Suggested setting:</b> {s.setting}
+          <b>What to do:</b> {[...new Set(group.map((g) => g.setting))].join(" ")}
         </p>
       )}
-      {s.kind === "setting" &&
-        s.code !== "neighbor_sync_missing" &&
-        s.code !== "smart_home_tuning" &&
-        s.code !== "type_sticky" &&
-        onApply && (
-          <div className="tools">
-            <Button
-              variant={s.severity === "warning" ? "primary" : "secondary"}
-              size="sm"
-              onClick={onApply}
-            >
-              Review &amp; apply
-            </Button>
-          </div>
-        )}
-      {s.code === "neighbor_sync_missing" && (
-        <p>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              document
-                .getElementById("steering-setup")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-          >
-            Go to neighbour sharing setup
-          </Button>
-        </p>
+      {role === "admin" && s.code === "neighbor_sync_missing" && <SyncSetup onDone={onDone} />}
+      {role === "admin" && s.fix && (
+        <CardFix group={group} role={role} onDone={onDone} onClose={onClose} />
       )}
       {s.kind === "physical" && (
         <small className="muted">

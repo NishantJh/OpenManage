@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -310,18 +309,6 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return finish("error", "could not open SSH session")
 	}
 	defer session.Close()
-	if s.pool != nil && s.ctx != nil {
-		stop := make(chan struct{})
-		defer close(stop)
-		go func() { // a pooled link is not closed on cancel, so end just this command
-			select {
-			case <-s.ctx.Done():
-				_ = session.Close()
-			case <-stop:
-			}
-		}()
-	}
-
 	stdout := &boundedBuffer{limit: op.OutputLimit}
 	session.Stdout = stdout
 	stderr := &boundedBuffer{limit: operationErrLimit}
@@ -329,28 +316,68 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 	if stdin != nil {
 		session.Stdin = bytes.NewReader(stdin)
 	}
-	var timedOut atomic.Bool
-	timer := time.AfterFunc(op.Timeout, func() {
-		timedOut.Store(true)
-		_ = session.Close()
-	})
-	err = session.Run(op.command)
-	timer.Stop()
-	raw = stdout.buf.Bytes()
+	err, timedOut := s.waitRun(session, op)
+	raw = []byte(stdout.String())
 	switch {
 	case err == nil:
 		return finish("ok", "")
-	case timedOut.Load():
+	case timedOut:
 		return finish("error", "command timed out")
 	case errors.As(err, new(*ssh.ExitMissingError)):
 		return finish("error", errConnectionDropped)
 	case strings.Contains(err.Error(), "output limit exceeded"):
 		return finish("error", "device output exceeded the allowed limit")
 	default:
-		result.Stderr = strings.TrimSpace(stderr.buf.String())
+		result.Stderr = strings.TrimSpace(stderr.String())
 		if msg := feedGuardError(result.Stderr); msg != "" {
 			return finish("error", msg)
 		}
 		return finish("error", "command failed or is unsupported by this firmware")
+	}
+}
+
+// abandonGrace is how long a read may take to end after its session is closed.
+const abandonGrace = 2 * time.Second
+
+// writeGraceMax caps the extra wait for a slow write.
+const writeGraceMax = 30 * time.Second
+
+var errCommandAbandoned = errors.New("command did not end")
+
+// waitRun runs op and returns when it ends, or when its time limit (or, on a pooled
+// link, the poll's context) passes. Closing a session does not end a stuck command:
+// dropbear answers only when the process exits. So after the close this waits a short
+// grace and then leaves the command behind. A write gets a longer grace (its limit,
+// at most writeGraceMax), so a slow change is not overtaken by the next step.
+func (s *deviceSession) waitRun(session *ssh.Session, op operation) (error, bool) {
+	done := make(chan error, 1)
+	go func() { done <- session.Run(op.command) }()
+	var cancelled <-chan struct{} // a pooled link is not closed on cancel
+	if s.pool != nil && s.ctx != nil {
+		cancelled = s.ctx.Done()
+	}
+	timer := time.NewTimer(op.Timeout)
+	defer timer.Stop()
+	timedOut := false
+	select {
+	case err := <-done:
+		return err, false
+	case <-timer.C:
+		timedOut = true
+	case <-cancelled:
+	}
+	grace := abandonGrace
+	if op.Class == operationWrite {
+		grace = min(op.Timeout, writeGraceMax) // stays inside the route limits
+	}
+	go func() { _ = session.Close() }()
+	select {
+	case err := <-done:
+		return err, timedOut
+	case <-time.After(grace):
+		if timedOut {
+			return errCommandAbandoned, true
+		}
+		return &ssh.ExitMissingError{}, false
 	}
 }

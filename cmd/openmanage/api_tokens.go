@@ -23,6 +23,9 @@ var apiTokenAllowed = []string{
 	"/api/monitoring/history", "/api/wifi-clients", "/api/wifi/score", "/api/wifi/coverage", "/api/wifi/usteer",
 	"/api/firmware/releases", "/api/firmware/rollouts", "/api/network/topology", "/api/auth/me",
 	"/api/network/links",
+	// Roaming findings, plan and apply history: names, channels, power and roaming options only.
+	"/api/wifi/advisor", "/api/wifi/roaming-check", "/api/wifi/roaming-excluded", "/api/wifi/roaming-learned",
+	"/api/wifi/roaming-profile/runs", "/api/wifi/optimize",
 }
 
 // Path parts that reveal secrets or stored files, refused even under an allowed prefix.
@@ -47,6 +50,13 @@ func apiTokenAllow(id string, now time.Time) bool {
 	}
 	apiTokenRate.win[id]++
 	return apiTokenRate.win[id] <= apiTokenRatePerMinute
+}
+
+// apiTokenReadActions are the role-gated reads a token may also do. apiTokenMayRead still
+// limits tokens to GET on the allowed paths.
+var apiTokenReadActions = map[string]bool{
+	"wifi_advisor_radio_plan": true, "wifi_roaming_excluded": true, "wifi_roaming_learned": true,
+	"list_roaming_runs": true, "list_wifi_optimize": true, "get_wifi_optimize": true,
 }
 
 func apiTokenMayRead(method, path string) bool {

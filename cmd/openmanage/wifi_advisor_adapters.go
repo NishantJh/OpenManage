@@ -25,6 +25,8 @@ type (
 	advisorTypeStat   = advisor.TypeStat
 	advisorHour       = advisor.Hour
 	advisorRoam       = advisor.Roam
+	advisorFix        = advisor.Fix
+	advisorFixItem    = advisor.FixItem
 	hourSummary       = advisor.HourSummary
 	advisorIndex      = advisor.Index
 )
