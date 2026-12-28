@@ -46,6 +46,7 @@ usteer (OpenWrt 25.12) moves a 2.4 GHz client only after its signal rose 5 dB si
 - Asked: announced 802.11v, 2.4 GHz signal at least `band_steering_min_snr`, a measured 5 GHz signal (if any) of at least -70 dBm, joined at least 10 s ago (`iw` connected time). Having been seen on 5 GHz is not needed: the client answers that.
 - Never on a network marked "Never add roaming". At most 4 asks per AP per pass.
 - Waits: no answer 2, 5, 15, 60 min, then 6 h; refused 30 min, 6 h, then 24 h; accepted 5 min, or 1 h after 3 accepts in an hour. Being on 5 GHz clears the no-answer and refused counts. A request that could not be sent does not count.
+- Cost: one small read per Wi-Fi AP every 30 s, only while steering and band steering are on, over the pooled SSH connection (re-login hourly, so no new log lines per pass). A failed read or one over 5 s backs that AP off: 1, 2, 4, 8, then 10 min.
 - State: `wifi_steer_log` (migration 142), 7 days, each decision with its reason (a repeated skip is stored once). Each ask is also audited with the masked address.
 - 2.4 GHz power advice (`advisor/band_power.go`): a fixed 2.4 GHz power at or above the 5 GHz power of the same network offers 5 GHz minus 4 dB, through the card's preview, apply and undo. Automatic power makes no claim.
 - Real-AP proof open.

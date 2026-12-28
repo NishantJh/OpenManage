@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,8 @@ const (
 	bandSteerPerPass    = 4
 	bandSteerMaxMoves   = 3 // accepted asks in an hour before a device that keeps coming back is left alone
 	bandSteerLogDays    = 7
+	bandSteerSlow       = 5 * time.Second
+	bandSteerMaxBackoff = 10 * time.Minute
 	highBandMHz         = 4000
 )
 
@@ -281,10 +284,39 @@ func steerAnswer(output, mac string) (decision, reason string) {
 	return steerNoAnswer, ""
 }
 
+// steerBackoff leaves a slow or unreachable access point alone for longer each time, up to
+// bandSteerMaxBackoff, so it is not loaded every pass. In memory: a restart tries everyone once.
+type steerBackoff struct {
+	mu    sync.Mutex
+	fails map[string]int
+	next  map[string]time.Time
+}
+
+func (b *steerBackoff) due(id string, now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return !now.Before(b.next[id])
+}
+
+func (b *steerBackoff) done(id string, ok bool, took time.Duration, now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if ok && took < bandSteerSlow {
+		delete(b.fails, id)
+		delete(b.next, id)
+		return
+	}
+	if b.fails == nil {
+		b.fails, b.next = map[string]int{}, map[string]time.Time{}
+	}
+	b.fails[id]++
+	b.next[id] = now.Add(min(bandSteerEvery<<min(b.fails[id], 8), bandSteerMaxBackoff))
+}
+
 // steerDevice reads one access point, asks the clients that should move and records each answer.
 // A request that could not be sent does not count towards the wait.
 func (a *app) steerDevice(parent context.Context, deviceID string) {
-	if a.scheduledJobBusy(parent, deviceID) {
+	if !a.steerSlow.due(deviceID, time.Now()) || !a.deviceHasWifiRadios(parent, deviceID) || a.scheduledJobBusy(parent, deviceID) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+bandSteerPerPass*kickTimeout)
@@ -293,12 +325,16 @@ func (a *app) steerDevice(parent context.Context, deviceID string) {
 	if err != nil {
 		return
 	}
+	started := time.Now()
+	// The pooled connection: no new SSH login, so no new lines in the device's log.
 	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
+		a.steerSlow.done(deviceID, false, time.Since(started), time.Now())
 		return
 	}
 	defer session.Close()
 	read := session.run(bandSteerReadOperation)
+	a.steerSlow.done(deviceID, read.Status == "ok", time.Since(started), time.Now())
 	if read.Status != "ok" {
 		return
 	}

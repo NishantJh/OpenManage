@@ -174,6 +174,25 @@ func TestSteerAnswer(t *testing.T) {
 	}
 }
 
+func TestSteerBackoff(t *testing.T) {
+	var b steerBackoff
+	now := time.Now()
+	b.done("ap", false, 0, now)
+	if b.due("ap", now.Add(30*time.Second)) || !b.due("ap", now.Add(time.Minute)) {
+		t.Fatal("first failure waits a minute")
+	}
+	for range 20 {
+		b.done("ap", true, bandSteerSlow, now)
+	}
+	if b.due("ap", now.Add(9*time.Minute)) || !b.due("ap", now.Add(bandSteerMaxBackoff)) {
+		t.Fatal("a slow access point waits at most ten minutes")
+	}
+	b.done("ap", true, time.Second, now)
+	if !b.due("ap", now) {
+		t.Fatal("a good read clears the wait")
+	}
+}
+
 func TestBandSteerNeverDisconnects(t *testing.T) {
 	cmd := bandSteerOperation.command
 	if !strings.Contains(cmd, `disassociation_imminent\":false`) || strings.Contains(cmd, "del_client") {

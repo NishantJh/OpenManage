@@ -55,6 +55,8 @@ type app struct {
 	backupRetry retryTracker
 	// clientPolls remembers when each AP was last asked for its Wi-Fi clients.
 	clientPolls pollTracker
+	// steerSlow spaces out the 5 GHz steering reads of slow or offline APs.
+	steerSlow steerBackoff
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
 	// usageOffload holds each device's flow offload flags (in memory only).
