@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,6 +90,9 @@ type polledClient struct {
 	TxPackets    *int64
 	TxRetries    *int64
 	TxFailed     *int64
+	// From `iw station dump`: how long ago the station associated, and how long it has been silent.
+	ConnectedSecs *int64
+	InactiveMS    *int64
 }
 
 // stationSample is one `iw station dump` block, keyed by MAC. Pointers keep "not reported"
@@ -100,6 +104,7 @@ type stationSample struct {
 	TxFailed     *int64
 	// ConnectedSecs is how long the station has been associated.
 	ConnectedSecs *int64
+	InactiveMS    *int64
 }
 
 var leaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -345,6 +350,10 @@ func parseStationDump(preamble string) map[string]stationSample {
 		case "connected time":
 			if v, ok := parseCounter(value); ok {
 				cur.ConnectedSecs = &v
+			}
+		case "inactive time":
+			if v, ok := parseCounter(value); ok {
+				cur.InactiveMS = &v
 			}
 		case "tx failed":
 			if v, ok := parseCounter(value); ok {
@@ -691,21 +700,18 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		clients[i].SSID = ssids[clients[i].Interface]
 	}
 	// QS2: attach the link rate and retry counters `iw station dump` reported for each station.
-	stations := parseStationDump(leaseSection(result.Output))
-	for i := range clients {
-		if s, ok := stations[clients[i].MAC]; ok {
-			clients[i].LinkRateMbps = s.LinkRateMbps
-			clients[i].TxPackets = s.TxPackets
-			clients[i].TxRetries = s.TxRetries
-			clients[i].TxFailed = s.TxFailed
-		}
-	}
+	attachStations(clients, parseStationDump(leaseSection(result.Output)))
+	clients, left := a.dropLeftovers(ctx, deviceID, clients)
 	if strings.Contains(result.Output, "@@ hostapd.") {
 		a.clientPolls.setStatus(deviceID, true, "", len(clients))
 	} else {
 		a.clientPolls.setStatus(deviceID, false, "no Wi-Fi (hostapd) interfaces reported by this device", 0)
 	}
 	heard, usteerPresent, usteerTruncated := parseUsteerClients(leaseSection(result.Output))
+	// Nor is the signal of a leftover entry a reading of where the device is now.
+	for _, c := range left {
+		heard = slices.DeleteFunc(heard, func(h usteerObs) bool { return h.MAC == c.MAC })
+	}
 	a.clientIPs.set(deviceID, neigh)
 	pending := map[string]string{} // MAC -> IP for clients no DHCP host has named
 	for i := range clients {
@@ -825,11 +831,11 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			return err
 		}
 		kind := classifyAssociation(prevPtr, deviceID)
-		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected,ssid,freq_mhz)
-			VALUES($1,$2,$3,$4,TRUE,NULLIF($6,''),NULLIF($7,0))
+		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected,ssid,freq_mhz,assoc_started_at)
+			VALUES($1,$2,$3,$4,TRUE,NULLIF($6,''),NULLIF($7,0),NOW() - make_interval(secs => $8))
 			ON CONFLICT (client_key) DO UPDATE SET device_id=$2, interface=$3, signal_dbm=$4, connected=TRUE, last_seen=NOW(),
-				ssid=NULLIF($6,''), freq_mhz=NULLIF($7,0), connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
-			k, deviceID, c.Interface, c.Signal, kind, c.SSID, c.Freq); err != nil {
+				ssid=NULLIF($6,''), freq_mhz=NULLIF($7,0), assoc_started_at=NOW() - make_interval(secs => $8), connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
+			k, deviceID, c.Interface, c.Signal, kind, c.SSID, c.Freq, c.ConnectedSecs); err != nil {
 			return err
 		}
 		// A channel change is shown next to the client, so open pages must re-read too.

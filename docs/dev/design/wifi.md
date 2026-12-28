@@ -38,6 +38,10 @@ Installed and running flags come only from the device: a setup run, or the read-
 
 Without hard kick nothing usteer does may disconnect a client. Its default `aggressiveness` 3 sends "disconnect imminent" and then deauthenticates, so setup writes `aggressiveness=1` and `load_kick_enabled=0`. An usteer without that option (OpenWrt 24.10) deauthenticates when `roam_kick_delay` runs out, so setup writes a delay it never reaches. `probe_steering=0`: usteer compares raw signals, weaker on 5 GHz. Devices set up earlier get these on the next **Install & apply to APs**.
 
+### Leftover entries (`wifi_leftover.go`)
+
+An access point can keep listing a client that left without disassociating. A client has one association, so a poll or steering read ignores a listed client when another AP holds a newer association (`iw` connected time, stored as `wifi_client_state.assoc_started_at`, migration 143) and this entry has been silent for over 30 s (`iw` inactive time). An ignored entry records no roam, signal or usage, and is not asked to move. Without `iw` the AP is believed. Roams, "bouncing" and "clinging" recorded before this rule age out with their history. Real-AP proof open.
+
 ### Band steering to 5 GHz (`band_steer.go`)
 
 usteer (OpenWrt 25.12) moves a 2.4 GHz client only after its signal rose 5 dB since it joined, and its ubus API ignores `band_steering_signal_threshold`. hostapd has no band steering of its own, and other AP-side tools need extra packages. So OpenManage asks such clients itself, on its own 30 s loop (client polls are too far apart for a phone that sleeps and rejoins), when steering and band steering are on.
