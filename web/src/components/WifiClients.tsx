@@ -5,6 +5,7 @@ import UserFactLine from "./UserFactLine";
 import { Users } from "lucide-react";
 import type { Device, Role, WifiClient } from "../types";
 import { bandChannel } from "../bandChannel";
+import { ApLink, useClientDetails } from "./ClientLinks";
 import KickClientButton from "./KickClientButton";
 import { useNetworkState } from "../networkState";
 import {
@@ -27,7 +28,11 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
   const clients = state?.clients ?? null;
   const [tracking, recheck] = useTracking("client");
   const [why, setWhy] = useState<WifiClient | null>(null);
-  const apName = (id: string) => devices.find((d) => d.id === id)?.name ?? "-";
+  const { clientLink, drawer } = useClientDetails();
+  const apCell = (id: string) => {
+    const name = devices.find((d) => d.id === id)?.name;
+    return name ? <ApLink id={id} name={name} /> : "-";
+  };
   const connected = clients?.filter((c) => c.connected).length ?? 0;
   return (
     <Card
@@ -83,7 +88,8 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
                   <ClientTypeIcon type={c.type} />
                   <div>
                     <b>
-                      {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
+                      {clientLink(c, c.label || c.name || "Unnamed device")}{" "}
+                      <BrandBadge vendor={c.vendor} />
                     </b>
                     <small className="muted mono">
                       {c.mac ?? c.mac_hint}
@@ -100,7 +106,7 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
               className: "ui-table-name",
               render: (c) => (
                 <div className="ui-cell-two">
-                  <span className="ui-table-name-text">{apName(c.device_id)}</span>
+                  <span className="ui-table-name-text">{apCell(c.device_id)}</span>
                   {bandChannel(c) && <small className="muted">{bandChannel(c)}</small>}
                 </div>
               ),
@@ -146,6 +152,7 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
           ]}
         />
       )}
+      {drawer}
       {why && (
         <WhyDrawer
           clientId={why.id}

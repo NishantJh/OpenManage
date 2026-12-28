@@ -43,6 +43,6 @@ describe("bandChannel", () => {
         loading: false,
       }),
     );
-    expect(plain(html)).toContain("Hall · 5 GHz, channel 36");
+    expect(plain(html).replace(/<[^>]+>/g, "")).toContain("Hall · 5 GHz, channel 36");
   });
 });
