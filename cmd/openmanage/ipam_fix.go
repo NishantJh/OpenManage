@@ -16,6 +16,7 @@ import (
 const (
 	fixPrivateOnly     = "private_only"      // only random private MACs: old leases, nothing to do
 	fixPrivateVsStable = "private_vs_stable" // one real MAC plus private ones
+	fixTwoLinks        = "two_links"         // one machine answering on both its connections
 	fixSameMaker       = "same_maker"        // same vendor prefix: likely one machine, cable and Wi-Fi
 	fixDifferent       = "different_devices" // several real devices
 	fixMoving          = "moving"            // a claimant is reserved elsewhere and leaves on renew
@@ -152,6 +153,8 @@ func planIPAMFixes(conflicts []ipamConflict, rows []*ipamRow, subnetOf map[uint3
 			if r := p.rows[c.IP]; r != nil {
 				c.Fix = p.multipleMACs(r)
 			}
+		case conflictOneDeviceTwoLinks:
+			c.Fix = &ipamFix{Cause: fixTwoLinks, Options: []ipamFixOption{}}
 		case conflictMACMultipleRes:
 			c.Fix = p.macTwoEntries(c.mac)
 		case conflictDuplicateHostname:

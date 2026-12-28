@@ -39,6 +39,14 @@ export function fixText(c: IpamConflict): FixText | null {
         cause:
           "Different makers, so two real devices want one address. Pick the one that should keep it. The other gets a new address when it renews.",
       };
+    case "two_links":
+      return {
+        title: `${ip}: one device on two connections`,
+        cause:
+          "This device is connected twice to the same network, usually by cable and Wi-Fi. Both connections answer for this address, so it looks like two devices. Renewing leases does not change that.",
+        nothing:
+          "To end it, turn off one connection on the device, for example its Wi-Fi. Leaving it as it is does no harm in most networks.",
+      };
     case "moving":
       return {
         title: `${ip}: one device is about to move`,

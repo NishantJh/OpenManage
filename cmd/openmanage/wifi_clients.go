@@ -61,7 +61,7 @@ var wifiClientsOperation = operation{
 	command: `echo "##leases"; awk 'length($4)>0 && length($4)<=60 && $4!="*" {print $2, $4}' /tmp/dhcp.leases 2>/dev/null | head -n 256; ` +
 		`echo "##leaseips"; awk 'NF>=3 {print $2, $3}' /tmp/dhcp.leases 2>/dev/null | head -n 256; ` +
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
-		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
+		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1, $NF}' | head -n 256; ` +
 		`echo "##stations"; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}'); do iw dev "$i" station dump 2>/dev/null; done | head -c ` + strconv.Itoa(stationOutputCap) + `; ` +
 		`echo "##radar"; for n in $(ubus list 'hostapd.*'); do ubus call "$n" get_status 2>/dev/null | grep -q '"DFS"' && echo "${n#hostapd.}"; done; ` +
 		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
@@ -172,11 +172,12 @@ type sideTables struct {
 	LeaseNames map[string]string // "##leases": MAC -> hostname
 	LeaseIPs   map[string]string // "##leaseips": MAC -> IPv4
 	Neigh      map[string]string // "##neigh": MAC -> IPv4
+	Stale      map[string]bool   // MACs whose Neigh entry is STALE
 }
 
 // parseSideTables is the single parser for the "##leases", "##leaseips" and "##neigh" tables.
 func parseSideTables(preamble string) sideTables {
-	t := sideTables{LeaseNames: map[string]string{}, LeaseIPs: map[string]string{}, Neigh: map[string]string{}}
+	t := sideTables{LeaseNames: map[string]string{}, LeaseIPs: map[string]string{}, Neigh: map[string]string{}, Stale: map[string]bool{}}
 	section := ""
 	for _, line := range strings.Split(preamble, "\n") {
 		switch line = strings.TrimSpace(line); line {
@@ -185,7 +186,7 @@ func parseSideTables(preamble string) sideTables {
 			continue
 		}
 		f := strings.Fields(line)
-		if len(f) != 2 {
+		if len(f) != 2 && !(section == "##neigh" && len(f) == 3) {
 			continue
 		}
 		mac, ok := normalizeMAC(f[0])
@@ -200,6 +201,12 @@ func parseSideTables(preamble string) sideTables {
 		case "##leaseips", "##neigh":
 			if ip := net.ParseIP(f[1]); ip != nil && ip.To4() != nil {
 				if section == "##neigh" {
+					stale := len(f) == 3 && f[2] == "STALE"
+					// A MAC with several entries keeps a confirmed one over an old one.
+					if _, ok := t.Neigh[mac]; ok && stale && !t.Stale[mac] {
+						continue
+					}
+					t.Stale[mac] = stale
 					t.Neigh[mac] = ip.String()
 				} else {
 					t.LeaseIPs[mac] = ip.String()

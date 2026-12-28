@@ -94,6 +94,9 @@ func buildCheckQueue(in queueInput) []queueItem {
 			conflictIPs[ip] = true
 		}
 		title := "Conflict"
+		if c.Kind == conflictOneDeviceTwoLinks {
+			title = "Two connections"
+		}
 		if c.IP != "" {
 			title += ": " + c.IP
 		}
