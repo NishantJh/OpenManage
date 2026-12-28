@@ -16,10 +16,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Optional read-only use of the network's DNS server (AdGuard Home) for site names. Devices
+// Optional read-only use of the network's DNS server (AdGuard Home or Pi-hole 6+) for site names. Devices
 // that ask it directly never appear in the router's DNS log. The query log is read only when
 // an administrator opens Live connections, held in memory for that answer and not stored.
-// Pi-hole is not supported: its query log does not record the addresses in the answers.
+// Pi-hole's query history has no answer addresses, so its DNS server log is read instead
+// (dns_server_pihole.go).
 
 const (
 	dnsServerAAD        = "openmanage:dns-server:v1"
@@ -30,7 +31,7 @@ const (
 
 var (
 	errDNSServerLogin = errors.New("the DNS server refused the user name or password")
-	errDNSServerReply = errors.New("the address did not answer like AdGuard Home")
+	errDNSServerReply = errors.New("the address did not answer like AdGuard Home or Pi-hole 6")
 	errDNSServerReach = errors.New("could not reach the DNS server; it must be on your home network")
 )
 
@@ -120,6 +121,8 @@ func readQueryLog(ctx context.Context, base, username, password string) (dnsName
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
+	case http.StatusNotFound:
+		return readPiholeLog(ctx, base, password) // no AdGuard here
 	case http.StatusOK:
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return dnsNames{}, errDNSServerLogin

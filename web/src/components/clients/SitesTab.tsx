@@ -35,7 +35,7 @@ type ClientSitesResponse = {
 
 const namesFrom = {
   dns_server: "Names come from your DNS server.",
-  adguard: "Names come from AdGuard Home on the router.",
+  adguard: "Names come from the DNS server on the router.",
   router_log: "Names come from the router's DNS log.",
 };
 

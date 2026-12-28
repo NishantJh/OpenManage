@@ -445,7 +445,7 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/usage/devices?hours=24`: the top 100 devices by Internet bytes, from nlbwmon on the WAN router. `available` is false when no WAN router has nlbwmon. Read-only on the device. Operator and admin.
 - `GET /api/usage/flows`: live connections from the WAN router, read once over `/proc/net/nf_conntrack`. Admin only. Stores only site history, when that is on. Each destination has `dst_name` or, without one, `owner`. Groups flows by source device, with at most 50 devices and 10 destinations each. `accounting:false` means only connection counts are meaningful. Each view is audited as `usage.flows.view` without addresses. Cached for 10 seconds.
 - `DELETE /api/usage`: deletes all stored usage data. Admin.
-- `GET /api/dns-server`, `PUT /api/dns-server`: optional read-only AdGuard Home connection (`url`, `username`, `password`) for site names. `PUT` tests it before saving; an empty `url` removes it. The password is stored encrypted and never returned. Private or loopback addresses only. Admin.
+- `GET /api/dns-server`, `PUT /api/dns-server`: optional read-only AdGuard Home or Pi-hole 6+ connection (`url`, `username`, `password`) for site names. `PUT` tests it before saving; an empty `url` removes it. The password is stored encrypted and never returned. Private or loopback addresses only. Admin.
 - `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test`: opt-in Home Assistant MQTT room counts. Credentials are write-only. Admin only. Design: [Wi-Fi](dev/design/wifi.md).
 
 ## Country blocking
