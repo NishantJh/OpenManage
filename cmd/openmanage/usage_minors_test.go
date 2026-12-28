@@ -36,7 +36,7 @@ func TestBuildUsageFlowsGroupsAndNames(t *testing.T) {
 		{Src: "192.168.1.50", Dst: "1.1.1.1", DPort: 53, Proto: "udp", Up: 10, Down: 20},
 	}
 	dns := map[string]string{"192.168.1.50": "living-room-tv.lan"}
-	view := a.buildUsageFlows(context.Background(), rows, len(rows), true, now, dns)
+	view := a.buildUsageFlows(context.Background(), rows, len(rows), true, now, dns, dnsNames{})
 	if len(view.Devices) != 1 {
 		t.Fatalf("expected 1 device, got %d", len(view.Devices))
 	}

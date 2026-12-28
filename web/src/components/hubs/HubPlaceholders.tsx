@@ -86,7 +86,7 @@ export function MapHub({
           ) : (
             <Card
               title="Live connections"
-              subtitle="Open connections on the main router right now. Nothing is stored."
+              subtitle="Open connections on the main router right now. Stored only while Sites visited is on."
             >
               <EmptyState
                 title={

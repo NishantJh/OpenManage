@@ -77,12 +77,40 @@ func main() {
 	baseURL := flag.String("base-url", dbipBaseURL, "DB-IP download base URL")
 	geoURL := flag.String("natural-earth-url", naturalEarthURL, "Natural Earth countries GeoJSON URL")
 	timeout := flag.Duration("timeout", 2*time.Minute, "HTTP timeout")
+	asnOut := flag.String("asn-out", "", "also write the address-owner table to this file")
+	asnCSV := flag.String("asn-csv", "", "local DB-IP ASN lite CSV.gz instead of downloading")
 	flag.Parse()
 
 	if err := run(*out, *month, *csvPath, *geoPath, *baseURL, *geoURL, *timeout); err != nil {
 		fmt.Fprintln(os.Stderr, "geoipgen:", err)
 		os.Exit(1)
 	}
+	if *asnOut == "" {
+		return
+	}
+	if err := runASN(*asnOut, *month, *asnCSV, *baseURL, *timeout); err != nil {
+		fmt.Fprintln(os.Stderr, "geoipgen:", err)
+		os.Exit(1)
+	}
+}
+
+func runASN(out, month, csvPath, baseURL string, timeout time.Duration) error {
+	var raw []byte
+	var err error
+	if csvPath != "" {
+		raw, err = os.ReadFile(csvPath) // #nosec G304 -- local generator input path chosen by the operator.
+	} else {
+		raw, _, err = downloadDBIP(&http.Client{Timeout: timeout}, baseURL, "asn", month)
+	}
+	if err != nil {
+		return err
+	}
+	data, err := encodeASN(raw)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("asn bytes=%d out=%s\n", len(data), out)
+	return writeAtomic(out, data)
 }
 
 func run(out, month, csvPath, geoPath, baseURL, geoURL string, timeout time.Duration) error {
@@ -107,7 +135,7 @@ func run(out, month, csvPath, geoPath, baseURL, geoURL string, timeout time.Dura
 			source = monthFromName(filepath.Base(csvPath))
 		}
 	} else {
-		csvBytes, source, err = downloadDBIP(client, baseURL, month)
+		csvBytes, source, err = downloadDBIP(client, baseURL, "country", month)
 		if err != nil {
 			return err
 		}
@@ -161,7 +189,7 @@ func readSource(client *http.Client, local, url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, maxDownload+1))
 }
 
-func downloadDBIP(client *http.Client, baseURL, month string) ([]byte, string, error) {
+func downloadDBIP(client *http.Client, baseURL, kind, month string) ([]byte, string, error) {
 	months := []string{}
 	if month != "" {
 		if !validMonth(month) {
@@ -174,7 +202,7 @@ func downloadDBIP(client *http.Client, baseURL, month string) ([]byte, string, e
 	}
 	var lastErr error
 	for _, m := range months {
-		url := strings.TrimRight(baseURL, "/") + "/dbip-country-lite-" + m + ".csv.gz"
+		url := strings.TrimRight(baseURL, "/") + "/dbip-" + kind + "-lite-" + m + ".csv.gz"
 		req, err := http.NewRequest(http.MethodGet, url, nil)
 		if err != nil {
 			return nil, "", err

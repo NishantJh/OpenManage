@@ -201,6 +201,8 @@ type usageFlowTop struct {
 	Down      int64  `json:"down_bytes"`
 	Offloaded bool   `json:"offloaded"`
 	Count     int    `json:"count,omitempty"`
+	// Owner is who holds the address ("Google server"), set only when no name is known.
+	Owner string `json:"owner,omitempty"`
 	// Country fields come from the embedded DB-IP IPv4 database. Empty for IPv6,
 	// private and unknown addresses.
 	CountryCode string  `json:"country_code,omitempty"`
@@ -249,8 +251,11 @@ type usageFlowsView struct {
 	GeoSource string `json:"geo_source,omitempty"`
 	// RouterID is the device that was read; DNSLog says whether its DNS query logging is on, which
 	// website names need. The page links to the setting when it is off.
-	RouterID         string `json:"router_id,omitempty"`
-	DNSLog           bool   `json:"dns_log"`
+	RouterID string `json:"router_id,omitempty"`
+	DNSLog   bool   `json:"dns_log"`
+	// DNSServer says a DNS server connection is saved; DNSServerError why it could not be read.
+	DNSServer        bool   `json:"dns_server"`
+	DNSServerError   string `json:"dns_server_error,omitempty"`
 	ClientTrackingOn *bool  `json:"client_tracking_on,omitempty"`
 }
 
@@ -280,7 +285,7 @@ func (c *usageFlowsCache) set(deviceID string, view usageFlowsView, now time.Tim
 
 // buildUsageFlows groups the rows by source address and names each device from the
 // in-memory lease and neighbour caches. An unknown address keeps its IP as the name.
-func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total int, accounting bool, readAt time.Time, dns map[string]string) usageFlowsView {
+func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total int, accounting bool, readAt time.Time, dns map[string]string, server dnsNames) usageFlowsView {
 	ipName := map[string]string{}
 	for mac, ip := range a.clientIPs.all() {
 		if name := a.leaseNames.lookup(mac); name != "" {
@@ -358,7 +363,7 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 		d.Countries = aggregateFlowCountries(d.Top, d.Name)
 		out.Devices = append(out.Devices, *d)
 	}
-	a.nameDestinations(ctx, out.Devices, dns)
+	nameDestinations(out.Devices, dns, server)
 	a.fillDeviceTotals(ctx, out.Devices)
 	sort.SliceStable(out.Devices, func(i, j int) bool {
 		ti, tj := out.Devices[i].Up+out.Devices[i].Down, out.Devices[j].Up+out.Devices[j].Down
@@ -485,21 +490,35 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, view)
 		return
 	}
-	output, msg := a.readUsageFlows(r.Context(), deviceID)
+	view, msg := a.loadUsageFlows(r.Context(), deviceID, now)
 	if msg != "" {
 		writeError(w, http.StatusConflict, msg)
 		return
 	}
-	available, accounting, total, rows := parseConnectionTable(output)
-	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
-	if available {
-		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
-		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)
-		a.recordFlowSiteHistory(r.Context(), now, view.Devices)
-	}
 	a.flowsCache.set(deviceID, view, now)
 	a.auditUsageFlows(r, deviceID, view)
 	writeJSON(w, http.StatusOK, view)
+}
+
+// loadUsageFlows reads the router once, names the destinations and records site history.
+func (a *app) loadUsageFlows(ctx context.Context, deviceID string, now time.Time) (usageFlowsView, string) {
+	output, msg := a.readUsageFlows(ctx, deviceID)
+	if msg != "" {
+		return usageFlowsView{}, msg
+	}
+	available, accounting, total, rows := parseConnectionTable(output)
+	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
+	if available {
+		server, configured, serverErr := a.dnsServerNames(ctx)
+		view = a.buildUsageFlows(ctx, rows, total, accounting, now, parseDNSNames(output), server)
+		view.DNSServer = configured
+		if serverErr != nil {
+			view.DNSServerError = serverErr.Error()
+		}
+		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)
+		a.recordFlowSiteHistory(ctx, now, view.Devices)
+	}
+	return view, ""
 }
 
 // auditUsageFlows records one admin view. A failed audit never hides the answer.
@@ -517,27 +536,20 @@ func (a *app) auditUsageFlows(r *http.Request, deviceID string, view usageFlowsV
 	_ = tx.Commit(r.Context())
 }
 
-// nameDestinations fills DstName on the rows that will be shown. The router's DNS log wins
-// because it holds the name the client asked for; a reverse (PTR) lookup is the fallback, for
-// at most rdnsMaxPerPoll addresses within a short budget, so the page never waits on DNS.
-func (a *app) nameDestinations(parent context.Context, devices []usageFlowDevice, dns map[string]string) {
-	ctx, cancel := context.WithTimeout(parent, rdnsPollBudget)
-	defer cancel()
-	lookups := 0
+// nameDestinations fills DstName on the rows that will be shown: the name this device asked the
+// DNS server for, else the router's DNS log, else a home device name. Without one, Owner says who
+// holds the address. No reverse lookups: they give hosting names, not sites, and tell the upstream
+// resolver which addresses were visited.
+func nameDestinations(devices []usageFlowDevice, dns map[string]string, server dnsNames) {
 	for di := range devices {
 		for ti := range devices[di].Top {
 			t := &devices[di].Top[ti]
-			if name := dns[t.Dst]; name != "" {
+			if name := server.name(devices[di].IP, t.Dst); name != "" {
 				t.DstName = name
-				continue
-			}
-			if t.DstName != "" || lookups >= rdnsMaxPerPoll || ctx.Err() != nil {
-				continue
-			}
-			name, fresh := a.rdns.publicName(ctx, t.Dst)
-			t.DstName = name
-			if fresh {
-				lookups++
+			} else if name := dns[t.Dst]; name != "" {
+				t.DstName = name
+			} else if t.DstName == "" {
+				t.Owner = addressOwner(t.Dst)
 			}
 		}
 	}
