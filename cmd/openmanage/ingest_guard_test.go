@@ -320,6 +320,7 @@ var readOperationBucket = map[string]string{
 	"ledRestoreOperation":         "not stored: sysfs LED restore; the settings change is audited (status light)",
 	"ledReloadOperation":          "not stored: re-runs the device's own led script; the settings change is audited (status light)",
 	"kickClientOperation":         "not stored: hostapd deauth of one client; the action and masked client are audited",
+	"bandSteerOperation":          "not stored: one BSS transition request; the ask is kept in wifi_band_steer and audited",
 	"wolWakeOperation":            "not stored: typed etherwake magic packet on the LAN router; the action and masked MAC are audited",
 	"wolInstallOperation":         "not stored: extra package install of etherwake; followed immediately by refreshPackagesOperation -> ingestPackageFacts",
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
