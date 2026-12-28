@@ -287,9 +287,11 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 }
 
 // roamingCheck serves GET /api/wifi/roaming-check. It decrypts stored snapshots, so it
-// is admin-only like the other configuration reads.
+// is admin-only like the other configuration reads. A read-only API token may read it too: the
+// report carries no keys.
 func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
-	if !requireOperationRoles(w, r, []operation{configExportOperation}) {
+	token, _ := r.Context().Value(tokenAuthContextKey).(bool)
+	if !token && !requireOperationRoles(w, r, []operation{configExportOperation}) {
 		return
 	}
 	key, err := encryptionKey()

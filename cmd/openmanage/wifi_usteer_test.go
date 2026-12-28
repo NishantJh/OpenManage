@@ -90,6 +90,21 @@ func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
 		t.Fatalf("expected cooldown to suppress repeat suggestion, got %+v", again)
 	}
 
+	// Bouncing and sticky together: the trigger is global, so either step worsens one. No advice.
+	bothHours := append([]advisorHour{}, hours...)
+	for d := 0; d < 8; d++ {
+		h := now.Add(-time.Duration(d*24+4) * time.Hour)
+		bothHours = append(bothHours,
+			advisorHour{ClientID: "c4", DeviceID: "ap1", Hour: h, Stats: statsOf(-82, 4, true).summary()},
+			advisorHour{ClientID: "c4", DeviceID: "ap2", Hour: h, Stats: statsOf(-60, 4, false).summary()},
+		)
+	}
+	both := learnedInput{Advisor: advInput(bothHours)}
+	both.Advisor.Roams = roams
+	if got := suggestUsteerTuning(both, set, nil, now); got != nil {
+		t.Fatalf("conflicting evidence must give no suggestion, got %+v", got)
+	}
+
 	// Verify applyUsteerSettingValue updates and enforces bounds.
 	old, msg := applyUsteerSettingValue(&set, "roam_trigger_snr", 18)
 	if msg != "" || old != 20 || set.RoamTriggerSNR != 18 {

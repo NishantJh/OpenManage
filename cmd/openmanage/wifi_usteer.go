@@ -245,6 +245,11 @@ func suggestUsteerTuning(in learnedInput, set usteerSettings, lastStepAt *time.T
 		{Label: "Sticky client-hours", Value: float64(all.StickyHours), Unit: "hours"},
 		{Label: "Days of history", Value: float64(all.Days), Unit: "days"},
 	}
+	// The trigger is one value for every AP: with bouncing and sticky clients at once, either
+	// step makes the other worse, so give no advice.
+	if all.Bounces >= advisorPingPongMinBounces && all.StickyHours >= advisorStickyHours {
+		return nil
+	}
 	// Bounce-heavy: lower roam_trigger_snr by 2 dB so usteer waits for a clearer gap before moving.
 	if all.Bounces >= advisorPingPongMinBounces && set.RoamTriggerSNR >= usteerMinRoamTriggerSNR+usteerTuneStepDB {
 		next := set.RoamTriggerSNR - usteerTuneStepDB
