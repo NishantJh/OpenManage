@@ -320,6 +320,7 @@ func Analyze(in Input, now time.Time) Report {
 	rep.Suggestions = append(rep.Suggestions, SmartHomeTuningAdvice(in)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
+	rep.Suggestions = append(rep.Suggestions, bandPower(in)...)
 	// The web page reads these as arrays; a nil slice would serialize as null and blank the page.
 	for i := range rep.Suggestions {
 		e := &rep.Suggestions[i].Evidence

@@ -34,7 +34,21 @@ Turns on 802.11r/k/v for one SSID on every AP that offers it. Preview reads each
 
 `GET/PUT /api/wifi/usteer` and `POST /api/wifi/usteer/setup` install and configure `usteer` and `nrsyncd` per device, APs before the router. Observe-only is the default. `hard_kick` is off and needs acknowledgement. Auto-tune applies at most one small step per day and pauses itself if trouble grows. Not yet checked on real APs.
 
-Installed and running flags come only from the device: a setup run, or the read-only `usteer_state` probe (device refresh, and after a setup run that gave no answer). A failed run keeps the last flags; `wifi_usteer_setup.probed_at` NULL means unknown. The index update is bounded (`om_t`); installs are never killed. `nrsyncd` alone never triggers a feed refresh. Each setup step prints a `STEP:` marker so a timeout can name it. `ubus` calls are limited to 3 s. Devices run in parallel with their own limit (`usteerDeviceTimeout`); 802.11k/v edits stay one at a time. The nrsyncd init script waits 5 minutes for one `hostapd.*` object per enabled AP iface, so the restart is detached when the counts differ (`nrsyncdRestartScript`). API tokens may read `GET /api/wifi/usteer` and `GET /api/wifi/roaming-check`.
+Installed and running flags come only from the device: a setup run, or the read-only `usteer_state` probe (device refresh, and after a setup run that gave no answer). A failed run keeps the last flags; `wifi_usteer_setup.probed_at` NULL means unknown. The index update is bounded (`om_t`); installs are never killed. `nrsyncd` alone never triggers a feed refresh. Each setup step prints a `STEP:` marker so a timeout can name it. `ubus` calls are limited to 3 s. Devices run in parallel with their own limit (`usteerDeviceTimeout`); 802.11k/v edits stay one at a time. The nrsyncd init script waits 5 minutes for one `hostapd.*` object per enabled AP iface, so the restart is detached when the counts differ (`nrsyncdRestartScript`). API tokens may read `GET /api/wifi/usteer`, `GET /api/wifi/roaming-check` and the roam history (`GET /api/wifi-client-events`). History compares client polls (about every 5 minutes), so a shorter visit to another band or AP is not recorded.
+
+Without hard kick nothing usteer does may disconnect a client. Its default `aggressiveness` 3 sends "disconnect imminent" and then deauthenticates, so setup writes `aggressiveness=1` and `load_kick_enabled=0`. An usteer without that option (OpenWrt 24.10) deauthenticates when `roam_kick_delay` runs out, so setup writes a delay it never reaches. `probe_steering=0`: usteer compares raw signals, weaker on 5 GHz. Devices set up earlier get these on the next **Install & apply to APs**.
+
+### Band steering to 5 GHz (`band_steer.go`)
+
+usteer (OpenWrt 25.12) moves a 2.4 GHz client only after its signal rose 5 dB since it joined, and its ubus API ignores `band_steering_signal_threshold`. So OpenManage asks such clients itself after each client poll, when steering and band steering are on.
+
+- Ask: hostapd `bss_transition_request` naming the 5/6 GHz interface with the same network on the same AP. `disassociation_imminent` is false. Nothing is installed on the device.
+- Only a client that announced 802.11v, was seen or heard (usteer) on 5/6 GHz before, has a 2.4 GHz signal of at least `band_steering_min_snr`, a measured 5 GHz signal (if any) of at least -70 dBm, and has been connected 2 minutes.
+- Never on a network marked "Never add roaming". At most 4 asks per AP per poll.
+- One ask per day, then one per week. A client that moves and goes back by itself keeps its count. It restarts when the client is on 5 GHz a day or more after the last ask.
+- State: `wifi_band_steer` (migration 140). Each ask is audited with the masked address.
+- 2.4 GHz power advice (`advisor/band_power.go`): a fixed 2.4 GHz power at or above the 5 GHz power of the same network offers 5 GHz minus 4 dB, through the card's preview, apply and undo. Automatic power makes no claim.
+- Real-AP proof open.
 
 ### Multi-AP placement (R2, R3)
 

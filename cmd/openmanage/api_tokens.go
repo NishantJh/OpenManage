@@ -20,7 +20,7 @@ const (
 // Paths a token may read. Anything not listed is refused, so a new endpoint is closed to tokens by default.
 var apiTokenAllowed = []string{
 	"/api/devices", "/api/attention", "/api/network-state", "/api/ipam", "/api/usage",
-	"/api/monitoring/history", "/api/wifi-clients", "/api/wifi/score", "/api/wifi/coverage", "/api/wifi/usteer",
+	"/api/monitoring/history", "/api/wifi-clients", "/api/wifi-client-events", "/api/wifi/score", "/api/wifi/coverage", "/api/wifi/usteer",
 	"/api/firmware/releases", "/api/firmware/rollouts", "/api/network/topology", "/api/auth/me",
 	"/api/network/links",
 	// Roaming findings, plan and apply history: names, channels, power and roaming options only.

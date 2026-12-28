@@ -76,8 +76,10 @@ type polledClient struct {
 	Interface string
 	SSID      string // network name, empty when the AP did not report it
 	Signal    *int
-	Freq      int    // MHz of the interface, 0 when hostapd did not report it
-	Name      string // DHCP or reverse DNS hostname, empty when none is known
+	Freq      int // MHz of the interface, 0 when hostapd did not report it
+	// TransitionCapable: the client announced 802.11v BSS transition support.
+	TransitionCapable bool
+	Name              string // DHCP or reverse DNS hostname, empty when none is known
 	// Up and Down are the station's byte counters since it associated (up = sent by the client),
 	// nil when this hostapd does not report them.
 	Up, Down *int64
@@ -235,6 +237,7 @@ func parseWifiClients(output string) []polledClient {
 			Clients map[string]struct {
 				Assoc  *bool `json:"assoc"`
 				Signal *int  `json:"signal"`
+				Caps   []int `json:"extended_capabilities"`
 				Bytes  *struct {
 					RX *int64 `json:"rx"`
 					TX *int64 `json:"tx"`
@@ -259,6 +262,7 @@ func parseWifiClients(output string) []polledClient {
 				sig = nil
 			}
 			pc := polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig, Freq: parsed.Freq}
+			pc.TransitionCapable = len(c.Caps) > 2 && c.Caps[2]&(1<<3) != 0
 			if b := c.Bytes; b != nil && b.RX != nil && b.TX != nil && *b.RX >= 0 && *b.TX >= 0 {
 				pc.Up, pc.Down = b.RX, b.TX
 			}
@@ -713,6 +717,8 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		log.Printf("client tracking could not store signals for device %s", deviceID)
 	} else if err := a.applyClientUsage(ctx, deviceID, clients, time.Now()); err != nil {
 		log.Printf("usage tracking could not store client bytes for device %s", deviceID)
+	} else {
+		a.steerBands(ctx, deviceID, target, clients, result.Output)
 	}
 	a.clientPolls.setUsteer(deviceID, usteerPresent, usteerTruncated, len(heard))
 	a.applyLeaseNames(ctx, leases)
@@ -1321,4 +1327,21 @@ func (c *ifaceLabels) forget(deviceID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.byDevice, deviceID)
+}
+
+// parseIfaceFreqs maps each interface hostapd listed to its frequency in MHz.
+func parseIfaceFreqs(output string) map[string]int {
+	out := map[string]int{}
+	for _, section := range strings.Split("\n"+output, "\n@@ ")[1:] {
+		name, body, _ := strings.Cut(section, "\n")
+		name = strings.TrimSpace(name)
+		var parsed struct {
+			Freq int `json:"freq"`
+		}
+		if !hostapdObjectPattern.MatchString(name) || len(out) >= clientMaxInterfaces || json.Unmarshal([]byte(body), &parsed) != nil {
+			continue
+		}
+		out[strings.TrimPrefix(name, "hostapd.")] = parsed.Freq
+	}
+	return out
 }
