@@ -4633,3 +4633,15 @@ details.table-card > .ui-table-wrap {
 .ui-feature-off-needs {
   color: var(--muted);
 }
+
+/* A name with a muted second line in a table cell; right-aligned in the stacked phone table. */
+.ui-cell-two {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+@media (max-width: 760px) {
+  .ui-table-stack .ui-cell-two {
+    align-items: flex-end;
+  }
+}

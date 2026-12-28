@@ -1,4 +1,5 @@
 import TrackingOff, { useTracking } from "./TrackingOff";
+import { bandChannel } from "../bandChannel";
 import { useNetworkState } from "../networkState";
 import { Users } from "lucide-react";
 import { navigate } from "../nav";
@@ -67,7 +68,11 @@ export default function HomeConnectedDevices({
                   {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
                 </b>
                 <small>
-                  {[c.vendor, apName(c.device_id), c.interface_label?.split(" · ").pop()]
+                  {[
+                    c.vendor,
+                    apName(c.device_id),
+                    bandChannel(c) || c.interface_label?.split(" · ").pop(),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>

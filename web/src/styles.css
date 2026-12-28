@@ -993,6 +993,8 @@ tr.selected td {
 }
 .fp-side {
   padding: 16px;
+  /* Long one-line device details are cut with an ellipsis instead of widening the column. */
+  min-width: 0;
 }
 .fp-side h3 {
   margin: 0;

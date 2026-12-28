@@ -3,6 +3,7 @@ import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
 import { resolvePath } from "../../attentionTarget";
+import { bandChannel } from "../../bandChannel";
 import type { ClientDiagnosis, DiagVerdict } from "../../types";
 import {
   BottomSheet,
@@ -92,6 +93,7 @@ function DiagnosisPanel({
   const facts: [string, string][] = [
     ["Access point", d.device_name || "Unknown"],
     ["Room", d.room_name || "Unknown"],
+    ...(bandChannel(d) ? ([["Band", bandChannel(d)]] as [string, string][]) : []),
     ...(vendor ? ([["Maker", vendor]] as [string, string][]) : []),
     ["Signal", d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`],
     ["Connected since", d.connected_since ? fullTime(d.connected_since) : "Unknown"],

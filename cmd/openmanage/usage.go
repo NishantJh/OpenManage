@@ -431,8 +431,10 @@ type usageInterface struct {
 	// LocalPort is the local interface carrying the uplink when set on the device page.
 	LocalPort string `json:"uplink_local_port"`
 	// Label is a human-readable name for the interface, for example "HomeWiFi · 5 GHz".
-	Label  string       `json:"label"`
-	Series []usagePoint `json:"series"`
+	Label string `json:"label"`
+	// Channel is the channel a Wi-Fi interface is on now, from its connected clients.
+	Channel int          `json:"channel,omitempty"`
+	Series  []usagePoint `json:"series"`
 	// Clients are the connected devices on this interface: wired devices behind a port, or the
 	// Wi-Fi clients associated to a radio.
 	Clients []portClientView `json:"clients"`

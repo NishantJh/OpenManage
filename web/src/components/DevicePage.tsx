@@ -5,6 +5,7 @@ import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
 import KickClientButton from "./KickClientButton";
 import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
+import { bandChannel } from "../bandChannel";
 import { Gauge } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -396,7 +397,7 @@ export default function DevicePage({
   const wifiRows: ClientRow[] = clients.map((c) => ({
     key: "w-" + c.id,
     name: c.label || c.name || "Unnamed device",
-    how: bandText(c.interface_label, "Wi-Fi"),
+    how: bandChannel(c) || bandText(c.interface_label, "Wi-Fi"),
     signal: c.signal_dbm,
     today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,

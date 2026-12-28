@@ -76,6 +76,7 @@ type polledClient struct {
 	Interface string
 	SSID      string // network name, empty when the AP did not report it
 	Signal    *int
+	Freq      int    // MHz of the interface, 0 when hostapd did not report it
 	Name      string // DHCP or reverse DNS hostname, empty when none is known
 	// Up and Down are the station's byte counters since it associated (up = sent by the client),
 	// nil when this hostapd does not report them.
@@ -223,6 +224,7 @@ func parseWifiClients(output string) []polledClient {
 		}
 		interfaces++
 		var parsed struct {
+			Freq    int `json:"freq"`
 			Clients map[string]struct {
 				Assoc  *bool `json:"assoc"`
 				Signal *int  `json:"signal"`
@@ -249,7 +251,7 @@ func parseWifiClients(output string) []polledClient {
 			if sig != nil && (*sig > 0 || *sig < -127) {
 				sig = nil
 			}
-			pc := polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig}
+			pc := polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig, Freq: parsed.Freq}
 			if b := c.Bytes; b != nil && b.RX != nil && b.TX != nil && *b.RX >= 0 && *b.TX >= 0 {
 				pc.Up, pc.Down = b.RX, b.TX
 			}
@@ -793,8 +795,9 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 		}
 		var prev clientState
 		var prevPtr *clientState
-		err = tx.QueryRow(ctx, `SELECT device_id::text, connected FROM wifi_client_state WHERE client_key=$1 FOR UPDATE`, k).
-			Scan(&prev.DeviceID, &prev.Connected)
+		var prevFreq int
+		err = tx.QueryRow(ctx, `SELECT device_id::text, connected, COALESCE(freq_mhz,0) FROM wifi_client_state WHERE client_key=$1 FOR UPDATE`, k).
+			Scan(&prev.DeviceID, &prev.Connected, &prevFreq)
 		switch {
 		case err == nil:
 			prevPtr = &prev
@@ -802,12 +805,16 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			return err
 		}
 		kind := classifyAssociation(prevPtr, deviceID)
-		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected,ssid)
-			VALUES($1,$2,$3,$4,TRUE,NULLIF($6,''))
+		if _, err = tx.Exec(ctx, `INSERT INTO wifi_client_state(client_key,device_id,interface,signal_dbm,connected,ssid,freq_mhz)
+			VALUES($1,$2,$3,$4,TRUE,NULLIF($6,''),NULLIF($7,0))
 			ON CONFLICT (client_key) DO UPDATE SET device_id=$2, interface=$3, signal_dbm=$4, connected=TRUE, last_seen=NOW(),
-				ssid=NULLIF($6,''), connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
-			k, deviceID, c.Interface, c.Signal, kind, c.SSID); err != nil {
+				ssid=NULLIF($6,''), freq_mhz=NULLIF($7,0), connected_since=CASE WHEN $5 = '' THEN wifi_client_state.connected_since ELSE NOW() END`,
+			k, deviceID, c.Interface, c.Signal, kind, c.SSID, c.Freq); err != nil {
 			return err
+		}
+		// A channel change is shown next to the client, so open pages must re-read too.
+		if prevPtr != nil && prevFreq != c.Freq {
+			moved = true
 		}
 		if kind != "" {
 			moved = true
@@ -908,6 +915,10 @@ type wifiClientView struct {
 	// InterfaceLabel is "SSID · band" for the client's wireless interface when the AP reported
 	// it on its last poll (for example "HomeWiFi · 5 GHz"); empty after a restart until then.
 	InterfaceLabel string `json:"interface_label,omitempty"`
+	// Band and Channel are what the client is on now, empty once the client is not connected or
+	// its last reading is too old: an old channel is left out rather than shown.
+	Band    string `json:"band,omitempty"`
+	Channel int    `json:"channel,omitempty"`
 	// RoomID and RoomSource say which room a Home Assistant area mapping, a calibrated match or a
 	// pin forces ("home_assistant", "calibrated" or "pin"). Empty: the room of the estimated AP.
 	RoomID       string `json:"room_id"`
@@ -941,7 +952,7 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
 			s.connected_since, s.last_seen,
 			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only'),
-			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), COALESCE(ha.room_id,''), c.mac_ciphertext
+			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), COALESCE(ha.room_id,''), c.mac_ciphertext, COALESCE(s.freq_mhz,0)
 		FROM wifi_client_state s
 		JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
@@ -962,11 +973,15 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 		var v wifiClientView
 		var haRoom string
 		var macCiphertext []byte
+		var freq int
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
-			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom, &macCiphertext); err != nil {
+			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom, &macCiphertext, &freq); err != nil {
 			return nil, err
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
+		if v.Connected {
+			v.Band, v.Channel = wifiBandChannel(freq)
+		}
 		name := v.Label
 		if name == "" {
 			name = v.Name

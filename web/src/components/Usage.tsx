@@ -316,7 +316,7 @@ function Chart({
 
 const wifiName = (row: UsageInterface) => {
   if (!row.label) return "Wi-Fi";
-  return wifiLabel(row.label);
+  return wifiLabel(row.label) + (row.channel ? ", channel " + row.channel : "");
 };
 
 function DeviceUsageCard({

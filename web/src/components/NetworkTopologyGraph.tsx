@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../connectionsApi";
 import { navigate } from "../nav";
+import { networkBandChannel } from "../bandChannel";
 import type {
   ConnectionLink,
   NetworkDevice,
@@ -148,7 +149,7 @@ export default function NetworkTopologyGraph({
   };
   for (const c of clients) {
     if (!c.connected) continue;
-    const where = c.interface_label || (c.interface ? "Wi-Fi · " + c.interface : "Wi-Fi");
+    const where = networkBandChannel(c) || (c.interface ? "Wi-Fi · " + c.interface : "Wi-Fi");
     addClient(c.device_id, {
       key: "wifi-" + c.id,
       label: c.label || c.name || "Unnamed device",
