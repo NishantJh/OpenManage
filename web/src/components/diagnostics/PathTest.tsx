@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiJSON } from "../../api";
 import type { PathRound } from "../../types";
-import { Button, Callout, DataTable } from "../ui";
+import { Button, Callout, DataTable, Loading } from "../ui";
 import TargetForm from "./TargetForm";
 import { PATH_ROUNDS, addRound, lossText, msText, type PathRow } from "./netTools";
 
@@ -63,7 +63,12 @@ export default function PathTest({ deviceId }: { deviceId: string }) {
         )}
       </TargetForm>
       {error && <Callout tone="warn">{error}</Callout>}
-      {(busy || round > 0) && (
+      {busy && (
+        <Loading
+          label={`Round ${Math.min(round + 1, PATH_ROUNDS)} of ${PATH_ROUNDS}: probing every hop to ${target.trim()}…`}
+        />
+      )}
+      {!busy && round > 0 && (
         <p className="field-help" role="status">
           {round} of {PATH_ROUNDS} rounds done
         </p>

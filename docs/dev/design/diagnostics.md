@@ -18,6 +18,10 @@ Scope: tools under **Health & logs > Diagnostics** and a device's **Tools** tab.
 | Packet size | Binary search from 576 to 1500 bytes, IPv4. Each size is sent twice before it counts as lost |
 | Speed between devices | The [AP speed test](ap-speed-test.md) card, with the first device pickable |
 
+## Progress
+
+The packet size test streams one line per size tried (`diag_stream.go`), then `done` or `error`. The path test shows the round it is on. Other tools show what they are running.
+
 ## Packet size on BusyBox
 
 - A size the kernel has learned is split into fragments and answered anyway, and BusyBox `ip` does not show learned sizes. So each probe runs `ip route flush cache` first. This drops learned path sizes only; the kernel learns them again.

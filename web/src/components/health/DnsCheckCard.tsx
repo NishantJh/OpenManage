@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { apiJSON } from "../../api";
-import type { DnsCheckRun, DnsTools } from "../../types";
+import { apiJSON, apiStream } from "../../api";
+import type { DnsCheckEvent, DnsFinding, DnsTools } from "../../types";
 import { Button, Callout, Card, Loading, TextInput } from "../ui";
 
 const tone = { ok: "ok", warn: "warn", unknown: "info" } as const;
 
+// What one run asks, in order.
+const CHECKS =
+  "Checks: whether something takes over plain DNS, whether Cloudflare and Google are really the ones answering, where your DNS server's questions reach the internet, and whether made-up names get an address.";
+
 export default function DnsCheckCard() {
   const [network, setNetwork] = useState("");
-  const [run, setRun] = useState<DnsCheckRun | null>(null);
+  const [found, setFound] = useState<DnsFinding[]>([]);
+  const [step, setStep] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -26,14 +31,18 @@ export default function DnsCheckCard() {
   async function check() {
     setBusy(true);
     setError("");
+    setFound([]);
+    setStep("Starting the check");
     try {
-      setRun(
-        await apiJSON<DnsCheckRun>(
-          "/api/dns-tools/check",
-          "POST",
-          { network },
-          "Could not check DNS",
-        ),
+      await apiStream<DnsCheckEvent>(
+        "/api/dns-tools/check",
+        "POST",
+        { network },
+        (e) => {
+          if (e.type === "step") setStep(e.text);
+          if (e.type === "finding") setFound((f) => [...f, e.finding]);
+        },
+        "Could not check DNS",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not check DNS");
@@ -62,14 +71,15 @@ export default function DnsCheckCard() {
             {busy ? "Checking…" : "Check DNS"}
           </Button>
         </div>
-        {busy && <Loading label="Asking test questions…" />}
+        {busy && <Loading label={`${step}… (${found.length} of 4 done)`} />}
         {error && <Callout tone="warn">{error}</Callout>}
-        {run?.findings.map((f) => (
+        {!busy && !found.length && <p className="field-help">{CHECKS}</p>}
+        {found.map((f) => (
           <Callout key={f.key} tone={tone[f.status]} title={f.title}>
             {f.detail}
           </Callout>
         ))}
-        {run && (
+        {found.length > 0 && (
           <p className="field-help">
             Owner names:{" "}
             <a href="https://db-ip.com" target="_blank" rel="noreferrer">

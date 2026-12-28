@@ -14,6 +14,7 @@ import (
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
 	"upstreamDNSServers":              "not stored: the router's upstream DNS servers, used to label one speed test run",
+	"dnsInterceptCause":               "not stored: the router's port 53 rules, used to explain one DNS test",
 	"steerDevice":                     "5 GHz steering: read, ask and forget; decisions go to wifi_steer_log, client facts are stored by the client poll",
 	"readRadio":                       "Wi-Fi repair: who is connected, read before one restart and not kept; the verify step stores what is on the air",
 	"readApplyWANProbe":               "audit W1/W4: gateway, public ping and name lookup compared before and after one apply or restore; judged once, the outcome is the change's or restore's status",
@@ -291,6 +292,7 @@ var readOperationBucket = map[string]string{
 	"netPingOperation":            "device / network health (ingestNetHealth)",
 	"netDNSOperation":             "device / network health (ingestNetHealth)",
 	"routerUpstreamDNSOperation":  "not stored: the router's upstream DNS servers, used to label one speed test",
+	"routerDNSRedirectOperation":  "not stored: the router's port 53 rules, used to explain one DNS test",
 	"internetHealthOperation":     "internet_health_samples (time series, Traffic-style; pruned after 7 days)",
 	"healthDetailOperation":       "device / health detail, device / resources (ingestHealthDetail)",
 	"maintenanceServiceOperation": "device / services (ingestServices)",

@@ -76,7 +76,7 @@ func TestFindPathMTU(t *testing.T) {
 		{"silent drop below PPPoE", 1452, 1492, false, 1452, true},
 	}
 	for _, c := range cases {
-		got, err := findPathMTU(fakePath(c.line, c.dev, c.told))
+		got, err := findPathMTU(fakePath(c.line, c.dev, c.told), nil)
 		if err != nil || got.Status != "ok" || got.MTU != c.mtu || got.Silent != c.silent {
 			t.Errorf("%s: %+v %v, want %d silent=%v", c.name, got, err, c.mtu, c.silent)
 		}
@@ -86,12 +86,12 @@ func TestFindPathMTU(t *testing.T) {
 func TestFindPathMTUWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
 	for status, p := range map[string]mtuProbe{"no_address": {}, "no_answer": {Resolved: true}} {
-		got, err := findPathMTU(func(int) (mtuProbe, error) { return p, nil })
+		got, err := findPathMTU(func(int) (mtuProbe, error) { return p, nil }, nil)
 		if err != nil || got.Status != status {
 			t.Errorf("%s: %+v %v", status, got, err)
 		}
 	}
-	if _, err := findPathMTU(func(int) (mtuProbe, error) { return mtuProbe{}, errors.New("command timed out") }); err == nil {
+	if _, err := findPathMTU(func(int) (mtuProbe, error) { return mtuProbe{}, errors.New("command timed out") }, nil); err == nil {
 		t.Error("a failed command must not become a result")
 	}
 }

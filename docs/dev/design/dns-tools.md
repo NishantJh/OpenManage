@@ -24,3 +24,9 @@ On the OpenManage server (`dns_query.go`). OpenWrt's `nslookup` cannot do encryp
 | Rewritten names | A random `.com` name must get no address. |
 
 A test that gets no answer shows as not checked, never as passed.
+
+## Live progress and port 53 takeover
+
+- Both runs answer one JSON object per line (`diag_stream.go`), ending with `done`. Speed: `step`, `plan`, `start`, `result`. Check: `step`, `finding`. The page reads them with `apiStream`.
+- The cause of a takeover comes from the managed router's `nft` and `iptables` rules (`dns_intercept.go`): `router`, `beyond`, or unknown when no router is managed or readable. The answer is not stored.
+- With port 53 taken over, public plain servers are not asked. One server would answer all of them, and the burst trips per-client rate limits (AdGuard Home), which showed as false "blocked" rows.

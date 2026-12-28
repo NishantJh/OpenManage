@@ -158,11 +158,20 @@ type mtuResult struct {
 // findPathMTU searches for the largest packet that crosses the path unfragmented. A size the
 // device already knows to be too big is never counted as a success: the device would split
 // it into fragments and the ping would answer anyway.
-func findPathMTU(probe func(size int) (mtuProbe, error)) (mtuResult, error) {
+// report, when set, hears each size before it is sent (got nil) and then how it went.
+func findPathMTU(probe func(size int) (mtuProbe, error), report func(size int, got *bool)) (mtuResult, error) {
 	ceiling := mtuMax
 	resolved := true
 	// try sends a size twice before calling it lost.
-	try := func(size int) (bool, error) {
+	try := func(size int) (ok bool, err error) {
+		if report != nil {
+			report(size, nil)
+			defer func() {
+				if err == nil && resolved {
+					report(size, &ok)
+				}
+			}()
+		}
 		for range 2 {
 			p, err := probe(size)
 			if err != nil {
@@ -371,16 +380,19 @@ func (a *app) runMTUTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
+	send := streamJSON(w)
 	result, err := findPathMTU(func(size int) (mtuProbe, error) {
 		res := session.runReadInput(mtuProbeOperation, map[string]string{"target": in.Target, "size": strconv.Itoa(size)})
 		if res.Status != "ok" {
 			return mtuProbe{}, errors.New(res.Error)
 		}
 		return parseMTUProbe(res.Output), nil
+	}, func(size int, got *bool) {
+		send(map[string]any{"type": "size", "size": size, "got": got})
 	})
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		send(map[string]any{"type": "error", "error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	send(map[string]any{"type": "done", "result": result})
 }

@@ -158,7 +158,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - L13 global options (ULA prefix, steering flows) built 2026-12-09 (lab pending).
 - WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Key generation (sealed), peer status and the wg check built the same day. wireguard-tools install built (typed device name). Open: lab test. 12-09 lab fixes: peer key accepts = and +, key card for a fresh tunnel, install brings the tunnel up, firewall Start no longer waits on the SSH pipe, rule edit keeps an unset zone, Port forwarding asks which device is the router, 390 px stack gap guard (lab retest pending). Minors done: Off/On in review values, DDNS enable label, WG hint, unreachable device text. Follow-up (fix/wg-minors): WG add-network fields hidden, reconnect note in Review changes, install cards only on router-like devices, peer public key kept after apply. Dropped: rule-edit history verb (source not found); Simple keeps the Expert hint.
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices. Find chat ID returns 200 with an empty list when no chats.
-- DNS speed test and DNS leak check in Health > Diagnostics (built; virtual lab; real network test pending). [Design](docs/dev/design/dns-tools.md).
+- DNS speed test and DNS leak check in Health > Diagnostics, with live progress and the cause of a port 53 takeover (built; virtual lab; real network retest pending). [Design](docs/dev/design/dns-tools.md).
 - Planned: raw UCI writes, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.
 

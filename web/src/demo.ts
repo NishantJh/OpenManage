@@ -9866,7 +9866,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/mtu-test$/);
   if (m && method === "POST")
-    return [200, { status: "ok", mtu: 1492, silent: false } satisfies T.MtuResult];
+    return [
+      200,
+      {
+        stream: [
+          { type: "size", size: 1500, got: false },
+          { type: "size", size: 1492, got: true },
+          { type: "done", result: { status: "ok", mtu: 1492, silent: false } },
+        ] satisfies T.MtuEvent[],
+      },
+    ];
   if (p === "/api/dns-tools" && method === "GET")
     return [
       200,
@@ -9898,43 +9907,55 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         error: silent ? "no answer in time (may be blocked)" : "",
       };
     });
-    return [200, { results, intercepted: false, ran_at: now() } satisfies T.DnsSpeedRun];
-  }
-  if (p === "/api/dns-tools/check" && method === "POST")
-    return [
-      200,
-      {
-        findings: [
-          {
-            key: "intercept",
-            status: "ok",
-            title: "No interception seen",
-            detail: "An address with no DNS server stayed silent.",
-          },
-          {
-            key: "redirect",
-            status: "ok",
-            title: "Public DNS reaches who you asked",
-            detail: "Questions to Cloudflare or Google were answered by them.",
-          },
-          {
-            key: "network",
-            status: "ok",
-            title: "Who sees your DNS",
-            detail:
-              "Questions from 192.168.1.1 reach the internet from Cloudflare, Inc. (162.158.0.1). Your internet provider is Example ISP. If you use a VPN or private DNS and see your provider here, DNS is leaking.",
-          },
-          {
-            key: "rewrite",
-            status: "warn",
-            title: "Missing names are rewritten",
-            detail:
-              "A name that does not exist got the address 203.0.113.9. Some providers do this to show ads.",
-          },
-        ],
-        ran_at: now(),
-      } satisfies T.DnsCheckRun,
+    const events: T.DnsSpeedEvent[] = [
+      { type: "step", text: "Getting the server list and reading your router" },
+      { type: "plan", servers: results, intercepted: false, cause: "", to: "" },
+      ...results.flatMap((result, index): T.DnsSpeedEvent[] => [
+        { type: "start", index },
+        { type: "result", index, result },
+      ]),
+      { type: "done" },
     ];
+    return [200, { stream: events }];
+  }
+  if (p === "/api/dns-tools/check" && method === "POST") {
+    const findings: T.DnsFinding[] = [
+      {
+        key: "intercept",
+        status: "ok",
+        title: "No interception seen",
+        detail: "An address with no DNS server stayed silent.",
+      },
+      {
+        key: "redirect",
+        status: "ok",
+        title: "Public DNS reaches who you asked",
+        detail: "Questions to Cloudflare or Google were answered by them.",
+      },
+      {
+        key: "network",
+        status: "ok",
+        title: "Who sees your DNS",
+        detail:
+          "Questions from 192.168.1.1 reach the internet from Cloudflare, Inc. (162.158.0.1). Your internet provider is Example ISP. If you use a VPN or private DNS and see your provider here, DNS is leaking.",
+      },
+      {
+        key: "rewrite",
+        status: "warn",
+        title: "Missing names are rewritten",
+        detail:
+          "A name that does not exist got the address 203.0.113.9. Some providers do this to show ads.",
+      },
+    ];
+    const events: T.DnsCheckEvent[] = [
+      ...findings.flatMap((finding): T.DnsCheckEvent[] => [
+        { type: "step", text: "Asking test questions" },
+        { type: "finding", finding },
+      ]),
+      { type: "done" },
+    ];
+    return [200, { stream: events }];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
   if (m && method === "POST")
     return [
@@ -11090,6 +11111,20 @@ function demoChannelCongestion(): T.ChannelCongestionReport {
   return { devices };
 }
 
+// Streamed answers, one line at a time, as the server sends a running diagnostic.
+function demoStream(lines: unknown[], gapMs: number) {
+  const text = new TextEncoder();
+  let i = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (i >= lines.length) return controller.close();
+      await new Promise((r) => setTimeout(r, gapMs));
+      controller.enqueue(text.encode(JSON.stringify(lines[i++]) + "\n"));
+    },
+  });
+  return new Response(body, { headers: { "Content-Type": "application/x-ndjson" } });
+}
+
 export function installDemo() {
   const real = window.fetch.bind(window);
   // ?slow=2000 delays every demo answer, to see the waits (docs/dev/ui.md, "Waits").
@@ -11126,6 +11161,8 @@ export function installDemo() {
     }
     const res = route(url, method, body) ?? [404, { error: "Not available in the demo" }];
     await new Promise((r) => setTimeout(r, 60));
+    const lines = (res[1] as { stream?: unknown[] } | null)?.stream;
+    if (lines) return demoStream(lines, slow ? slow / 4 : 20);
     return new Response(JSON.stringify(res[1]), {
       status: res[0],
       headers: { "Content-Type": "application/json" },

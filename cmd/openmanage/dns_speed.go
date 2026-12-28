@@ -40,6 +40,8 @@ type dnsSpeedResult struct {
 	Answered   int      `json:"answered"`
 	Total      int      `json:"total"`
 	Error      string   `json:"error"`
+	// Hijacked: a plain lookup to the internet that something else answered.
+	Hijacked bool `json:"hijacked"`
 }
 
 // dnsProblem turns a network error into a short reason without addresses or internals.
@@ -129,9 +131,8 @@ func measureDNS(ctx context.Context, s dnsServer, tlsBase *tls.Config) dnsSpeedR
 		fresh = append(fresh, time.Since(start))
 	}
 	out.UncachedMS = medianMS(fresh)
-	if out.Answered == out.Total {
-		out.Error = ""
-	}
+	// A lost lookup shows in the answered count; the reason is for a server that never answered.
+	out.Error = ""
 	return out
 }
 
@@ -150,17 +151,47 @@ func randomLabel() string {
 	return "om-" + hex.EncodeToString(b[:])
 }
 
-func measureAllDNS(ctx context.Context, servers []dnsServer, tlsBase *tls.Config) []dnsSpeedResult {
+// hijackable reports whether a port 53 takeover reaches this server: plain DNS that leaves
+// the home network. Private addresses, such as the router's own, are answered as asked.
+func hijackable(s dnsServer) bool {
+	proto, target, err := parseDNSAddress(s.Address)
+	if err != nil || proto != dnsPlain {
+		return false
+	}
+	host, _, err := net.SplitHostPort(target)
+	if err != nil {
+		host = target
+	}
+	return !isPrivateDeviceIP(host)
+}
+
+// measureAllDNS calls report with a nil result when a server's turn starts, then with its result.
+// With port 53 taken over, hijackable servers are not asked at all: one server would answer
+// all of them, and the burst can trip its rate limit (AdGuard Home has one per client).
+func measureAllDNS(ctx context.Context, servers []dnsServer, tlsBase *tls.Config, intercepted bool, report func(int, *dnsSpeedResult)) []dnsSpeedResult {
 	out := make([]dnsSpeedResult, len(servers))
 	slots := make(chan struct{}, dnsParallel)
 	var wg sync.WaitGroup
 	for i, s := range servers {
+		if intercepted && hijackable(s) {
+			out[i] = dnsSpeedResult{dnsServer: s, Hijacked: true}
+			if report != nil {
+				report(i, &out[i])
+			}
+			continue
+		}
 		slots <- struct{}{}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			defer func() { <-slots }()
+			if report != nil {
+				report(i, nil)
+			}
 			out[i] = measureDNS(ctx, s, tlsBase)
+			if report != nil {
+				report(i, &out[i])
+			}
 		}()
 	}
 	wg.Wait()
@@ -326,6 +357,9 @@ func (a *app) runDNSSpeed(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load your DNS server list")
 		return
 	}
+	send := streamJSON(w)
+	step := func(text string) { send(map[string]any{"type": "step", "text": text}) }
+	step("Getting the server list and reading your router")
 	a.refreshDNSList(r.Context())
 	list := a.popularDNSList(r.Context())
 	ctx, cancel := context.WithTimeout(r.Context(), dnsSpeedBudget)
@@ -342,7 +376,20 @@ func (a *app) runDNSSpeed(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	servers = append(servers, list.Servers...)
+	step("Checking whether something takes over plain DNS")
 	// With port 53 taken over, plain timings are not the named server's.
 	intercepted := liveDNSProbe().intercepted(ctx)
-	writeJSON(w, http.StatusOK, map[string]any{"results": measureAllDNS(ctx, servers, nil), "intercepted": intercepted, "ran_at": time.Now().UTC()})
+	var cause interceptCause
+	if intercepted {
+		cause = a.dnsInterceptCause(ctx, routerID, router)
+	}
+	send(map[string]any{"type": "plan", "servers": servers, "intercepted": intercepted, "cause": cause.Cause, "to": cause.To})
+	measureAllDNS(ctx, servers, nil, intercepted, func(i int, res *dnsSpeedResult) {
+		if res == nil {
+			send(map[string]any{"type": "start", "index": i})
+			return
+		}
+		send(map[string]any{"type": "result", "index": i, "result": *res})
+	})
+	send(map[string]any{"type": "done"})
 }

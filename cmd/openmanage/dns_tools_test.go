@@ -167,17 +167,17 @@ func TestCheckDNS(t *testing.T) {
 		}
 		return strings.Join(s, " ")
 	}
-	if got := status(checkDNS(context.Background(), probe(false), "192.168.1.1")); got != "intercept=ok redirect=ok network=ok rewrite=ok" {
+	if got := status(checkDNS(context.Background(), probe(false), "192.168.1.1", dnsCheckWatch{})); got != "intercept=ok redirect=ok network=ok rewrite=ok" {
 		t.Error(got)
 	}
-	if got := status(checkDNS(context.Background(), probe(true), "192.168.1.1")); got != "intercept=warn redirect=warn network=ok rewrite=warn" {
+	if got := status(checkDNS(context.Background(), probe(true), "192.168.1.1", dnsCheckWatch{})); got != "intercept=warn redirect=warn network=ok rewrite=warn" {
 		t.Error(got)
 	}
 	// Nothing answers: unknown everywhere, never a clean result.
 	dead := dnsProbe{owner: func(string) string { return "" }, ask: func(context.Context, string, string, dnsmessage.Type, dnsmessage.Class) (dnsmessage.Message, error) {
 		return dnsmessage.Message{}, errors.New("timeout")
 	}}
-	if got := status(checkDNS(context.Background(), dead, "192.168.1.1")); got != "intercept=unknown redirect=unknown network=unknown rewrite=unknown" {
+	if got := status(checkDNS(context.Background(), dead, "192.168.1.1", dnsCheckWatch{})); got != "intercept=unknown redirect=unknown network=unknown rewrite=unknown" {
 		t.Error(got)
 	}
 }
@@ -227,5 +227,15 @@ func TestMeasureDNSRefusalIsNotAnAnswer(t *testing.T) {
 	got := measureDNS(context.Background(), dnsServer{Address: udp.LocalAddr().String()}, nil)
 	if got.Answered != 0 || got.MedianMS != nil || !strings.Contains(got.Error, "refused") {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestMeasureAllDNSSkipsHijackedPlain(t *testing.T) {
+	got := measureAllDNS(context.Background(), []dnsServer{{Name: "Google", Protocol: dnsPlain, Address: "8.8.8.8"}}, nil, true, nil)
+	if !got[0].Hijacked || got[0].Total != 0 || got[0].Error != "" {
+		t.Errorf("%+v", got[0])
+	}
+	if hijackable(dnsServer{Address: "192.168.1.1"}) || hijackable(dnsServer{Address: "tls://dns.google"}) {
+		t.Error("private plain and encrypted servers are not hijacked")
 	}
 }
