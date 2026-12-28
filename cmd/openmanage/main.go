@@ -55,6 +55,8 @@ type app struct {
 	backupRetry retryTracker
 	// clientPolls remembers when each AP was last asked for its Wi-Fi clients.
 	clientPolls pollTracker
+	// steerSlow spaces out the 5 GHz steering reads of slow or offline APs.
+	steerSlow steerBackoff
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
 	// usageOffload holds each device's flow offload flags (in memory only).
@@ -753,6 +755,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi-clients/{id}/diagnosis", a.diagnoseWifiClient)
 	handle("GET /api/wifi-clients/{id}/signal", a.wifiClientSignal)
 	handle("GET /api/wifi-clients/{id}/roams", a.wifiClientRoams)
+	handle("GET /api/wifi-clients/{id}/steering", a.wifiClientSteering)
 	handle("GET /api/wifi-clients/{id}/usage", a.wifiClientUsageDaily)
 	handle("GET /api/wifi-clients/{id}/sites", a.wifiClientSites)
 	handle("PUT /api/wifi-clients/{id}/sites/exclude", a.updateClientSiteExclude)

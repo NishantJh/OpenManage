@@ -14,6 +14,7 @@ import {
   timeAgo,
   useMediaQuery,
 } from "../ui";
+import SteerHistory from "./SteerHistory";
 
 type RoamItem = {
   from_device_id?: string;
@@ -231,6 +232,7 @@ export default function RoamsTab({ clientId }: { clientId: string }) {
           )}
         </>
       }
+      <SteerHistory clientId={clientId} />
     </div>
   );
 }

@@ -32,9 +32,15 @@ Advice never works against itself: an access point that devices should move to i
 
 ## Move devices to 5 GHz
 
-Turn on **Prefer 5 GHz and 6 GHz (band steering)** in **Wi-Fi > Roaming > Fine-tune**, then press **Install & apply to APs**. A device that stays on 2.4 GHz with a good signal is asked to switch. It can say no and stays connected. A device is asked at most once a day, and once a week after two tries.
+Turn on **Prefer 5 GHz and 6 GHz (band steering)** in **Wi-Fi > Roaming > Fine-tune**, then press **Install & apply to APs**. Every 30 seconds OpenManage asks devices that sit on 2.4 GHz with a good signal to switch. A device can say no and stays connected. It does not need to have been seen on 5 GHz before.
 
-Only devices OpenManage has seen on 5 GHz are asked. Client tracking must be on, and the access point needs 802.11v.
+How soon it asks again:
+
+- No answer (for example, a sleeping phone): 2, 5, 15 and 60 minutes, then every 6 hours.
+- Said no: 30 minutes, 6 hours, then once a day.
+- Moved and came back: 5 minutes. After three moves in an hour: 1 hour.
+
+To see what happened and why, open **Wi-Fi > Clients**, select the device, then **Roams > Moves to 5 GHz**. History is kept for 7 days. The access point needs 802.11v.
 
 If **Make roaming better** says that 2.4 GHz sends as strong as 5 GHz or stronger, **Review** offers to lower the 2.4 GHz power. Far 2.4 GHz-only devices can get a weaker signal. You can undo it.
 

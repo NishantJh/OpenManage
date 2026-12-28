@@ -19,6 +19,8 @@ const (
 	monitorBatchLimit         = 5
 	monitorWorkers            = 3
 	monitorAdvisoryLock int64 = 0x4f50454e4d4f4e
+	// bandSteerAdvisoryLock guards the 5 GHz steering lane the same way.
+	bandSteerAdvisoryLock int64 = 0x4f50454e425354
 	// trackingAdvisoryLock is the same guard for the tracking lane (client and usage polls),
 	// which runs on its own ticker so a slow backup cannot delay client tracking.
 	trackingAdvisoryLock int64 = 0x4f50454e545243
@@ -297,6 +299,11 @@ func (a *app) monitorLoop(ctx context.Context) {
 	go func() {
 		defer trackingWG.Done()
 		a.internetHealthLoop(ctx)
+	}()
+	trackingWG.Add(1)
+	go func() {
+		defer trackingWG.Done()
+		a.bandSteerLoop(ctx)
 	}()
 	defer trackingWG.Wait()
 	for {
