@@ -5,7 +5,7 @@ import { apiJSON } from "../api";
 import type { DnsServerSettings } from "../types";
 import { Button, Callout, Card, Field, StatusPill, TextInput } from "./ui";
 
-// Optional read-only AdGuard Home connection, for site names when devices do not ask the router.
+// Optional read-only AdGuard Home or Pi-hole connection, for site names when devices do not ask the router.
 export default function DnsServerCard() {
   const [saved, setSaved] = useState<DnsServerSettings | null>(null),
     [url, setURL] = useState(""),
@@ -69,8 +69,9 @@ export default function DnsServerCard() {
       }
     >
       <p>
-        Works with AdGuard Home. On your main router it is read automatically. Fill this in only if
-        it runs on another device. Read only, and nothing leaves your network.
+        Works with AdGuard Home and Pi-hole 6 or newer. AdGuard Home on your main router is read
+        automatically. Fill this in for a server on another device. Pi-hole shares only its newest
+        lookups, so fewer names show. Read only, and nothing leaves your network.
       </p>
       <form
         className="ui-stack"
@@ -83,7 +84,12 @@ export default function DnsServerCard() {
           <TextInput value={url} onChange={setURL} placeholder="http://192.168.1.1:3000" />
         </Field>
         <Field label="User name">
-          <TextInput value={username} onChange={setUsername} autoComplete="off" />
+          <TextInput
+            value={username}
+            onChange={setUsername}
+            autoComplete="off"
+            placeholder="Leave empty for Pi-hole"
+          />
         </Field>
         <Field label="Password">
           <TextInput

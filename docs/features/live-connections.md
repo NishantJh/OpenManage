@@ -35,17 +35,17 @@ Without a name, the row shows who owns the address, for example "Google server" 
 
 ### Your DNS server
 
-OpenManage can read site names from AdGuard Home. No other DNS server is supported yet.
+OpenManage can read site names from AdGuard Home and Pi-hole 6 or newer. No other DNS server is supported yet.
 
 If AdGuard Home runs on your main router, there is nothing to set up: OpenManage reads its query log over the connection it already uses. AdGuard Home saves that log in batches, so the newest lookups can take a while to show a name.
 
-If AdGuard Home runs on another device, connect it:
+If AdGuard Home or Pi-hole runs on another device, connect it:
 
 1. Open **Settings** and find **Site names from your DNS server**.
-2. Under **DNS server address**, type the AdGuard Home web address (for example `http://192.168.1.1:3000`), user name and password.
+2. Under **DNS server address**, type its web address (for example `http://192.168.1.1:3000`), then the user name and password. For Pi-hole, leave the user name empty and use the web password or an app password.
 3. Press **Test and save**.
 
-OpenManage only reads the query log, and only from an address on your home network. The password is stored encrypted. AdGuard Home's query log must be on. Pi-hole cannot be used, because its log does not record addresses.
+OpenManage only reads the log, and only from an address on your home network. The password is stored encrypted. The server's query logging must be on. Pi-hole shares only its newest few hundred log lines, so fewer names show than with AdGuard Home, especially on a busy network.
 
 ## Sites visited
 
