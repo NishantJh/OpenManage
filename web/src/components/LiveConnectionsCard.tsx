@@ -264,7 +264,7 @@ function LiveConnectionsBody({
       )}
 
       {data.dns_server_error && (
-        <Callout tone="warn" title="Could not read AdGuard Home">
+        <Callout tone="warn" title="Could not read your DNS server">
           {data.dns_server_error}
         </Callout>
       )}
