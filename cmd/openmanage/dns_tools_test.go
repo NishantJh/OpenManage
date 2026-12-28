@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quic-go/quic-go"
 	"golang.org/x/net/dns/dnsmessage"
 )
 
@@ -96,7 +97,13 @@ func TestMeasureDNS(t *testing.T) {
 			}()
 		}
 	}()
-	for _, address := range []string{udp.LocalAddr().String(), web.URL + "/dns-query", "tls://" + dot.Addr().String()} {
+	doq, err := quic.ListenAddr("127.0.0.1:0", &tls.Config{Certificates: web.TLS.Certificates, NextProtos: []string{"doq"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doq.Close()
+	go serveDoQ(doq)
+	for _, address := range []string{"quic://" + doq.Addr().String(), udp.LocalAddr().String(), web.URL + "/dns-query", "tls://" + dot.Addr().String()} {
 		got := measureDNS(context.Background(), dnsServer{Name: "fake", Address: address}, trust)
 		if got.Answered != len(dnsSpeedNames) || got.MedianMS == nil || got.Error != "" {
 			t.Errorf("%s: %+v", address, got)
@@ -106,6 +113,27 @@ func TestMeasureDNS(t *testing.T) {
 	got := measureDNS(context.Background(), dnsServer{Address: "tls://" + dot.Addr().String()}, nil)
 	if got.MedianMS != nil || !strings.Contains(got.Error, "certificate") {
 		t.Errorf("untrusted: %+v", got)
+	}
+}
+
+func serveDoQ(l *quic.Listener) {
+	for {
+		c, err := l.Accept(context.Background())
+		if err != nil {
+			return
+		}
+		go func() {
+			for {
+				stream, err := c.AcceptStream(context.Background())
+				if err != nil {
+					return
+				}
+				if q, err := readFramed(stream); err == nil {
+					_, _ = stream.Write(framed(fakeAnswer(q)))
+				}
+				_ = stream.Close()
+			}
+		}()
 	}
 }
 
