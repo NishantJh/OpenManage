@@ -57,8 +57,8 @@ The image is `ghcr.io/nishantjh/openmanage:latest` by default. To pin a release,
 
 Images are published as follows:
 
-- Nightly, when `main` has changed: tags `latest`, `main` and `sha-<commit>`.
-- On each release tag `vX.Y.Z`: tags `vX.Y.Z` and `sha-<commit>`, plus `latest` when the release is not a pre-release.
+- Nightly, when `main` has changed: tags `main` (unreleased code) and `sha-<commit>`.
+- On each release tag `vX.Y.Z`: tags `vX.Y.Z` and `sha-<commit>`, plus `latest` when it is the newest release and not a pre-release.
 
 If `docker compose pull` is denied, the package is private. Open the repository's **Packages** page on GitHub, choose `openmanage`, and set its visibility to public. The image holds no secrets. Secrets come from `.env`.
 
