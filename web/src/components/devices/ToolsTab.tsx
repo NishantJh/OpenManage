@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiJSON } from "../../api";
 import type { DeviceCapabilities, DeviceToolResult } from "../../types";
-import { Button, Callout, Card, Chips, TextInput } from "../ui";
+import { Button, Callout, Card, Chips, Loading, TextInput } from "../ui";
 import MtuTest from "../diagnostics/MtuTest";
 import PathTest from "../diagnostics/PathTest";
 import PortCheck from "../diagnostics/PortCheck";
@@ -151,6 +151,9 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
                 {busy ? "Running…" : "Run"}
               </Button>
             </div>
+            {busy && (
+              <Loading label={`${current.label} to ${target.trim()} is running on the device…`} />
+            )}
             {error && <Callout tone="warn">{error}</Callout>}
             {result && (
               <>

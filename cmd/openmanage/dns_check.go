@@ -65,16 +65,47 @@ func dnsOwnerLabel(ip, owner string) string {
 	return owner + " (" + ip + ")"
 }
 
-func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
+// dnsCheckWatch hears what checkDNS is doing; cause is asked only when port 53 is taken over.
+type dnsCheckWatch struct {
+	step    func(string)
+	finding func(dnsFinding)
+	cause   func() interceptCause
+}
+
+func checkDNS(ctx context.Context, p dnsProbe, network string, watch dnsCheckWatch) []dnsFinding {
 	var out []dnsFinding
 	add := func(key, status, title, detail string) {
 		out = append(out, dnsFinding{key, status, title, detail})
+		if watch.finding != nil {
+			watch.finding(out[len(out)-1])
+		}
 	}
+	step := func(text string) {
+		if watch.step != nil {
+			watch.step(text)
+		}
+	}
+	step("Checking whether something takes over plain DNS")
 
 	// 1. Does something answer DNS for an address that has no DNS server?
 	control, controlErr := p.ask(ctx, "1.1.1.1", "example.com", dnsmessage.TypeA, dnsmessage.ClassINET)
 	intercepted := p.intercepted(ctx)
+	var cause interceptCause
+	if intercepted && watch.cause != nil {
+		step("Reading your router's firewall rules")
+		cause = watch.cause()
+	}
 	switch {
+	case intercepted && cause.Cause == interceptRouter:
+		to := "its own DNS server"
+		if cause.To != "" {
+			to = "the DNS server at " + cause.To
+		}
+		add("intercept", dnsOK, "Your router handles all plain DNS",
+			"A firewall rule on your router sends all plain DNS to "+to+". This is normal for ad blocking or AdGuard Home.")
+	case intercepted && cause.Cause == interceptBeyond:
+		add("intercept", dnsWarn, "Plain DNS is intercepted beyond your router",
+			"Your router has no rule that takes over port 53, so it is likely your internet provider or another box in between. Use encrypted DNS.")
 	case intercepted:
 		add("intercept", dnsWarn, "Plain DNS is intercepted",
 			"An address with no DNS server answered. Your router or internet provider takes over port 53. If you did not set this on your router, use encrypted DNS.")
@@ -86,6 +117,7 @@ func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
 	}
 
 	// 2. Do questions sent to a public resolver reach that resolver?
+	step("Asking Cloudflare and Google who answers")
 	var wrong []string
 	checked := 0
 	for _, want := range []struct{ name, address, owner string }{
@@ -102,6 +134,8 @@ func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
 		}
 	}
 	switch {
+	case len(wrong) > 0 && cause.Cause == interceptRouter:
+		add("redirect", dnsOK, "Public DNS goes to your router's choice", "Expected with your router's rule. "+strings.Join(wrong, " "))
 	case len(wrong) > 0:
 		add("redirect", dnsWarn, "Your DNS choice is being redirected", strings.Join(wrong, " "))
 	case checked == 0:
@@ -118,6 +152,7 @@ func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
 	}
 
 	// 3. Who does the network's own DNS send questions through?
+	step("Asking your DNS server " + network + " where its questions come out")
 	exitIP, exitOwner := p.resolverExit(ctx, network)
 	if exitIP == "" {
 		add("network", dnsUnknown, "Your network's DNS did not answer", "Check the address "+network+" and try again.")
@@ -130,6 +165,7 @@ func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
 	}
 
 	// 4. Is "no such name" replaced with an address?
+	step("Asking " + network + " for a made-up name")
 	m, err := p.ask(ctx, network, randomLabel()+".com", dnsmessage.TypeA, dnsmessage.ClassINET)
 	switch {
 	case err != nil || (m.RCode != dnsmessage.RCodeNameError && firstIP(m) == "" && m.RCode != dnsmessage.RCodeSuccess):
@@ -171,5 +207,14 @@ func (a *app) runDNSCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	writeJSON(w, http.StatusOK, map[string]any{"findings": checkDNS(ctx, liveDNSProbe(), in.Network), "ran_at": time.Now().UTC()})
+	send := streamJSON(w)
+	checkDNS(ctx, liveDNSProbe(), in.Network, dnsCheckWatch{
+		step:    func(text string) { send(map[string]any{"type": "step", "text": text}) },
+		finding: func(f dnsFinding) { send(map[string]any{"type": "finding", "finding": f}) },
+		cause: func() interceptCause {
+			id, address := a.dnsRouter(ctx)
+			return a.dnsInterceptCause(ctx, id, address)
+		},
+	})
+	send(map[string]any{"type": "done"})
 }

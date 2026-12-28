@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { apiJSON } from "../../api";
 import type { PortCheckResult } from "../../types";
-import { Callout, TextInput } from "../ui";
+import { Callout, Loading, TextInput } from "../ui";
 import TargetForm from "./TargetForm";
 import { portVerdict, type Verdict } from "./netTools";
 
@@ -48,6 +48,11 @@ export default function PortCheck({ deviceId }: { deviceId: string }) {
         <TextInput label="Port" inputMode="numeric" value={port} onChange={setPort} />
       </TargetForm>
       {!validPort && <p className="field-help">Enter a port from 1 to 65535.</p>}
+      {busy && (
+        <Loading
+          label={`Connecting from the device to ${target.trim()} port ${n}. Gives up after 8 seconds…`}
+        />
+      )}
       {error && <Callout tone="warn">{error}</Callout>}
       {verdict && (
         <Callout tone={verdict.tone} title={verdict.title}>

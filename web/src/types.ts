@@ -119,6 +119,8 @@ export type PortCheckResult = {
   state: "open" | "closed" | "no_answer" | "blocked";
   millis: number;
 };
+export type MtuEvent =
+  { type: "size"; size: number; got: boolean | null } | { type: "done"; result: MtuResult };
 export type MtuResult = {
   status: "ok" | "no_answer" | "no_address";
   mtu: number;
@@ -3291,12 +3293,27 @@ export type DnsSpeedResult = DnsServer & {
   answered: number;
   total: number;
   error: string;
+  /** A plain server not asked, because something on the way would have answered for it. */
+  hijacked?: boolean;
 };
-export type DnsSpeedRun = { results: DnsSpeedResult[]; intercepted: boolean; ran_at: string };
+export type DnsInterceptCause = "router" | "beyond" | "";
+export type DnsSpeedEvent =
+  | { type: "step"; text: string }
+  | {
+      type: "plan";
+      servers: DnsServer[];
+      intercepted: boolean;
+      cause: DnsInterceptCause;
+      to: string;
+    }
+  | { type: "start"; index: number }
+  | { type: "result"; index: number; result: DnsSpeedResult }
+  | { type: "done" };
 export type DnsFinding = {
   key: string;
   status: "ok" | "warn" | "unknown";
   title: string;
   detail: string;
 };
-export type DnsCheckRun = { findings: DnsFinding[]; ran_at: string };
+export type DnsCheckEvent =
+  { type: "step"; text: string } | { type: "finding"; finding: DnsFinding } | { type: "done" };
