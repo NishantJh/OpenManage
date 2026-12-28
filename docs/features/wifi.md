@@ -54,6 +54,10 @@ Open **Wi-Fi > Roaming > Fine-tune > Roaming check** and select **Never add roam
 
 Administrators and operators only. It never runs by itself. Each use is in the audit log with the masked address.
 
+## Access points check each other
+
+With two or more access points, one listens for the others, only on a radio with no one connected, at night or during a health check. After a few days it knows the normal picture and warns if a neighbour stops hearing a Wi-Fi, or hears it much weaker. APs far apart show "unknown". It never restarts or changes anything. Turn it off on the Wi-Fi page under Access points check each other.
+
 ## Safety and limits
 
 - Wi-Fi names and passwords are never changed on their own. Clients never rejoin without your say-so.

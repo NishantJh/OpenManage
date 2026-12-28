@@ -14,6 +14,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 | --- | --- | --- |
 | Config (UCI) | `config_snapshots` | Newest row is the current config. Per-device cap = `monitoring_settings.snapshot_retention` (5-500, default 100), separate from the backup limits (`device_backups.source` = scheduled, manual or change, `device_backups.reason` = restore-point label for change backups, e.g. "Before firmware 25.12.6"; limits `backup_retention`, `backup_retention_manual`, `backup_retention_change`, each 1-20, pruned per source; pinned never pruned) |
 | Facts (model, release, board, radios, packages, ports) | `device_records`, `device_port_counts` | Typed rows (section 10) |
+| Which neighbour access points hear an AP | `device_records` (`wifi` / `heard by`) | Per listener and band: times heard, misses in a row, usual and last signal, channel. Built from idle-radio scans; kept 7 days after last heard |
 | Broadcasting Wi-Fi networks | `device_records` (`wifi` / `on air`) | Sections with a hostapd object at the last client poll, plus radar-wait sections and since when. Older than 15 minutes means unknown |
 | Device MAC | `device_facts` | Readers take the MAC here, not from ARP |
 | Status | `devices.status`, `last_seen_at` | |

@@ -1569,6 +1569,11 @@
       "excluded": {}
     }
   },
+  "PUT /api/wifi-listen/settings": {
+    "fields": {
+      "automatic": {}
+    }
+  },
   "PUT /api/wifi-repair/settings": {
     "fields": {
       "automatic": {}

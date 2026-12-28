@@ -157,3 +157,13 @@ Apply to APs records a `long_jobs` row with one entry per access point and its c
 ## Band and channel per client
 
 `ubus call hostapd.<iface> get_clients` answers with `freq` (MHz) next to the clients, so the client poll needs no extra command. `wifiBandChannel` turns it into band and channel (2.4, 5 and 6 GHz). A frequency change moves the state version, so open pages re-read. A client that is not connected, or whose reading is older than two poll intervals, gets no band or channel: nothing is better than a wrong one. The web helper `bandChannel.ts` words it everywhere. The Topology radio label prefers this channel over the stored radio setting.
+
+## Neighbour check
+
+`wifi_heard.go`. "Status up" does not prove a radio is on the air, so other access points listen for its beacons.
+
+- Listening is the AP neighbour read (`ap_readings.go`) with `iw scan ap-force`; mac80211 refuses a scan on a beaconing AP without it. A radio with any station (clients, mesh, uplink) is never scanned. DFS radios may refuse to leave their channel; that reads as unknown.
+- When: hourly in the router's learned quiet hours (else 03:00 to 06:00), hourly elsewhere only to confirm one first miss, and on a health check (up to 3 neighbours).
+- Normal picture: a neighbour counts after 3 reads over at least 20 hours. Two misses in a row, or two reads 15 dB below usual, by every counting neighbour that listened in the last 48 hours, is a warning. One that still hears it is enough to be fine. A miss counts only when that listener's scan of the band returned something. Not heard for 7 days: forgotten.
+- Never heard, one access point, not scanned: unknown, not a fault. A channel other than the set one is shown as text only (radar fallback is normal).
+- Warns only (attention item, health row `wifi_heard`). Auto-repair does not read it. Off switch: user fact `wifi_listen_off`.
