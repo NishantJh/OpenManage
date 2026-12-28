@@ -105,6 +105,10 @@ func measureDNS(ctx context.Context, s dnsServer, tlsBase *tls.Config) dnsSpeedR
 		times = append(times, time.Since(start))
 	}
 	out.Answered = len(times)
+	// Our own time budget ending is not the server's silence.
+	if ctx.Err() != nil && len(times) == 0 {
+		out.Error = "not tested: the test ran out of time"
+	}
 	if len(times) == 0 {
 		return out
 	}

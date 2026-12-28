@@ -106,6 +106,8 @@ func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
 		add("redirect", dnsWarn, "Your DNS choice is being redirected", strings.Join(wrong, " "))
 	case checked == 0:
 		add("redirect", dnsUnknown, "Redirection not checked", "Cloudflare and Google did not identify themselves.")
+	case intercepted:
+		add("redirect", dnsUnknown, "Who answers is not certain", "Answers still carry Cloudflare or Google addresses, but port 53 is intercepted.")
 	default:
 		add("redirect", dnsOK, "Public DNS reaches who you asked", "Questions to Cloudflare or Google were answered by them.")
 	}
