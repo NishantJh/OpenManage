@@ -101,7 +101,7 @@ describe("LiveConnectionsCard", () => {
     const html = renderCard("admin", true);
     expect(html).toContain("Live connections");
     expect(html).toContain("Show now");
-    expect(html).toContain("Nothing is stored.");
+    expect(html).toContain("Stored only while Sites visited is on.");
   });
 
   it("renders the destination map and DB-IP attribution", () => {
