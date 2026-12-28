@@ -305,8 +305,10 @@ export default function WifiUsteerCard({
                     disabled={!isAdmin || !enabled || busy !== ""}
                   />
                   <small className="muted">
-                    Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is
-                    good.
+                    A device with a good signal that stays on 2.4 GHz is asked to switch to 5 GHz.
+                    It can say no and stays connected; after two refusals it is left alone for a
+                    week. Only devices OpenManage has seen on 5 GHz are asked, never on networks
+                    marked Never add roaming. Needs client tracking and 802.11v on the access point.
                   </small>
                 </div>
                 <Checkbox

@@ -8268,6 +8268,17 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             },
           },
           {
+            code: "band_power",
+            kind: "setting",
+            severity: "note",
+            title: "Living room AP: 2.4 GHz sends as strong as 5 GHz or stronger",
+            detail:
+              "2.4 GHz is set to 22 dBm and 5 GHz to 20 dBm. Devices tend to join the louder band, so they stay on 2.4 GHz. Lowering 2.4 GHz can weaken far 2.4 GHz-only devices, such as smart plugs or cameras. You can undo it.",
+            setting: "Turn 2.4 GHz down from 22 to 16 dBm.",
+            devices: ["Living room AP"],
+            evidence: { from: ago(10080), to: now(), client_count: 0, clients: [], figures: [] },
+          },
+          {
             code: "channel_clash",
             kind: "setting",
             severity: "note",

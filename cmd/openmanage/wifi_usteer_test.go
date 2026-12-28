@@ -448,3 +448,24 @@ func TestUsteerSteersOnlyUnmarkedNetworks(t *testing.T) {
 		t.Fatal("the commands sit inside sh -c quotes and must hold no single quote")
 	}
 }
+
+// usteer's default "aggressiveness" (3) follows a transition request with a forced disconnect.
+func TestUsteerNeverKicksWithoutHardKick(t *testing.T) {
+	set := defaultUsteerSettings()
+	set.BandSteering, set.AskToMove = true, true
+	vals := usteerConfigValues(set)
+	if vals["aggressiveness"] != "1" || vals["load_kick_enabled"] != "0" || vals["probe_steering"] != "0" {
+		t.Fatalf("vals = %v", vals)
+	}
+	cmd := usteerSetupOperation(vals).command
+	if !strings.Contains(cmd, "grep -q aggressiveness /sbin/usteerd || uci set usteer.@usteer[0].roam_kick_delay=2147483647") {
+		t.Fatalf("an usteer without aggressiveness must get an endless kick delay: %s", cmd)
+	}
+	set.HardKick = true
+	if vals := usteerConfigValues(set); vals["aggressiveness"] != "3" || vals["load_kick_enabled"] != "" {
+		t.Fatalf("hard kick keeps usteer's behaviour: %v", vals)
+	}
+	if strings.Contains(usteerSetupOperation(usteerConfigValues(set)).command, "2147483647") {
+		t.Fatal("hard kick must keep its own delay")
+	}
+}

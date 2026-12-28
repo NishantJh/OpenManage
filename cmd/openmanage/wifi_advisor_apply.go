@@ -266,6 +266,27 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 			f.Items = append(f.Items, advisorFixItem{Kind: kind, DeviceID: id})
 		}
 	}
+	// 2.4 GHz louder than 5 GHz: only the 2.4 GHz radios are turned down.
+	for _, s := range rep.Suggestions {
+		if s.Code != "band_power" || len(s.DeviceIDs) == 0 {
+			continue
+		}
+		id := s.DeviceIDs[0]
+		if keepLoud[id] != "" {
+			if s.Fix != nil {
+				s.Fix.Why = leftAlone(id)
+			}
+			continue
+		}
+		cfg := cfgByID[id]
+		for _, l := range advisor.LoudLowBand(cfg, first(excluded)) {
+			f, ok := wirelessField(l.Radio, "txpower")
+			if value := strconv.Itoa(l.Target); ok && f.Validate(value) == "" {
+				add(id, "wireless."+l.Radio+".txpower", "Transmit power ("+l.Radio+", 2.4 GHz, dBm)", strconv.Itoa(l.Power), value)
+				fixes(s.Fix, "power", id)
+			}
+		}
+	}
 	// Channels: move the later AP of a clashing pair when a whole free channel exists.
 	fleet := advisorFleetRadios(cfgByID)
 	updateFleet := func(id, radio, band string, target int) {

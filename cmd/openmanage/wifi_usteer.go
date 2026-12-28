@@ -181,8 +181,15 @@ func usteerConfigValues(set usteerSettings) map[string]string {
 		"roam_process_timeout":  "5",
 		"signal_diff_threshold": "10",
 		"assoc_steering":        "0",
-		"min_snr":               "0",
-		"roam_kick_delay":       "0",
+		// usteer compares raw signals, which are weaker on 5 GHz, so hiding answers to a scan
+		// can push a device to 2.4 GHz.
+		"probe_steering":  "0",
+		"min_snr":         "0",
+		"roam_kick_delay": "0",
+		// 1 = only ask. usteer's default (3) marks a disconnect as imminent and then forces it.
+		"aggressiveness": "1",
+		// Kicking on a busy channel disconnects clients too.
+		"load_kick_enabled": "0",
 	}
 	if set.BandSteering {
 		vals["band_steering_interval"] = "120000"
@@ -204,6 +211,8 @@ func usteerConfigValues(set usteerSettings) map[string]string {
 		}
 		vals["min_snr"] = strconv.Itoa(minSNR)
 		vals["roam_kick_delay"] = "5000"
+		vals["aggressiveness"] = "3"
+		delete(vals, "load_kick_enabled")
 	}
 	return vals
 }
@@ -418,6 +427,11 @@ func usteerSetupOperation(vals map[string]string, steerOnly ...string) operation
 	var uciCmds strings.Builder
 	for _, k := range keys {
 		fmt.Fprintf(&uciCmds, "uci set usteer.@usteer[0].%s=%s\n", k, vals[k])
+	}
+	// An older usteer has no "aggressiveness" and disconnects once roam_kick_delay runs out, even
+	// after a polite ask. Give it a delay it never reaches.
+	if vals["aggressiveness"] == "1" {
+		uciCmds.WriteString("  grep -q aggressiveness /sbin/usteerd || uci set usteer.@usteer[0].roam_kick_delay=2147483647\n")
 	}
 	uciCmds.WriteString(usteerSSIDListCommands(steerOnly))
 	cmd := "sh -c '\n" +
