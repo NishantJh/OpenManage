@@ -39,10 +39,19 @@ func acScanOperationFor(iface string) (operation, bool) {
 		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: rolesAdmin,
 		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
-			`if o=$(iw dev ` + iface + ` scan ap-force 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +
+			`if o=$(iw dev ` + iface + ` scan ap-force 2>&1); then echo "@@scan ` + iface + `"; echo "$o" | ` +
 			`grep -E '^BSS |^	freq: |^	signal: |^[[:space:]]+\* (secondary channel offset|channel width): ' | head -n 1800; ` +
-			`else echo "@@scanfailed ` + iface + `"; fi`,
+			`else echo "@@scanfailed ` + iface + `"; echo "$o" | head -n 1; fi`,
 	}, true
+}
+
+// acReadOperation picks how to look at one radio: a scan, or only its counters when more
+// devices are connected than this check may disturb.
+func acReadOperation(iface string, clients, maxActive int) (operation, bool) {
+	if clients > maxActive {
+		return acSurveyOperationFor(iface)
+	}
+	return acScanOperationFor(iface)
 }
 
 // acSurveyOperationFor reads only the survey counters of one interface: passive, no
@@ -81,6 +90,7 @@ type acScanData struct {
 	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
 	Scan        map[string][]autochannel.Neighbour
 	ScanFailed  map[string]bool // asked to scan and could not: neighbours unknown
+	ScanError   map[string]int  // errno iw gave for a failed scan, when it gave one
 	Phy         map[string]map[int]autochannel.Channel
 	phyBand     map[string]string         // phy -> band ("5g" or "6g")
 	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
@@ -99,6 +109,7 @@ var (
 	acDFSState  = regexp.MustCompile(`^DFS state: ([A-Za-z]+)`)
 	acRegPhy    = regexp.MustCompile(`^phy#([0-9]+)( \(.*\))?$`)
 	acRegLine   = regexp.MustCompile(`^country ([A-Z0-9]{2}): DFS-([A-Za-z]+)$`)
+	acErrno     = regexp.MustCompile(`\(-([0-9]+)\)\s*$`)
 	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
 )
 
@@ -123,7 +134,7 @@ func freqToChannel(freq int) (int, string) {
 func parseACScan(output string) acScanData {
 	d := acScanData{
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
-		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{}, ScanFailed: map[string]bool{},
+		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{}, ScanFailed: map[string]bool{}, ScanError: map[string]int{},
 		Phy: map[string]map[int]autochannel.Channel{}, phyBand: map[string]string{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
 		Reg: map[string]acRegDomain{},
 	}
@@ -216,6 +227,10 @@ func parseACScan(output string) acScanData {
 			continue
 		}
 		switch section {
+		case "scanfailed":
+			if m := acErrno.FindStringSubmatch(line); m != nil {
+				d.ScanError[name], _ = strconv.Atoi(m[1])
+			}
 		case "wireless":
 			wireless.WriteString(line)
 			wireless.WriteByte('\n')

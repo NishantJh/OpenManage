@@ -99,9 +99,10 @@ func acLocation(tz string) *time.Location {
 }
 
 // acScanLimit is the most devices a radio may have and still be scanned. A scan leaves the
-// channel, so only an automatic cycle inside a change window the admin set may disturb anyone.
+// channel for a moment: a manual check and an automatic cycle inside the change window (any
+// time when the window is off) scan radios in light use; outside it the cycle only watches.
 func acScanLimit(s acSettingsRow, now time.Time, dry bool) int {
-	if !dry && s.WindowEnabled && acInWindow(s, now) {
+	if dry || acInWindow(s, now) {
 		return autochannel.ScanMaxClients
 	}
 	return 0
@@ -259,17 +260,14 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 	d.Scan = parseACScan(res.Output)
 	// Scan only radios that are eligible and not busy; everything else is left alone.
 	for _, r := range buildACRadios([]acDevice{*d}) {
-		if !r.NeedsScan || r.Skip != "Not scanned." {
+		if !r.NeedsScan {
 			continue
 		}
 		ifs := d.Scan.RadioIfaces[r.Radio]
 		if len(ifs) == 0 {
 			continue
 		}
-		op, ok := acScanOperationFor(ifs[0])
-		if r.Clients > maxActive {
-			op, ok = acSurveyOperationFor(ifs[0])
-		}
+		op, ok := acReadOperation(ifs[0], r.Clients, maxActive)
 		if !ok || ctx.Err() != nil {
 			continue
 		}
@@ -278,6 +276,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 		}
 		sr := session.run(op)
 		if sr.Status != "ok" {
+			if r.Clients <= maxActive { // a scan that did not finish is a failed scan, with a reason
+				d.Scan.ScanFailed[ifs[0]] = true
+			}
 			continue
 		}
 		part := parseACScan(sr.Output)
@@ -289,6 +290,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 		}
 		for k := range part.ScanFailed {
 			d.Scan.ScanFailed[k] = true
+		}
+		for k, v := range part.ScanError {
+			d.Scan.ScanError[k] = v
 		}
 	}
 	a.ingestChannelScan(ctx, ingestSourcePoll, d.ID, d.Scan)

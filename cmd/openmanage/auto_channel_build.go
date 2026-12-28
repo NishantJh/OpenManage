@@ -60,6 +60,20 @@ func withoutDFSChannels(band string, allowed map[int]autochannel.Channel) map[in
 	return out
 }
 
+// acScanFailedReason says in plain words why a radio could not look around. errno is what iw
+// reported (16 busy, 95 not supported), 0 when it gave none or the command did not finish.
+func acScanFailedReason(errno int, dfs bool) string {
+	switch {
+	case errno == 95:
+		return "This Wi-Fi driver cannot scan while the network is on, so nearby networks are unknown."
+	case errno == 16 && dfs:
+		return "This radio is on a radar (DFS) channel and refused to scan, so nearby networks are unknown. It can be checked on a non-radar channel."
+	case errno == 16:
+		return "The radio was busy and did not scan. Try Check now again in a minute."
+	}
+	return "The scan did not finish, so nearby networks are unknown. Try Check now again."
+}
+
 // buildACRadios lists the 5 GHz and 6 GHz radios of the given devices that auto channel
 // may consider, with reasons for the ones it must leave alone.
 func buildACRadios(devs []acDevice) []autochannel.Radio {
@@ -175,12 +189,15 @@ func buildACRadios(devs []acDevice) []autochannel.Radio {
 					r.Neighbours = append([]autochannel.Neighbour(nil), sc...)
 				}
 			}
-			failed := false
+			failed, errno := false, 0
 			for _, in := range ifaces {
 				failed = failed || d.Scan.ScanFailed[in]
+				if n := d.Scan.ScanError[in]; n != 0 {
+					errno = n
+				}
 			}
 			if r.Skip == "" && !scanned && failed {
-				r.Skip = "The scan did not run, so nearby networks are unknown."
+				r.Skip = acScanFailedReason(errno, r.Allowed[r.Channel].DFS || autochannel.StaticDFS(band, r.Channel))
 			} else if r.Skip == "" && !scanned {
 				r.NeedsScan = true
 				if clientsUnknown {
