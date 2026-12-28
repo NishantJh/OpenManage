@@ -6386,7 +6386,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           ready: false,
         });
       }
-      return [200, { ok: true }];
+      return [
+        200,
+        {
+          saved: true,
+          access_points: [
+            { name: "Hallway AP", status: "heard", dbm: -52 },
+            { name: "Office AP", status: "heard", dbm: -68 },
+          ],
+        },
+      ];
     }
     if (method === "DELETE") {
       const id = new URLSearchParams(path.split("?")[1] ?? "").get("room_id");

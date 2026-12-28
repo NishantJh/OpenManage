@@ -57,6 +57,8 @@ type app struct {
 	clientPolls pollTracker
 	// steerSlow spaces out the 5 GHz steering reads of slow or offline APs.
 	steerSlow steerBackoff
+	// calRead reads one access point for a calibration capture; tests replace it. Nil means SSH.
+	calRead func(ctx context.Context, deviceID string) (string, error)
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
 	// usageOffload holds each device's flow offload flags (in memory only).
@@ -773,7 +775,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi-client-events", a.listWifiClientEvents)
 	handle("GET /api/wifi/room-stays", a.wifiRoomStays)
 	handle("GET /api/wifi/calibration", a.listCalibration)
-	handle("POST /api/wifi/calibration", a.addCalibration)
+	handleLong("POST /api/wifi/calibration", time.Minute, a.addCalibration)
 	handle("DELETE /api/wifi/calibration", a.resetCalibration)
 	handle("GET /api/home-assistant", a.getHomeAssistant)
 	handle("PUT /api/home-assistant", a.putHomeAssistant)

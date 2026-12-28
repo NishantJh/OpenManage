@@ -82,8 +82,17 @@ func TestCalibrationEndToEnd(t *testing.T) {
 	}
 	p := phone(9)
 	now := time.Now()
+	// What each access point answers when asked: AP1 has the phone, AP2 only hears it.
+	heard1, heard2 := -45, -70
+	a.calRead = func(_ context.Context, id string) (string, error) {
+		if id == ids["AP1"] {
+			return calOutput(p.MAC, heard1, 0), nil
+		}
+		return calOutput(p.MAC, 0, heard2), nil
+	}
 	poll := func(ap1, ap2 int) {
 		t.Helper()
+		heard1, heard2 = ap1, ap2
 		if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{{MAC: p.MAC, Interface: "phy0-ap0", Signal: intp(ap1)}}); err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +125,7 @@ func TestCalibrationEndToEnd(t *testing.T) {
 			poll(ap1, ap2)
 			rec := httptest.NewRecorder()
 			a.addCalibration(rec, calReq("POST", "/api/wifi/calibration", map[string]string{"client": id, "room_id": room}, "operator"))
-			if rec.Code != http.StatusNoContent {
+			if rec.Code != http.StatusOK {
 				t.Fatalf("calibrate %s: %d %s", room, rec.Code, rec.Body)
 			}
 		}

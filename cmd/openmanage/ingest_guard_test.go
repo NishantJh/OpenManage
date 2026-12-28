@@ -19,6 +19,7 @@ var ingestReaderNotStored = map[string]string{
 	"readRadio":                       "Wi-Fi repair: who is connected, read before one restart and not kept; the verify step stores what is on the air",
 	"readApplyWANProbe":               "audit W1/W4: gateway, public ping and name lookup compared before and after one apply or restore; judged once, the outcome is the change's or restore's status",
 	"readRestoreHealth":               "audit W4: radios and dnsmasq the restored config expects, read once after a restore and judged at once; the outcome is the restore's status",
+	"readCalibrationAP":               "room calibration: live read for one capture; only the captured device's signals are kept (wifi_room_samples), client facts are stored by the client poll",
 	"sampleInternetHealth":            "time series in internet_health_samples (like usage_hourly), not device_records",
 	"readIfaceBytes":                  "night tune path check: counters compared once inside one run, never stored",
 	"ifaceRxBytes":                    "night tune path check: two counter reads compared once inside one run to prove the speed test crossed this device; a lone counter means nothing stored",

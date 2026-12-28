@@ -5485,12 +5485,25 @@ td:nth-child(4) {
 .fp-cal-dots i.on {
   background: var(--ok);
 }
-.fp-cal-ok {
-  display: inline-flex;
-  align-items: center;
+.fp-cal-step .fp-cal-aps {
+  display: grid;
   gap: 4px;
-  color: var(--ok-ink);
-  font-weight: 600;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-cal-aps li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.fp-cal-aps b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-cal-next {
+  margin: 8px 0 0;
 }
 @media (max-width: 760px) {
   /* Keep the map sheet above the 65 px page switcher. The sheet styles are scoped under .fp-sheet
