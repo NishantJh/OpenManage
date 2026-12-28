@@ -34,6 +34,12 @@ const (
 	apReadPerAP      = 50 * time.Second
 )
 
+// radioBusyShell sets busy=1 unless every interface on radio $w has a readable, empty
+// station list. A scan leaves the channel, so a busy radio is never scanned.
+const radioBusyShell = `busy=0; for j in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
+	`[ "$(iw dev "$j" info 2>/dev/null | awk '$1=="wiphy"{print $2}')" = "$w" ] || continue; ` +
+	`if s=$(iw dev "$j" station dump 2>/dev/null); then [ "$(echo "$s" | grep -c '^Station ')" = 0 ] || busy=1; else busy=1; fi; done; `
+
 // apReadingOperation builds the one fixed read-only command. active only adds a scan on radios
 // that have no associated stations; there is no way to pass anything else into the shell text.
 func apReadingOperation(active bool) operation {
@@ -41,9 +47,7 @@ func apReadingOperation(active bool) operation {
 	// list, and the marker is printed only when the scan itself succeeded.
 	scan := ""
 	if active {
-		scan = `busy=0; for j in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
-			`[ "$(iw dev "$j" info 2>/dev/null | awk '$1=="wiphy"{print $2}')" = "$w" ] || continue; ` +
-			`if s=$(iw dev "$j" station dump 2>/dev/null); then [ "$(echo "$s" | grep -c '^Station ')" = 0 ] || busy=1; else busy=1; fi; done; ` +
+		scan = radioBusyShell +
 			`if [ "$busy" = 1 ]; then echo "@@busy $i"; elif iw dev "$i" scan ap-force >/dev/null 2>&1; then echo "@@scanned $i"; else echo "@@failed $i"; continue; fi; `
 	}
 	name, label := "wifi_ap_readings", "Wi-Fi neighbour read"

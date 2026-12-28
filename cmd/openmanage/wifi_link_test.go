@@ -81,6 +81,10 @@ func TestMeshScanCommandUsesOnlyStockTools(t *testing.T) {
 		"iw": true, "dev": true, "awk": true, "print": true, "iface": true, "v": true, "bss": true,
 		"signal": true, "sig": true, "ssid": true, "sub": true, "if": true, "ap": true, "true": true,
 		"n": true, "null": true, "Interface": true, "BSS": true, "SSID": true, "t": true,
+		// The idle-radio check and ap-force scan: shell words, BusyBox head/grep and iw arguments.
+		"ap-force": true, "o": true, "w": true, "j": true, "s": true, "info": true, "wiphy": true, "busy": true,
+		"head": true, "grep": true, "c": true, "station": true, "dump": true, "Station": true, "then": true,
+		"elif": true, "else": true, "fi": true, "continue": true, "failed": true,
 	}
 	for _, word := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(meshScanOperation.command, -1) {
 		if !allowed[word] {
