@@ -7,9 +7,9 @@ set -Euo pipefail
 # prefix that scripts/smoke-test.sh uses. Lab stacks, Immich and user data never
 # match, so they are always left alone.
 #
-# A project with a container that started less than OPENMANAGE_SMOKE_ACTIVE_MINUTES
-# ago is skipped, so a cleanup at the start of one job cannot delete a smoke stack
-# that another job on the same Docker host is still using.
+# A project with a container or volume created or started less than
+# OPENMANAGE_SMOKE_ACTIVE_MINUTES ago is skipped, so a cleanup in one job cannot
+# delete a smoke stack that another job on the same Docker host is still using.
 #
 # Usage: ci-volume-cleanup.sh [--dry-run]
 prefix="openmanage-smoke-"
@@ -30,16 +30,20 @@ mapfile -t projects < <(docker volume ls --format '{{.Label "com.docker.compose.
 for p in "${projects[@]}"; do
   [[ -n "$p" ]] || continue
 
-  # Skip a stack that another job is still using.
+  # Skip a stack that another job is still using. A stack that is still starting has
+  # containers that are not running yet, so look at every container and volume.
   active=0
-  mapfile -t running < <(docker ps -q --filter "label=com.docker.compose.project=$p")
-  for id in "${running[@]}"; do
-    started="$(docker inspect --format '{{.State.StartedAt}}' "$id" 2>/dev/null || true)"
-    if [[ -n "$started" ]]; then
-      started_epoch="$(date -d "$started" +%s 2>/dev/null || echo 0)"
-      if (( now - started_epoch < active_minutes * 60 )); then
-        active=1
-      fi
+  mapfile -t times < <(
+    docker ps -aq --filter "label=com.docker.compose.project=$p" |
+      xargs -r docker inspect --format '{{.Created}}{{"\n"}}{{.State.StartedAt}}' 2>/dev/null
+    docker volume ls -q --filter "label=com.docker.compose.project=$p" |
+      xargs -r docker volume inspect --format '{{.CreatedAt}}' 2>/dev/null
+  )
+  for t in "${times[@]}"; do
+    [[ -n "$t" ]] || continue
+    epoch="$(date -d "$t" +%s 2>/dev/null || echo 0)"
+    if (( now - epoch < active_minutes * 60 )); then
+      active=1
     fi
   done
   if (( active )); then
