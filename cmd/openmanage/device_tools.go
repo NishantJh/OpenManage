@@ -51,6 +51,19 @@ func validToolTarget(target string) bool {
 	return len(target) > 0 && len(target) <= 253 && toolTargetPattern.MatchString(target)
 }
 
+// allowToolRun spends one of the user's diagnostic runs, or answers 429.
+func allowToolRun(w http.ResponseWriter, r *http.Request) bool {
+	user := r.Context().Value(userContextKey).(authUser)
+	allowed, retryAfter := toolRuns.allow(user.ID, time.Now())
+	if allowed {
+		return true
+	}
+	secs := max(int(retryAfter.Seconds()+0.5), 1)
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	writeError(w, http.StatusTooManyRequests, "too many diagnostics; wait a moment and try again")
+	return false
+}
+
 // runDeviceTool serves POST /api/devices/{id}/tools. The target is audited before the
 // command runs, and a failed audit stops it.
 func (a *app) runDeviceTool(w http.ResponseWriter, r *http.Request) {
@@ -80,13 +93,7 @@ func (a *app) runDeviceTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	if allowed, retryAfter := toolRuns.allow(user.ID, time.Now()); !allowed {
-		secs := int(retryAfter.Seconds() + 0.5)
-		if secs < 1 {
-			secs = 1
-		}
-		w.Header().Set("Retry-After", strconv.Itoa(secs))
-		writeError(w, http.StatusTooManyRequests, "too many diagnostics; wait a moment and try again")
+	if !allowToolRun(w, r) {
 		return
 	}
 	target, err := a.loadDeviceTarget(r.Context(), deviceID)

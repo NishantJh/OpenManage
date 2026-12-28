@@ -1812,6 +1812,17 @@ function tagDemoSchema<
 }
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
+const demoDnsServers: T.DnsServer[] = (
+  [
+    ["Cloudflare", "plain", "1.1.1.1"],
+    ["Cloudflare", "https", "https://cloudflare-dns.com/dns-query"],
+    ["Google", "plain", "8.8.8.8"],
+    ["Google", "tls", "tls://dns.google"],
+    ["Quad9", "quic", "quic://dns.quad9.net"],
+    ["AdGuard", "quic", "quic://dns.adguard-dns.com"],
+  ] as const
+).map(([name, protocol, address]) => ({ name, protocol, address }));
+let demoDnsCustom: T.DnsServer[] = [];
 let demoLed: {
   enabled: boolean;
   group: string;
@@ -9847,6 +9858,74 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   m = p.match(/^\/api\/devices\/([^/]+)\/mtu-test$/);
   if (m && method === "POST")
     return [200, { status: "ok", mtu: 1492, silent: false } satisfies T.MtuResult];
+  if (p === "/api/dns-tools" && method === "GET")
+    return [
+      200,
+      {
+        servers: demoDnsServers,
+        list_updated: "2026-12-28",
+        custom: demoDnsCustom,
+        router_address: demoHas("empty") ? "" : "192.168.1.1",
+      } satisfies T.DnsTools,
+    ];
+  if (p === "/api/dns-tools/servers" && method === "PUT") {
+    demoDnsCustom = (body?.servers ?? []).map((x: { name: string; address: string }) => ({
+      name: x.name || x.address,
+      protocol: (/^(https|tls|quic):/.exec(x.address)?.[1] ?? "plain") as T.DnsProtocol,
+      address: x.address,
+    }));
+    return [200, { custom: demoDnsCustom }];
+  }
+  if (p === "/api/dns-tools/speed" && method === "POST") {
+    const results = [...demoDnsCustom, ...demoDnsServers].map((x, i) => {
+      const silent = x.protocol === "quic" && i % 2 === 0;
+      return {
+        ...x,
+        median_ms: silent ? null : 8 + ((i * 7) % 30),
+        uncached_ms: silent ? null : 38 + ((i * 13) % 90),
+        connect_ms: null,
+        answered: silent ? 0 : 5,
+        total: 5,
+        error: silent ? "no answer in time (may be blocked)" : "",
+      };
+    });
+    return [200, { results, intercepted: false, ran_at: now() } satisfies T.DnsSpeedRun];
+  }
+  if (p === "/api/dns-tools/check" && method === "POST")
+    return [
+      200,
+      {
+        findings: [
+          {
+            key: "intercept",
+            status: "ok",
+            title: "No interception seen",
+            detail: "An address with no DNS server stayed silent.",
+          },
+          {
+            key: "redirect",
+            status: "ok",
+            title: "Public DNS reaches who you asked",
+            detail: "Questions to Cloudflare or Google were answered by them.",
+          },
+          {
+            key: "network",
+            status: "ok",
+            title: "Who sees your DNS",
+            detail:
+              "Questions from 192.168.1.1 reach the internet from Cloudflare, Inc. (162.158.0.1). Your internet provider is Example ISP. If you use a VPN or private DNS and see your provider here, DNS is leaking.",
+          },
+          {
+            key: "rewrite",
+            status: "warn",
+            title: "Missing names are rewritten",
+            detail:
+              "A name that does not exist got the address 203.0.113.9. Some providers do this to show ads.",
+          },
+        ],
+        ran_at: now(),
+      } satisfies T.DnsCheckRun,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
   if (m && method === "POST")
     return [

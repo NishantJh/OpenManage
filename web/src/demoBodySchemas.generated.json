@@ -679,6 +679,11 @@
       "section": {}
     }
   },
+  "POST /api/dns-tools/check": {
+    "fields": {
+      "network": {}
+    }
+  },
   "POST /api/firmware/hardware-qualifications": {
     "fields": {
       "board_name": {},
@@ -1354,6 +1359,20 @@
       "password": {},
       "url": {},
       "username": {}
+    }
+  },
+  "PUT /api/dns-tools/servers": {
+    "fields": {
+      "servers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "address": {},
+            "name": {}
+          }
+        }
+      }
     }
   },
   "PUT /api/firmware/settings": {

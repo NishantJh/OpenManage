@@ -6,7 +6,7 @@ Check device reachability, Internet health, audit activity, and diagnostic tools
 
 - **Checks:** View scheduled health checks, Internet health, and their history.
 - **Activity:** Review who changed what in OpenManage and inspect live device command logs.
-- **Diagnostics:** Pick a device and run a tool from it, or blink its LED.
+- **Diagnostics:** Pick a device and run a tool from it, or blink its LED. Test DNS speed and check for DNS leaks.
 
 ## Diagnostics tools
 
@@ -17,6 +17,20 @@ Check device reachability, Internet health, audit activity, and diagnostic tools
 | Port check | Whether a TCP port on a device or site accepts a connection from this device. Nothing is sent to it. |
 | Packet size | The largest packet (MTU) that reaches an address. Finds lines where pages half load. IPv4 only. |
 | AP speed test | Speed between two of your devices. Administrators only. It loads the link for about 20 seconds. See [AP speed test](ap-speed-test.md). |
+
+## DNS speed test
+
+**Test speed** asks popular public DNS servers, your router, your internet provider's servers and your own list, over plain DNS, HTTPS, TLS and QUIC where offered.
+
+- The OpenManage server asks each one directly, so your current DNS setup is skipped. A phone on Wi-Fi adds its own delay.
+- **New name** is real lookup speed: the name cannot be in any cache. **Cached name** is a popular name.
+- If something on your network takes over plain DNS, a warning says so. HTTPS, TLS and QUIC results stay true.
+- Add your own servers under **Fine-tune**, for example `192.168.1.5`, `tls://dns.example.com` or `https://dns.example.com/dns-query`.
+- The popular list updates at most monthly from the OpenManage repository when you run a test.
+
+## DNS leak and hijack check
+
+**Check DNS** shows whether plain DNS is intercepted or redirected, who your network's DNS questions reach the internet through, and whether missing names are rewritten. It does not check browsers that use their own secure DNS.
 
 ## Redirects
 
