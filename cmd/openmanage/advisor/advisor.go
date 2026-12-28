@@ -473,7 +473,7 @@ func stickyClients(in Input, idx Index) []Suggestion {
 			Title: fmt.Sprintf("Devices cling to %s", in.name(dev)),
 			Detail: fmt.Sprintf("These devices stayed connected to %s with a weak signal while another access point (most often %s) heard them at least %.0f dB stronger, in several separate hours.",
 				in.name(dev), in.name(topOther), StickyMarginDB),
-			Setting:     roamingAdvice(in, []string{dev, topOther}, false, fmt.Sprintf("Lowering the transmit power slightly on %s helps it let go of far-away devices sooner.", in.name(dev))),
+			Setting:     roamingAdvice(in, []string{dev, topOther}, fmt.Sprintf("Lowering the transmit power slightly on %s helps it let go of far-away devices sooner.", in.name(dev))),
 			StrongerIDs: Keys(g.otherAP),
 			Devices:     in.names(dev, topOther),
 			// Only the AP clients cling to is too loud; the stronger one must keep its power.
@@ -684,27 +684,6 @@ func RoamingGaps(in Input, ids []string) []string {
 	return gaps
 }
 
-// advisorHasUsteer reports whether usteer is configured on any of the given access points,
-// from their stored snapshots.
-func advisorHasUsteer(in Input, ids []string) bool {
-	byID := map[string]Device{}
-	for _, d := range in.Devices {
-		byID[d.ID] = d
-	}
-	for _, id := range ids {
-		d, ok := byID[id]
-		if !ok {
-			continue
-		}
-		for path := range d.Cfg {
-			if strings.HasPrefix(path, "usteer") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // neighSyncOff says every one of the access points was read and none runs the sync.
 func (in Input) neighSyncOff(ids []string) bool {
 	for _, id := range ids {
@@ -782,15 +761,11 @@ func neighborSyncMissing(in Input) []Suggestion {
 	return out
 }
 
-// off, mentions usteer only when it is configured, and adds the given physical hint.
-// steerHint is for bouncing only: a higher usteer threshold makes a clinging device cling longer.
-func roamingAdvice(in Input, ids []string, steerHint bool, powerHint string) string {
+// roamingAdvice names the roaming options that are off and adds the given physical hint.
+func roamingAdvice(in Input, ids []string, powerHint string) string {
 	var parts []string
 	if gaps := RoamingGaps(in, ids); len(gaps) > 0 {
 		parts = append(parts, "Turn on "+strings.Join(gaps, "; ")+".")
-	}
-	if steerHint && advisorHasUsteer(in, ids) {
-		parts = append(parts, "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth.")
 	}
 	if powerHint != "" {
 		parts = append(parts, powerHint)
@@ -879,7 +854,7 @@ func pingPong(in Input) []Suggestion {
 			Title: fmt.Sprintf("Devices bounce between %s and %s", in.name(p.a), in.name(p.b)),
 			Detail: fmt.Sprintf("Devices moved from one of these access points to the other and back within %d minutes, %d times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
 				int(PingPongWindow.Minutes()), a.bounces),
-			Setting:   roamingAdvice(in, []string{p.a, p.b}, true, "Lowering the transmit power on one of the two can also help."),
+			Setting:   roamingAdvice(in, []string{p.a, p.b}, "Lowering the transmit power on one of the two can also help."),
 			Devices:   in.names(p.a, p.b),
 			DeviceIDs: []string{p.a, p.b},
 		}

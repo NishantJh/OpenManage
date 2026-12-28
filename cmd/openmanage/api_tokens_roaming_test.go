@@ -32,3 +32,19 @@ func TestAPITokenReadsRoaming(t *testing.T) {
 		}
 	}
 }
+
+// The token passes the roaming check's admin gate; a signed-in read-only user does not.
+func TestRoamingCheckAllowsToken(t *testing.T) {
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", "") // stops the handler right after the role check
+	ctx := context.WithValue(context.Background(), userContextKey, authUser{ID: "u", Role: "readonly"})
+	for want, c := range map[int]context.Context{
+		http.StatusForbidden:          ctx,
+		http.StatusServiceUnavailable: context.WithValue(ctx, tokenAuthContextKey, true),
+	} {
+		rec := httptest.NewRecorder()
+		(&app{}).roamingCheck(rec, httptest.NewRequest(http.MethodGet, "/api/wifi/roaming-check", nil).WithContext(c))
+		if rec.Code != want {
+			t.Errorf("status = %d, want %d", rec.Code, want)
+		}
+	}
+}

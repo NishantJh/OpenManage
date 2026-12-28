@@ -297,10 +297,10 @@ func TestAdvisorPingPongUsesTheRoamingChecklist(t *testing.T) {
 	if strings.Contains(s.Setting, "usteer") {
 		t.Fatalf("usteer is not configured and must not be mentioned: %q", s.Setting)
 	}
-	// With usteer configured, the advice names it.
+	// OpenManage has no control for usteer's signal-difference threshold, so it is never advised.
 	in.Devices[0].Cfg["usteer.@usteer[0]"] = "usteer"
-	if got := findCode(analyzeAdvisor(in, advBase), "ping_pong"); !strings.Contains(got[0].Setting, "usteer is installed") {
-		t.Fatalf("usteer is configured: %q", got[0].Setting)
+	if got := findCode(analyzeAdvisor(in, advBase), "ping_pong"); strings.Contains(got[0].Setting, "usteer") {
+		t.Fatalf("advice with no control to act on: %q", got[0].Setting)
 	}
 }
 
