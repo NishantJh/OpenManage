@@ -1010,11 +1010,16 @@ export type IpamAddress = {
   mac_hints?: string[];
   /** Each MAC's own name in mac_hints order, only while two devices claim the address. */
   mac_names?: string[];
+  /** Each of those MACs' own maker, in the same order. */
+  mac_vendors?: string[];
   sources: string[];
   seen_on: string[];
   last_seen: string | null;
   subnet: string;
   in_pool: boolean;
+  /** Maker and device-type marks, the same as on the Clients page. */
+  vendor?: string;
+  type?: string;
   label?: string;
   note?: string;
   fixed_ip: boolean;

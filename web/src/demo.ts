@@ -1194,15 +1194,19 @@ const ipam: T.IpamView = {
       }),
     ),
     ipamRow("192.168.1.50", "tv", ["dc:a6:32:11:22:33"], ["reservation"], {
+      vendor: "Raspberry Pi",
+      type: "tv",
       reservation_device_id: "d1",
       last_seen: null,
     }),
     ipamRow("192.168.1.60", "", ["08:3a:f2:aa:bb:01"], ["reservation", "lease"], {
+      vendor: "Espressif",
       reservation_device_id: "d1",
       device_guess: "Espressif, most likely a smart-home device",
       name_suggestion: "espressif-smart",
     }),
     ipamRow("192.168.1.61", "", ["00:1f:29:aa:bb:02"], ["lease"], {
+      vendor: "HP",
       in_pool: false,
       device_guess: "HP or Brother, most likely a printer",
       name_suggestion: "hp-brother-printer",
@@ -1212,14 +1216,19 @@ const ipam: T.IpamView = {
       "pi",
       ["46:11:22:33:44:55", "b8:27:eb:12:34:56"],
       ["lease", "neighbour"],
+      { vendor: "Raspberry Pi" },
     ),
-    ipamRow("192.168.1.120", "pixel-8", ["9a:01:02:03:04:ab"], ["lease"]),
-    ipamRow("192.168.1.137", "tv", ["52:9c:10:20:30:40"], ["lease"]),
+    ipamRow("192.168.1.120", "pixel-8", ["9a:01:02:03:04:ab"], ["lease"], {
+      vendor: "Google",
+      type: "phone",
+    }),
+    ipamRow("192.168.1.137", "tv", ["52:9c:10:20:30:40"], ["lease"], { type: "tv" }),
     ipamRow(
       "192.168.1.222",
       "nas",
       ["00:11:32:aa:bb:10", "00:11:32:aa:bb:11"],
       ["lease", "neighbour"],
+      { vendor: "Synology" },
     ),
   ],
   routers: [

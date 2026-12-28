@@ -2,6 +2,7 @@ import { MoreHorizontal } from "lucide-react";
 import type { IpamAddress } from "../types";
 import type { ReservationDraft } from "./IpamReservations";
 import { Card, DataTable, Menu, StatusPill, timeAgo } from "./ui";
+import DeviceName from "./DeviceName";
 import { hostSlug } from "./ipamMac";
 
 // Every address the router keeps for one device. Without `onReserve` the list is read-only.
@@ -36,7 +37,11 @@ export default function IpamReservedList({
           {
             key: "name",
             label: "Name",
-            render: (a) => a.label || a.hostname || <span className="muted">No name</span>,
+            render: (a) => (
+              <DeviceName vendor={a.vendor} type={a.type}>
+                {a.label || a.hostname || <span className="muted">No name</span>}
+              </DeviceName>
+            ),
           },
           {
             key: "mac",

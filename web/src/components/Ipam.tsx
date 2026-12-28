@@ -29,7 +29,7 @@ import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import RouterRequiredCard from "./RouterRequiredCard";
 import DhcpHostPicker from "./DhcpHostPicker";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import { isApOnlyMode } from "../networkMode";
@@ -50,6 +50,7 @@ import IpamTidy from "./IpamTidy";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamHolders from "./IpamHolders";
+import DeviceName, { marksFor } from "./DeviceName";
 import IpamCheckQueue from "./IpamCheckQueue";
 import IpamApOnlyTools from "./IpamApOnlyTools";
 import IpamConflictFix from "./IpamConflictFix";
@@ -87,6 +88,30 @@ const tabs: { key: Tab; label: string; action?: string }[] = [
 const tabShown = (t: (typeof tabs)[number]) => !t.action || can(t.action);
 const tabKeys = tabs.map((t) => t.key as string);
 
+// A row two devices claim lists each with its own marks, so the cell has none of its own.
+function NameCell({
+  row,
+  children,
+  extra,
+}: {
+  row: IpamAddress;
+  children: ReactNode;
+  extra: ReactNode;
+}) {
+  if (row.mac_names)
+    return (
+      <>
+        {children}
+        {extra}
+      </>
+    );
+  return (
+    <DeviceName vendor={row.vendor} type={row.type} extra={extra}>
+      {children}
+    </DeviceName>
+  );
+}
+
 export function apOnlyReservationCandidates(addresses: IpamAddress[]) {
   return addresses
     .filter((a) => !(a.sources.length === 1 && a.sources[0] === "note"))
@@ -95,6 +120,8 @@ export function apOnlyReservationCandidates(addresses: IpamAddress[]) {
       name: a.hostname || a.label || a.name_suggestion || a.device_guess || "Unnamed device",
       mac: a.macs?.[0] ?? (a.mac_hint || "—"),
       subnet: a.subnet,
+      vendor: a.vendor,
+      type: a.type,
     }));
 }
 
@@ -754,13 +781,32 @@ export default function Ipam({
                 key: "name",
                 label: "Name",
                 render: (a) => (
-                  <>
+                  <NameCell
+                    row={a}
+                    extra={
+                      <>
+                        {!a.hostname && !a.mac_names && a.device_guess && (
+                          <div className="muted">{a.device_guess}</div>
+                        )}
+                        {a.label && (
+                          <div>
+                            <strong>{a.label}</strong>
+                          </div>
+                        )}
+                        {a.attachment && <div className="muted">{a.attachment}</div>}
+                        {a.note && <div className="muted ipam-note">{a.note}</div>}
+                        {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
+                      </>
+                    }
+                  >
                     {a.mac_names && a.mac_hints?.length === a.mac_names.length ? (
                       <ul className="ipam-mac-names">
                         {a.mac_names.map((n, i) => (
                           <li key={a.mac_hints?.[i] ?? i}>
-                            {n || <span className="muted">Unnamed device</span>}
-                            <span className="muted"> · {a.mac_hints?.[i]}</span>
+                            <DeviceName vendor={a.mac_vendors?.[i]}>
+                              {n || <span className="muted">Unnamed device</span>}
+                              <span className="muted"> · {a.mac_hints?.[i]}</span>
+                            </DeviceName>
                           </li>
                         ))}
                       </ul>
@@ -779,18 +825,7 @@ export default function Ipam({
                         <span className="muted">–</span>
                       ))
                     )}
-                    {!a.hostname && !a.mac_names && a.device_guess && (
-                      <div className="muted">{a.device_guess}</div>
-                    )}
-                    {a.label && (
-                      <div>
-                        <strong>{a.label}</strong>
-                      </div>
-                    )}
-                    {a.attachment && <div className="muted">{a.attachment}</div>}
-                    {a.note && <div className="muted ipam-note">{a.note}</div>}
-                    {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
-                  </>
+                  </NameCell>
                 ),
               },
               {
@@ -1074,7 +1109,11 @@ export default function Ipam({
                           {
                             key: "name",
                             label: "Name",
-                            render: (r) => r.name,
+                            render: (r) => (
+                              <DeviceName vendor={r.vendor} type={r.type}>
+                                {r.name}
+                              </DeviceName>
+                            ),
                           },
                           {
                             key: "mac",
@@ -1203,7 +1242,12 @@ export default function Ipam({
               ))}
           </Card>
           {isAdmin && dhcpCapable && (
-            <IpamReservationHistory routers={routers} reloadKey={view} onDone={() => void load()} />
+            <IpamReservationHistory
+              routers={routers}
+              addresses={view?.addresses ?? []}
+              reloadKey={view}
+              onDone={() => void load()}
+            />
           )}
         </>
       )}
@@ -1239,7 +1283,11 @@ export default function Ipam({
                   {
                     key: "device",
                     label: "Device",
-                    render: (s) => hostOf(s.ip) || <span className="muted">no name</span>,
+                    render: (s) => (
+                      <DeviceName {...marksFor(view?.addresses ?? [], s.ip)}>
+                        {hostOf(s.ip) || <span className="muted">no name</span>}
+                      </DeviceName>
+                    ),
                   },
                   { key: "ip", label: "Address", render: (s) => <code>{s.ip}</code> },
                   {

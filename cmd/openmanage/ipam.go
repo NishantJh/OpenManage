@@ -399,6 +399,10 @@ type ipamAddress struct {
 	Label    string     `json:"label,omitempty"` // I4, visible to every role
 	Note     string     `json:"note,omitempty"`
 	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/addresses.md (phase I2b)
+	// Vendor and Type are the maker and device-type marks, the same ones the Wi-Fi client list
+	// shows (the icons next to the name).
+	Vendor string `json:"vendor,omitempty"`
+	Type   string `json:"type,omitempty"`
 	// DeviceGuess says in plain words what the device probably is (from the MAC's maker), and
 	// NameSuggestion offers a name for a row that has none. Hints only; see ipam_device_guess.go.
 	DeviceGuess    string `json:"device_guess,omitempty"`
@@ -416,6 +420,8 @@ type ipamAddress struct {
 	// MACNames holds each MAC's own name in MACHints order, set only while two devices claim the
 	// address, because the row Hostname is one name for the whole row. Empty string: unnamed.
 	MACNames []string `json:"mac_names,omitempty"`
+	// MACVendors is each of those MACs' own maker, in the same order.
+	MACVendors []string `json:"mac_vendors,omitempty"`
 	// Attachment is where a wired client is plugged in, from the connections store (C8). Empty
 	// for Wi-Fi and unseen clients.
 	Attachment string `json:"attachment,omitempty"`
@@ -745,6 +751,7 @@ func suggestIPAMNames(rows []ipamAddress) {
 	}
 	for i := range rows {
 		a := &rows[i]
+		markIPAMRow(a)
 		name := ""
 		for _, m := range a.MACs {
 			if g, n := deviceGuess(m); g != "" && (a.DeviceGuess == "" || n != "") {
@@ -765,6 +772,28 @@ func suggestIPAMNames(rows []ipamAddress) {
 			try = name + "-" + strconv.Itoa(n)
 		}
 	}
+}
+
+// markIPAMRow sets the maker and type marks of one row. The reservation or lease name wins
+// over the user's note label for the guesses, and the address prefix wins over any name.
+func markIPAMRow(a *ipamAddress) {
+	name := a.Hostname
+	if name == "" {
+		name = a.Label
+	}
+	a.Type = classifyClientType(name)
+	if len(a.MACNames) > 0 {
+		a.MACVendors = make([]string, len(a.MACNames))
+		for i, n := range a.MACNames {
+			a.MACVendors[i] = vendorForClient(n, a.MACs[i])
+		}
+	}
+	for _, m := range a.MACs {
+		if a.Vendor = ouiVendor(m); a.Vendor != "" {
+			return
+		}
+	}
+	a.Vendor = vendorFromName(name)
 }
 
 // ipamForRole applies per-role visibility. MACs are masked for everyone; hostnames come
@@ -801,8 +830,12 @@ func ipamForRole(v ipamView, role string) ipamView {
 			a.MACs = nil
 		}
 		if !canDo(role, "ipam_see_names") {
-			a.Hostname, a.MACNames = "", nil
+			a.Hostname, a.MACNames, a.MACVendors = "", nil, nil
 			a.DeviceGuess, a.NameSuggestion = "", "" // naming hints are for people who can see names
+			a.Type, a.Vendor = "", ""                // a name can hint at both: keep only the prefix maker
+			if len(v.Addresses[i].MACs) > 0 {
+				a.Vendor = ouiVendor(v.Addresses[i].MACs[0])
+			}
 		}
 		out.Addresses[i] = a
 	}
