@@ -1,3 +1,4 @@
+import { bandChannel } from "../../bandChannel";
 import type { ReactNode, RefObject } from "react";
 import { useRef, useState } from "react";
 import { timeAgo } from "../ui";
@@ -1265,6 +1266,7 @@ export default function PlanCanvas({
             <b>{c.label || c.name || "Unknown device"}</b>
             <span>
               {nameOf(placedAt(c))}
+              {c.band ? " · " + bandChannel(c) : ""}
               {d.room ? " · " + d.room : ""}
               {c.connected && c.signal_dbm !== null ? " · " + c.signal_dbm + " dBm" : ""}
             </span>

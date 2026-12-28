@@ -221,9 +221,14 @@ export function buildInfra(input: InfraInput): InfraModel {
       if (c.band && !seen.some((r) => r.band === c.band))
         seen.push({ band: c.band, ssids: [], clients: 0, ifaces: 1 });
     seen.sort((a, b) => parseFloat(a.band) - parseFloat(b.band));
-    return seen.map((r) =>
-      radioNode(d.device_id, r, key, stored.find((c) => c.band === r.band)?.channel),
-    );
+    return seen.map((r) => {
+      // The channel the clients are on now beats the stored setting, which can be hours old.
+      const live = clients.find(
+        (c) => c.device_id === d.device_id && c.connected && c.band === r.band && c.channel,
+      )?.channel;
+      const channel = live ? String(live) : stored.find((c) => c.band === r.band)?.channel;
+      return radioNode(d.device_id, r, key, channel);
+    });
   }
 
   function childNodes(parentKey: string, portName: string | null, portSpeed: number | undefined) {

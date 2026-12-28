@@ -33,6 +33,8 @@ type clientDiagnosis struct {
 	DeviceName     string        `json:"device_name"`
 	RoomName       string        `json:"room_name"`
 	SignalDBM      *int          `json:"signal_dbm,omitempty"`
+	Band           string        `json:"band,omitempty"`
+	Channel        int           `json:"channel,omitempty"`
 	Confidence     string        `json:"confidence"`
 	ConnectedSince *time.Time    `json:"connected_since,omitempty"`
 	Roams24h       int           `json:"roams_24h"`
@@ -198,16 +200,21 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 	var ciphertext []byte
 	var estRoom, pinnedRoom string
 	var connected bool
+	var freq int
 	err := a.db.QueryRow(ctx, `SELECT COALESCE(NULLIF(c.label,''),c.dhcp_name), c.mac_hint,
 			s.device_id::text, d.name, s.signal_dbm,
 			COALESCE(s.est_confidence,'associated-only'), s.connected, s.connected_since,
-			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), c.mac_ciphertext
+			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), c.mac_ciphertext,
+			CASE WHEN s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second')
+				THEN COALESCE(s.freq_mhz,0) ELSE 0 END
 		FROM wifi_clients c
 		JOIN wifi_client_state s ON s.client_key=c.client_key
 		JOIN devices d ON d.id=s.device_id
+		CROSS JOIN monitoring_settings m
 		WHERE encode(c.client_key,'hex')=$1`, id).Scan(
 		&d.Label, &d.MACHint, &d.DeviceID, &d.DeviceName, &d.SignalDBM,
-		&d.Confidence, &connected, &d.ConnectedSince, &estRoom, &pinnedRoom, &ciphertext)
+		&d.Confidence, &connected, &d.ConnectedSince, &estRoom, &pinnedRoom, &ciphertext, &freq)
+	d.Band, d.Channel = wifiBandChannel(freq)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, http.StatusNotFound, "client not found"
 	}

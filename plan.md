@@ -116,7 +116,7 @@ Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. U
 
 Scope: address inventory, reservations, conflicts, stale cleanup. User page: [features/addresses.md](docs/features/addresses.md).
 
-- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass), B5 full IEEE OUI list bundled offline. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc. Check my addresses says it is not fully checked while no DHCP host is marked.
+- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass), B5 full IEEE OUI list bundled offline. One device on cable and Wi-Fi, and old neighbour entries of moved devices, are not reported as conflicts. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc. Check my addresses says it is not fully checked while no DHCP host is marked.
 - Open: P9 real-device test.
 - Planned: IPAM v2 (Part 0, A1-A4, B2-B4, C1-C3), new-device alerts, rogue DHCP, DHCP options, wake-on-LAN.
 - Design: [design/addresses.md](docs/dev/design/addresses.md).
@@ -132,6 +132,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - usteer setup: state shows "Not checked" until the device answers; a timeout names its step; nrsyncd installs without the feed. Apply runs APs in parallel; a nrsyncd that cannot start says why instead of hanging. Real-AP proof open.
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
 - Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
+- Built: band and channel next to each Wi-Fi client, from the client poll. Real-AP check open.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage

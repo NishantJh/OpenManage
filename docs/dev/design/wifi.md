@@ -139,3 +139,7 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 ## Progress while applying
 
 Apply to APs records a `long_jobs` row with one entry per access point and its current step. `LongJobProgress` reads it, so the view survives a reload.
+
+## Band and channel per client
+
+`ubus call hostapd.<iface> get_clients` answers with `freq` (MHz) next to the clients, so the client poll needs no extra command. `wifiBandChannel` turns it into band and channel (2.4, 5 and 6 GHz). A frequency change moves the state version, so open pages re-read. A client that is not connected, or whose reading is older than two poll intervals, gets no band or channel: nothing is better than a wrong one. The web helper `bandChannel.ts` words it everywhere. The Topology radio label prefers this channel over the stored radio setting.

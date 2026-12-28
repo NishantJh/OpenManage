@@ -273,6 +273,7 @@ type wifiUsageClient struct {
 	Hidden              bool
 	Ciphertext          []byte
 	Vendor              string
+	Freq                int
 }
 
 // attachWifiClients adds the connected Wi-Fi clients to the radio rows of list. It matches on
@@ -304,6 +305,9 @@ func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf
 			}
 		}
 		for _, i := range target {
+			if _, ch := wifiBandChannel(c.Freq); ch > 0 {
+				list[i].Channel = ch
+			}
 			vendor := c.Vendor
 			if vendor == "" {
 				vendor = vendorForClient(c.Name, c.MACHint)
@@ -320,7 +324,7 @@ func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf
 // fillWifiClients reads the same canonical client store the Map and device page use, so a radio
 // tile shows the clients actually connected to it instead of always 0.
 func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
-	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.mac_hint, c.hidden, s.device_id::text, s.interface, c.mac_ciphertext
+	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.mac_hint, c.hidden, s.device_id::text, s.interface, c.mac_ciphertext, COALESCE(s.freq_mhz,0)
 		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
 		WHERE s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second')`)
@@ -332,7 +336,7 @@ func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
 	var clients []wifiUsageClient
 	for rows.Next() {
 		var c wifiUsageClient
-		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface, &c.Ciphertext) == nil {
+		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface, &c.Ciphertext, &c.Freq) == nil {
 			c.Vendor = vendorForClientRow(key, c.ID, c.Name, c.MACHint, c.Ciphertext)
 			clients = append(clients, c)
 		}

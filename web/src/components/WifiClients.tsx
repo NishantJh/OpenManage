@@ -4,6 +4,7 @@ import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import { Users } from "lucide-react";
 import type { Device, Role, WifiClient } from "../types";
+import { bandChannel } from "../bandChannel";
 import KickClientButton from "./KickClientButton";
 import { useNetworkState } from "../networkState";
 import {
@@ -97,7 +98,12 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
               key: "ap",
               label: "Access point",
               className: "ui-table-name",
-              render: (c) => <span className="ui-table-name-text">{apName(c.device_id)}</span>,
+              render: (c) => (
+                <div className="ui-cell-two">
+                  <span className="ui-table-name-text">{apName(c.device_id)}</span>
+                  {bandChannel(c) && <small className="muted">{bandChannel(c)}</small>}
+                </div>
+              ),
             },
             {
               key: "status",

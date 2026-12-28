@@ -21,6 +21,7 @@ const (
 	conflictDuplicateHostname = "duplicate_hostname"
 	conflictOutsideSubnets    = "outside_subnets"
 	conflictFixedIPInPool     = "fixed_ip_in_pool"
+	conflictOneDeviceTwoLinks = "one_device_two_links"
 
 	severityProblem = "problem"
 	severityWarning = "warning"
@@ -95,9 +96,112 @@ func rowMACConflict(r *ipamRow) bool {
 	return resDisjoint(r)
 }
 
+// rowName is the name the DHCP host knows the address's owner by.
+func rowName(r *ipamRow) string {
+	if r.resName != "" {
+		return r.resName
+	}
+	return r.leaseName
+}
+
+// secondLinks returns the other addresses of one machine whose second interface also answers
+// for this address, or nil when the address really has two claimants. A Linux host on cable and
+// Wi-Fi in one subnet answers ARP for either address from either interface (ARP flux). Every
+// MAC that does not own the address must own another one under the same name.
+func secondLinks(r *ipamRow, rows []*ipamRow) []string {
+	name := rowName(r)
+	owners := resUnion(r)
+	for m := range r.leaseMACs {
+		owners[m] = true
+	}
+	if name == "" || len(owners) == 0 || resDisjoint(r) {
+		return nil
+	}
+	var others []string
+	for m := range r.liveMACs {
+		if owners[m] {
+			continue
+		}
+		found := ""
+		for _, o := range rows {
+			if o != r && strings.EqualFold(rowName(o), name) && (o.leaseMACs[m] || resUnion(o)[m]) {
+				found = o.IP
+				break
+			}
+		}
+		if found == "" {
+			return nil
+		}
+		others = append(others, found)
+	}
+	sort.Strings(others)
+	return others
+}
+
+// dropMovedStaleClaims removes old neighbour entries of devices that now live elsewhere. Linux
+// does not clean up STALE entries on a small network, so an access point can remember a
+// device's former address for good. An entry counts as old history only when the address has
+// no lease or reservation for that MAC, no device confirms it, and the MAC is known at another
+// address. A stale MAC seen nowhere else stays: it may have its address set by hand.
+func dropMovedStaleClaims(rows map[uint32]*ipamRow, observations []ipamObsInput) {
+	confirmed := map[string]map[string]bool{} // ip -> MACs with a current neighbour entry
+	for _, o := range observations {
+		for _, n := range o.Obs.Neigh {
+			if !n.Stale {
+				if confirmed[n.IP] == nil {
+					confirmed[n.IP] = map[string]bool{}
+				}
+				confirmed[n.IP][n.MAC] = true
+			}
+		}
+	}
+	home := map[string]map[*ipamRow]bool{} // MAC -> addresses it currently holds
+	for _, r := range rows {
+		held := resUnion(r)
+		for m := range r.leaseMACs {
+			held[m] = true
+		}
+		for m := range confirmed[r.IP] {
+			held[m] = true
+		}
+		for m := range held {
+			if home[m] == nil {
+				home[m] = map[*ipamRow]bool{}
+			}
+			home[m][r] = true
+		}
+	}
+	for ip, r := range rows {
+		reserved, had := resUnion(r), len(r.liveMACs) > 0
+		for m := range r.liveMACs {
+			if !r.leaseMACs[m] && !reserved[m] && !confirmed[r.IP][m] && len(home[m]) > 0 && !home[m][r] {
+				delete(r.liveMACs, m)
+				delete(r.macs, m)
+			}
+		}
+		// Nothing but old entries: the address is not in use, so it is not listed as seen.
+		if had && len(r.liveMACs) == 0 {
+			delete(r.sources, ipamSourceNeighbour)
+			if len(r.sources) == 0 {
+				delete(rows, ip)
+			}
+		}
+	}
+}
+
 func ipSortKey(ip string) uint32 {
 	n, _ := ip4Uint(net.ParseIP(ip))
 	return n
+}
+
+// allExplained reports whether one two-links finding already covers every address of a name.
+func allExplained(g []*ipamRow, explained map[string]bool) bool {
+	for _, r := range g {
+		if !explained[r.IP] {
+			return false
+		}
+	}
+	return true
 }
 
 // detectIPAMConflicts also sets FixedIP on the rows it classifies (phase I2b). rows must be in
@@ -139,10 +243,23 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 	}
 
 	names := map[string][]*ipamRow{}
+	explained := map[string]bool{} // addresses of one machine with two links
 	haveSubnets := len(subnets) > 0
 	for _, r := range rows {
 		ip := r.IP
+		others := []string(nil)
 		if rowMACConflict(r) {
+			others = secondLinks(r, rows)
+		}
+		if others != nil {
+			explained[ip] = true
+			for _, o := range others {
+				explained[o] = true
+			}
+			out = append(out, ipamConflict{Kind: conflictOneDeviceTwoLinks, IP: ip, Subnet: r.Subnet, Severity: severityWarning,
+				Message:  ip + " is answered by both connections of one device, probably cable and Wi-Fi. No second device wants it.",
+				MACHints: maskedSorted(r.macs), MACs: sortedMACs(r.macs), IPs: append([]string{ip}, others...), num: r.num})
+		} else if rowMACConflict(r) {
 			c := ipamConflict{Kind: conflictIPMultipleMACs, IP: ip, Subnet: r.Subnet, Severity: severityProblem,
 				Message:  ip + " is claimed by more than one device address (MAC).",
 				MACHints: maskedSorted(r.macs), MACs: sortedMACs(r.macs), num: r.num}
@@ -201,7 +318,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 
 	keys := make([]string, 0, len(names))
 	for k, g := range names {
-		if len(g) >= 2 {
+		if len(g) >= 2 && !allExplained(g, explained) {
 			keys = append(keys, k)
 		}
 	}

@@ -525,6 +525,9 @@ export type WifiClient = {
   device_id: string;
   interface: string;
   interface_label?: string;
+  /** What the client is on now; left out when not connected or the reading is old. */
+  band?: string;
+  channel?: number;
   signal_dbm: number | null;
   connected: boolean;
   connected_since?: string;
@@ -1933,6 +1936,7 @@ export type UsageInterface = {
   uplink_port: string;
   uplink_local_port: string;
   label: string;
+  channel?: number;
   series: UsagePoint[];
   clients: {
     id?: string;
@@ -2437,6 +2441,8 @@ export type ClientDiagnosis = {
   device_name: string;
   room_name: string;
   signal_dbm?: number;
+  band?: string;
+  channel?: number;
   confidence: string;
   connected_since?: string;
   roams_24h: number;

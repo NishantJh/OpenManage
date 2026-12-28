@@ -120,6 +120,11 @@ func wifiPlace(c wifiClientView, ap string) ipamPlace {
 	where := ap
 	if c.InterfaceLabel != "" {
 		where += ", " + c.InterfaceLabel
+	} else if c.Band != "" {
+		where += ", " + c.Band
+	}
+	if c.Channel > 0 {
+		where += ", channel " + strconv.Itoa(c.Channel)
 	}
 	if c.Connected && c.SignalDBM != nil {
 		where += ", signal " + strconv.Itoa(*c.SignalDBM) + " dBm"
