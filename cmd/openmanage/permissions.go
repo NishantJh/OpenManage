@@ -104,6 +104,7 @@ var permissions = map[string][]string{
 	"wake_ipam_device":                          rolesOperate,
 	"install_wol_package":                       rolesAdmin,
 	"run_device_tool":                           rolesOperate,
+	"use_dns_tools":                             rolesOperate,
 	"run_network_probe":                         rolesOperate,
 	"run_ipam_sweep":                            rolesAdmin,
 	"get_device_wiring":                         rolesAll,
