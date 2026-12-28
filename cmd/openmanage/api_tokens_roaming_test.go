@@ -12,7 +12,8 @@ func TestAPITokenReadsRoaming(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{"/api/wifi/advisor", "/api/wifi/advisor/radio-plan", "/api/wifi/roaming-check",
 		"/api/wifi/roaming-excluded", "/api/wifi/roaming-learned", "/api/wifi/roaming-profile/runs",
-		"/api/wifi/optimize", "/api/wifi/optimize/7"} {
+		"/api/wifi/optimize", "/api/wifi/optimize/7",
+		"/api/wifi-client-events", "/api/wifi-clients/ab/roams"} {
 		if !apiTokenMayRead(http.MethodGet, p) {
 			t.Errorf("a token must read %s", p)
 		}
