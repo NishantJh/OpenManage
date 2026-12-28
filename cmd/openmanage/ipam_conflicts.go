@@ -3,6 +3,7 @@ package main
 import (
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -138,21 +139,60 @@ func secondLinks(r *ipamRow, rows []*ipamRow) []string {
 	return others
 }
 
+// oneBoard reports whether the addresses sharing a name belong to neighbouring factory MACs.
+// Cable and Wi-Fi ports of one board (a Raspberry Pi, for example) are numbered that way, so
+// one name on both is one machine.
+func oneBoard(g []*ipamRow) bool {
+	var macs []uint64
+	for _, r := range g {
+		owners := resUnion(r)
+		for m := range r.leaseMACs {
+			owners[m] = true
+		}
+		if len(owners) == 0 {
+			return false
+		}
+		for m := range owners {
+			hw, err := net.ParseMAC(m)
+			if err != nil || len(hw) != 6 || isPrivateMAC(m) {
+				return false
+			}
+			var n uint64
+			for _, b := range hw {
+				n = n<<8 | uint64(b)
+			}
+			macs = append(macs, n)
+		}
+	}
+	slices.Sort(macs)
+	for i := 1; i < len(macs); i++ {
+		if macs[i]-macs[i-1] != 1 { // 0: one port on two addresses keeps its own card
+			return false
+		}
+	}
+	return true
+}
+
 // dropMovedStaleClaims removes old neighbour entries of devices that now live elsewhere. Linux
 // does not clean up STALE entries on a small network, so an access point can remember a
 // device's former address for good. An entry counts as old history only when the address has
 // no lease or reservation for that MAC, no device confirms it, and the MAC is known at another
-// address. A stale MAC seen nowhere else stays: it may have its address set by hand.
+// address. A stale private (randomised) MAC on an address reserved for another device is old
+// history too: phones change that address. Any other stale MAC seen nowhere else stays: it
+// may have its address set by hand.
 func dropMovedStaleClaims(rows map[uint32]*ipamRow, observations []ipamObsInput) {
 	confirmed := map[string]map[string]bool{} // ip -> MACs with a current neighbour entry
+	stale := map[string]map[string]bool{}     // ip -> MACs with an old neighbour entry
 	for _, o := range observations {
 		for _, n := range o.Obs.Neigh {
-			if !n.Stale {
-				if confirmed[n.IP] == nil {
-					confirmed[n.IP] = map[string]bool{}
-				}
-				confirmed[n.IP][n.MAC] = true
+			set := confirmed
+			if n.Stale {
+				set = stale
 			}
+			if set[n.IP] == nil {
+				set[n.IP] = map[string]bool{}
+			}
+			set[n.IP][n.MAC] = true
 		}
 	}
 	home := map[string]map[*ipamRow]bool{} // MAC -> addresses it currently holds
@@ -174,7 +214,12 @@ func dropMovedStaleClaims(rows map[uint32]*ipamRow, observations []ipamObsInput)
 	for ip, r := range rows {
 		reserved, had := resUnion(r), len(r.liveMACs) > 0
 		for m := range r.liveMACs {
-			if !r.leaseMACs[m] && !reserved[m] && !confirmed[r.IP][m] && len(home[m]) > 0 && !home[m][r] {
+			if r.leaseMACs[m] || reserved[m] || confirmed[r.IP][m] {
+				continue
+			}
+			moved := len(home[m]) > 0 && !home[m][r]
+			rotated := len(reserved) > 0 && isPrivateMAC(m) && stale[r.IP][m]
+			if moved || rotated {
 				delete(r.liveMACs, m)
 				delete(r.macs, m)
 			}
@@ -318,7 +363,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 
 	keys := make([]string, 0, len(names))
 	for k, g := range names {
-		if len(g) >= 2 && !allExplained(g, explained) {
+		if len(g) >= 2 && !allExplained(g, explained) && !oneBoard(g) {
 			keys = append(keys, k)
 		}
 	}

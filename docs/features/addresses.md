@@ -23,6 +23,8 @@ See every subnet and address across your devices in one list. Each conflict come
 
 A computer, such as a Raspberry Pi, that is on the same network by cable and Wi-Fi can answer for one address from both connections. Addresses shows this as **one device on two connections**, not as a conflict between two devices. OpenManage recognises it when the other connection holds its own lease or reservation under the same name. To end it, turn off one of the connections on the device.
 
+The same name on two addresses is not reported when the two network ports are clearly from one board. An old entry left by a phone under an earlier private Wi-Fi address is not reported either.
+
 ## Safety and limits
 
 - Nothing changes until you press **Apply**. Every change can be previewed and undone, the same as [settings](backups-and-settings.md).

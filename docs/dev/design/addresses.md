@@ -37,7 +37,9 @@ Free-address hint: outside DHCP pools only. Never applied or reserved. At most 6
 
 Two links of one machine (`one_device_two_links`, warning): Linux answers ARP for any of its addresses on any interface in the subnet ([arp_ignore](https://docs.kernel.org/networking/ip-sysctl.html) default 0). When every MAC that does not own an address owns another one under the same name (lease or reservation), the finding replaces `ip_multiple_macs` and the duplicate-name warning. It has no write option. Without a shared name it stays a conflict.
 
-Old neighbour entries: Linux does not collect `STALE` entries while the table is below `gc_thresh1` ([arp(7)](https://man7.org/linux/man-pages/man7/arp.7.html)). A `STALE` entry is ignored when no device confirms it, the address has no lease or reservation for that MAC, and the MAC holds another address. A stale MAC known nowhere else still counts, because it can be a hand-set address.
+Old neighbour entries: Linux does not collect `STALE` entries while the table is below `gc_thresh1` ([arp(7)](https://man7.org/linux/man-pages/man7/arp.7.html)). A `STALE` entry is ignored when no device confirms it, the address has no lease or reservation for that MAC, and the MAC holds another address. A stale private (randomised) MAC with no lease on an address reserved for another device is also ignored, because phones change that address. Any other stale MAC known nowhere else still counts, because it can be a hand-set address.
+
+One board, two ports: the duplicate-name warning is not raised when the leased or reserved MACs behind the name are factory addresses that differ by exactly 1 (Raspberry Pi cable and Wi-Fi). Two single-port devices with neighbouring addresses and one name are also not warned.
 
 A fixed-address guess is a neighbour entry with no lease, no reservation, and a MAC with no lease on any DHCP host. It is a heuristic. Quiet or recently expired clients can look fixed. The row says "Probably fixed" with the reason. Nothing happens from the guess alone.
 
