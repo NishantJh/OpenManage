@@ -9,6 +9,7 @@ import InternetHealthCard from "../InternetHealthCard";
 import MonitoringHistory from "../MonitoringHistory";
 import SettingsLink from "../SettingsLink";
 import ToolsTab from "../devices/ToolsTab";
+import LanSpeed from "../diagnostics/LanSpeed";
 import { Button, Callout, Card, EmptyState, Select, Tabs } from "../ui";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
@@ -25,7 +26,7 @@ const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci:
   },
   diagnostics: {
     title: "Diagnostics",
-    purpose: "Run ping, traceroute, DNS lookup or blink a device LED.",
+    purpose: "Test paths, ports, packet size and speed between devices, or blink a device LED.",
     luci: "Network → Diagnostics",
   },
 };
@@ -206,6 +207,12 @@ export default function HealthHub({
               </Card>
             )}
             <ToolsTab key={diagDevice.id} deviceId={diagDevice.id} />
+            <LanSpeed
+              key={"lan-" + diagDevice.id}
+              role={role}
+              devices={devices}
+              deviceId={diagDevice.id}
+            />
           </div>
         ) : (
           <EmptyState
