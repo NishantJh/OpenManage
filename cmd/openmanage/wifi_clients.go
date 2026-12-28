@@ -98,6 +98,8 @@ type stationSample struct {
 	TxPackets    *int64
 	TxRetries    *int64
 	TxFailed     *int64
+	// ConnectedSecs is how long the station has been associated.
+	ConnectedSecs *int64
 }
 
 var leaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -339,6 +341,10 @@ func parseStationDump(preamble string) map[string]stationSample {
 		case "tx retries":
 			if v, ok := parseCounter(value); ok {
 				cur.TxRetries = &v
+			}
+		case "connected time":
+			if v, ok := parseCounter(value); ok {
+				cur.ConnectedSecs = &v
 			}
 		case "tx failed":
 			if v, ok := parseCounter(value); ok {
@@ -717,8 +723,6 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		log.Printf("client tracking could not store signals for device %s", deviceID)
 	} else if err := a.applyClientUsage(ctx, deviceID, clients, time.Now()); err != nil {
 		log.Printf("usage tracking could not store client bytes for device %s", deviceID)
-	} else {
-		a.steerBands(ctx, deviceID, target, clients, result.Output)
 	}
 	a.clientPolls.setUsteer(deviceID, usteerPresent, usteerTruncated, len(heard))
 	a.applyLeaseNames(ctx, leases)
@@ -1229,6 +1233,9 @@ func (a *app) clearWifiClients(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_clients`)
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_steer_log`)
+	}
 	if err == nil {
 		err = setUserFact(r.Context(), tx, ufClient, "all", actor.ID, true)
 	}

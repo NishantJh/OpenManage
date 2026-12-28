@@ -7469,6 +7469,26 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       },
     ];
   }
+  if (/^\/api\/wifi-clients\/[^/]+\/steering$/.test(p)) {
+    const row = (min: number, decision: string, signal: number, reason?: string) => ({
+      at: ago(min),
+      access_point: "Living room AP",
+      decision,
+      signal_dbm: signal,
+      reason,
+    });
+    return [
+      200,
+      {
+        entries: [
+          row(2, "on_5ghz", -52),
+          row(3, "accepted", -38),
+          row(6, "no_answer", -36),
+          row(9, "skipped", -74, "2.4 GHz signal is weak"),
+        ],
+      },
+    ];
+  }
   if (/^\/api\/wifi-clients\/[^/]+\/usage$/.test(p)) {
     const gb = 1024 ** 3;
     return [

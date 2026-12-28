@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"steerDevice":                     "5 GHz steering: read, ask and forget; decisions go to wifi_steer_log, client facts are stored by the client poll",
 	"readRadio":                       "Wi-Fi repair: who is connected, read before one restart and not kept; the verify step stores what is on the air",
 	"readApplyWANProbe":               "audit W1/W4: gateway, public ping and name lookup compared before and after one apply or restore; judged once, the outcome is the change's or restore's status",
 	"readRestoreHealth":               "audit W4: radios and dnsmasq the restored config expects, read once after a restore and judged at once; the outcome is the restore's status",
@@ -321,7 +322,8 @@ var readOperationBucket = map[string]string{
 	"ledRestoreOperation":         "not stored: sysfs LED restore; the settings change is audited (status light)",
 	"ledReloadOperation":          "not stored: re-runs the device's own led script; the settings change is audited (status light)",
 	"kickClientOperation":         "not stored: hostapd deauth of one client; the action and masked client are audited",
-	"bandSteerOperation":          "not stored: one BSS transition request; the ask is kept in wifi_band_steer and audited",
+	"bandSteerOperation":          "not stored: one BSS transition request; the answer is kept in wifi_steer_log and audited",
+	"bandSteerReadOperation":      "wifi_steer_log / steering decisions only; client facts are stored by the client poll",
 	"wolWakeOperation":            "not stored: typed etherwake magic packet on the LAN router; the action and masked MAC are audited",
 	"wolInstallOperation":         "not stored: extra package install of etherwake; followed immediately by refreshPackagesOperation -> ingestPackageFacts",
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",

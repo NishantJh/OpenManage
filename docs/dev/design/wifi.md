@@ -40,13 +40,13 @@ Without hard kick nothing usteer does may disconnect a client. Its default `aggr
 
 ### Band steering to 5 GHz (`band_steer.go`)
 
-usteer (OpenWrt 25.12) moves a 2.4 GHz client only after its signal rose 5 dB since it joined, and its ubus API ignores `band_steering_signal_threshold`. So OpenManage asks such clients itself after each client poll, when steering and band steering are on.
+usteer (OpenWrt 25.12) moves a 2.4 GHz client only after its signal rose 5 dB since it joined, and its ubus API ignores `band_steering_signal_threshold`. hostapd has no band steering of its own, and other AP-side tools need extra packages. So OpenManage asks such clients itself, on its own 30 s loop (client polls are too far apart for a phone that sleeps and rejoins), when steering and band steering are on.
 
-- Ask: hostapd `bss_transition_request` naming the 5/6 GHz interface with the same network on the same AP. `disassociation_imminent` is false. Nothing is installed on the device.
-- Only a client that announced 802.11v, was seen or heard (usteer) on 5/6 GHz before, has a 2.4 GHz signal of at least `band_steering_min_snr`, a measured 5 GHz signal (if any) of at least -70 dBm, and has been connected 2 minutes.
-- Never on a network marked "Never add roaming". At most 4 asks per AP per poll.
-- One ask per day, then one per week. A client that moves and goes back by itself keeps its count. It restarts when the client is on 5 GHz a day or more after the last ask.
-- State: `wifi_band_steer` (migration 140). Each ask is audited with the masked address.
+- Ask: hostapd `bss_transition_request` naming the 5/6 GHz interface with the same network on the same AP. `disassociation_imminent` is false. Nothing is installed on the device. `ubus subscribe` around the request reads the answer.
+- Asked: announced 802.11v, 2.4 GHz signal at least `band_steering_min_snr`, a measured 5 GHz signal (if any) of at least -70 dBm, joined at least 10 s ago (`iw` connected time). Having been seen on 5 GHz is not needed: the client answers that.
+- Never on a network marked "Never add roaming". At most 4 asks per AP per pass.
+- Waits: no answer 2, 5, 15, 60 min, then 6 h; refused 30 min, 6 h, then 24 h; accepted 5 min, or 1 h after 3 accepts in an hour. Being on 5 GHz clears the no-answer and refused counts. A request that could not be sent does not count.
+- State: `wifi_steer_log` (migration 142), 7 days, each decision with its reason (a repeated skip is stored once). Each ask is also audited with the masked address.
 - 2.4 GHz power advice (`advisor/band_power.go`): a fixed 2.4 GHz power at or above the 5 GHz power of the same network offers 5 GHz minus 4 dB, through the card's preview, apply and undo. Automatic power makes no claim.
 - Real-AP proof open.
 
