@@ -2,8 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { apiJSON } from "../../api";
 import type { DeviceCapabilities, DeviceToolResult } from "../../types";
 import { Button, Callout, Card, Chips, TextInput } from "../ui";
+import MtuTest from "../diagnostics/MtuTest";
+import PathTest from "../diagnostics/PathTest";
+import PortCheck from "../diagnostics/PortCheck";
 
-type Tool = "ping" | "traceroute" | "host";
+type Tool = "ping" | "traceroute" | "host" | "path" | "port" | "mtu";
+
+// Tools with their own form and result; the rest share the plain one below.
+const ownForm = { path: PathTest, port: PortCheck, mtu: MtuTest };
 
 const tools: { key: Tool; label: string; help: string; placeholder: string }[] = [
   {
@@ -24,6 +30,24 @@ const tools: { key: Tool; label: string; help: string; placeholder: string }[] =
     help: "Ask the router's DNS for an address.",
     placeholder: "openwrt.org",
   },
+  {
+    key: "path",
+    label: "Path test",
+    help: "Repeat probes to every hop for about a minute to find where loss or delay starts.",
+    placeholder: "1.1.1.1",
+  },
+  {
+    key: "port",
+    label: "Port check",
+    help: "Try a TCP connection from this device to an address and port. Nothing is sent.",
+    placeholder: "192.168.1.10",
+  },
+  {
+    key: "mtu",
+    label: "Packet size",
+    help: "Find the largest packet (MTU) that reaches an address, to spot lines where pages half load. IPv4 only.",
+    placeholder: "1.1.1.1",
+  },
 ];
 
 export default function ToolsTab({ deviceId }: { deviceId: string }) {
@@ -39,6 +63,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
 
   const base = "/api/devices/" + encodeURIComponent(deviceId);
   const current = tools.find((t) => t.key === tool)!;
+  const Own = tool in ownForm ? ownForm[tool as keyof typeof ownForm] : null;
 
   useEffect(() => {
     let live = true;
@@ -98,7 +123,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
     <>
       <Card
         title="Diagnostics"
-        subtitle="Typed checks, fixed on the server. Every target is audited and limited to 10 a minute."
+        subtitle="Typed checks, fixed on the server. Every target is audited and rate limited."
       >
         <Chips
           items={tools.map((t) => ({ key: t.key, label: t.label }))}
@@ -106,29 +131,35 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
           onChange={setTool}
         />
         <p className="field-help">{current.help}</p>
-        <div className="status-log-controls">
-          <TextInput
-            ariaLabel="Address or host name"
-            value={target}
-            onChange={setTarget}
-            placeholder={current.placeholder}
-          />
-          <Button
-            busy={busy}
-            variant="primary"
-            disabled={busy || target.trim() === ""}
-            onClick={run}
-          >
-            {busy ? "Running…" : "Run"}
-          </Button>
-        </div>
-        {error && <Callout tone="warn">{error}</Callout>}
-        {result && (
+        {Own ? (
+          <Own key={tool} deviceId={deviceId} />
+        ) : (
           <>
-            <p className="field-help">
-              {result.tool} {result.target}
-            </p>
-            <pre className="status-pre">{result.output || "No output."}</pre>
+            <div className="status-log-controls">
+              <TextInput
+                ariaLabel="Address or host name"
+                value={target}
+                onChange={setTarget}
+                placeholder={current.placeholder}
+              />
+              <Button
+                busy={busy}
+                variant="primary"
+                disabled={busy || target.trim() === ""}
+                onClick={run}
+              >
+                {busy ? "Running…" : "Run"}
+              </Button>
+            </div>
+            {error && <Callout tone="warn">{error}</Callout>}
+            {result && (
+              <>
+                <p className="field-help">
+                  {result.tool} {result.target}
+                </p>
+                <pre className="status-pre">{result.output || "No output."}</pre>
+              </>
+            )}
           </>
         )}
       </Card>

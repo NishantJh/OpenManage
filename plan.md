@@ -260,6 +260,7 @@ Scope: AP-to-AP throughput test. User page: [features/ap-speed-test.md](docs/fea
 
 - Status: Built, gate `apSpeed` open.
 - L16 passed. Open: retest of the link word for a cabled pair.
+- Diagnostics: path test, port check, packet size and this speed test are in Health & logs (virtual lab passed; real devices not tested). Design: [design/diagnostics.md](docs/dev/design/diagnostics.md).
 
 ## 28. UI
 

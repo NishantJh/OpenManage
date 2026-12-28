@@ -1,5 +1,5 @@
 import { LongJobProgress } from "../LongJob";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Gauge } from "lucide-react";
 import type { ApSpeedResult, ApSpeedState, Device, Role } from "../../types";
 import { Button, Callout, Card, Checkbox, FineTune, Select, StatusPill, TextInput } from "../ui";
@@ -25,6 +25,8 @@ export type ApSpeedCardProps = {
   initialState?: ApSpeedState | null;
   initialResult?: ApSpeedResult | null;
   initialInstallId?: string;
+  /** Field to pick the first device, where the page does not already name it. */
+  sourcePicker?: ReactNode;
 };
 
 // AP-to-AP speed test card. Hidden while the server gate is closed (the route answers 404).
@@ -35,6 +37,7 @@ export default function ApSpeedCard({
   initialState,
   initialResult = null,
   initialInstallId = "",
+  sourcePicker,
 }: ApSpeedCardProps) {
   const [state, setState] = useState<ApSpeedState | null>(initialState ?? null);
   const [peerId, setPeerId] = useState("");
@@ -138,6 +141,7 @@ export default function ApSpeedCard({
         </div>
       ) : (
         <div className="ap-speed-form">
+          {sourcePicker}
           <Select
             label="Test against"
             value={peerId}

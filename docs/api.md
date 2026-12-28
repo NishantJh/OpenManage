@@ -51,6 +51,9 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - `PATCH /api/devices/{id}/wiring/ports`: sets one port note `{port, label}`. An empty label removes it. Display only; never sent to a device. Audited without the note text. Admin.
 - `GET /api/devices/{id}/capabilities`: the bands, switch kind and `locate_led` that the stored board facts support. No device contact.
 - `POST /api/devices/{id}/tools`: typed diagnostics, body `{"tool":"ping"|"traceroute"|"host","target":"..."}`. Operator or Admin. The target must be an address or host name. Audited before the command runs. Each user gets 10 runs a minute (`429` with `Retry-After`). Output is scrubbed, capped and never stored.
+- `POST /api/devices/{id}/path-test`: one round of a path test, body `{"target":"..."}`. Operator or Admin. Two probes per hop and two pings to the address. 30 rounds a minute per user. Audited; output is never stored.
+- `POST /api/devices/{id}/port-check`: TCP connect from the device, body `{"target":"...","port":443}`. Returns `state` (`open`, `closed`, `no_answer`, `blocked`) and `millis`. Operator or Admin. Shares the 10 a minute limit. Audited.
+- `POST /api/devices/{id}/mtu-test`: largest unfragmented IPv4 packet to an address, body `{"target":"..."}`. Returns `status` (`ok`, `no_answer`, `no_address`), `mtu` and `silent`. Operator or Admin. Shares the 10 a minute limit. Audited.
 - `GET /api/dns-tools`: popular (dated list) and saved DNS servers, and the router address. Operator or Admin.
 - `PUT /api/dns-tools/servers` (`{"servers":[{"name","address"}]}`): replaces the saved list, at most 10. Addresses: IP or host name, `https://`, `tls://`, `quic://`. Audited.
 - `POST /api/dns-tools/speed`: times each server from the OpenManage server, cached and uncached names, and reports port 53 interception. Refreshes the popular list from the repository at most monthly. Shares the diagnostics rate limit.

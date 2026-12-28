@@ -113,6 +113,17 @@ export type DeviceToolResult = {
   output: string;
   ran_at: string;
 };
+export type PathHop = { hop: number; addr: string; sent: number; rtts: number[] };
+export type PathRound = { hops: PathHop[]; destination: PathHop };
+export type PortCheckResult = {
+  state: "open" | "closed" | "no_answer" | "blocked";
+  millis: number;
+};
+export type MtuResult = {
+  status: "ok" | "no_answer" | "no_address";
+  mtu: number;
+  silent: boolean;
+};
 export type AuditEvent = {
   id: number;
   username: string;

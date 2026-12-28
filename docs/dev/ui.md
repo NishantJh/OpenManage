@@ -120,7 +120,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
 | Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. All three show as tabs (user-started custom installs) |
-| Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Diagnostics (`?tab=diagnostics`, device Tools) |
+| Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Diagnostics (`?tab=diagnostics`, device Tools, AP speed test) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
 Routes that are not in the sidebar:

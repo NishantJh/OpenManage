@@ -5,6 +5,7 @@ Measure the link between two devices, over a cable or over the Wi-Fi link that j
 ## Where to find it
 
 - **Devices**, then an access point, then the **Overview** tab. The **AP speed test** card is there.
+- **Health & logs**, then **Diagnostics**. The same card, where you can also pick the first device.
 
 ## How to use it
 

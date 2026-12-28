@@ -34,7 +34,7 @@ Grades: great 500+ Mbit/s, good 150+, ok 50+, otherwise slow. A slow wired resul
 
 ### UI
 
-`ApSpeedCard.tsx` on the device page, listed for each enrolled online device that has another enrolled online device. The card shows the grade, two numbers and the per-pair history. Fine-tune shows resent packets. Installing the test tool needs the typed device name.
+`ApSpeedCard.tsx` on the device page and in Diagnostics (`diagnostics/LanSpeed.tsx` adds the **From** field), listed for each enrolled online device that has another enrolled online device. The card shows the grade, two numbers and the per-pair history. Fine-tune shows resent packets. Installing the test tool needs the typed device name.
 
 ## Open work
 
