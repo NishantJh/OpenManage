@@ -117,8 +117,18 @@ func (a *app) ingestChannelScan(ctx context.Context, source, deviceID string, sc
 	}
 	ictx, cancel := liveIngestCtx(ctx)
 	defer cancel()
+	// Stored neighbours are dropped only when every radio was really scanned: a failed or
+	// skipped scan means unknown, not "no neighbours".
+	complete := len(scan.Scan) > 0 && len(scan.ScanFailed) == 0
+	for _, ifaces := range scan.RadioIfaces {
+		if len(ifaces) == 0 {
+			continue
+		}
+		_, ok := scan.Scan[ifaces[0]]
+		complete = complete && ok
+	}
 	w := recordWrite{Records: recs, Replace: func(c, e string) bool {
-		return c == "wifi" && (e == entityNeighbourAP || e == entityChanSurvey)
+		return c == "wifi" && ((e == entityNeighbourAP && complete) || e == entityChanSurvey)
 	}}
 	if err := a.ingestRecords(ictx, source, deviceID, w); err != nil {
 		logStoreFail("channel scan", deviceID)

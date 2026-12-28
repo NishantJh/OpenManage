@@ -404,6 +404,7 @@ func (a *app) buildAttentionDetailed(ctx context.Context) ([]attentionItem, []st
 		{"https_cert", a.attentionHTTPSCertItems},
 		{"guest_bot", a.attentionGuestBotItems},
 		{"wifi_on_air", a.attentionOffAirItems},
+		{"wifi_heard", a.attentionNotHeardItems},
 	}
 	for _, source := range sources {
 		more, err := source.run(ctx, now)
@@ -422,7 +423,7 @@ var attentionSourceLabels = map[string]string{
 	"firmware": "Firmware updates", "drift": "Outside changes", "config_check": "Configuration check",
 	"best_practice": "Best-practice check", "ipam": "Addresses", "advisor": "Wi-Fi advisor",
 	"backups": "Backups", "guest_keys": "Guest keys", "setup": "Setup", "watchcat": "Watchcat",
-	"igmp": "Multicast", "https_cert": "HTTPS certificate", "guest_bot": "Guest bot", "wifi_on_air": "Wi-Fi broadcasting", "connections": "Connections",
+	"igmp": "Multicast", "https_cert": "HTTPS certificate", "guest_bot": "Guest bot", "wifi_on_air": "Wi-Fi broadcasting", "wifi_heard": "Wi-Fi neighbour check", "connections": "Connections",
 }
 
 // attentionFailureFor turns a source error into a plain reason. Only fixed wording is used,

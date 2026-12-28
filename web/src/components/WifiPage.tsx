@@ -17,6 +17,7 @@ import WifiClients from "./WifiClients";
 import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiRepairSetting from "./WifiRepairSetting";
+import WifiListenSetting from "./WifiListenSetting";
 import WifiScore from "./WifiScore";
 import WifiUsteerCard from "./WifiUsteerCard";
 import MeshExtendTab from "./mesh/MeshExtendTab";
@@ -188,6 +189,7 @@ export default function WifiPage({
                     onCaptured={() => void loadReport()}
                   />
                   <WifiRepairSetting />
+                  <WifiListenSetting />
                 </div>
               )}
             </div>

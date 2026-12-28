@@ -59,7 +59,7 @@ A client sits in the room of the AP that hears it best. The data comes from uste
 Off by default. Re-picks the 5 GHz and 6 GHz channel of each enrolled radio hourly. 2.4 GHz is untouched.
 
 - Enable needs the switch, a confirm box and `acknowledged_drop: true`. The server rejects enable without it.
-- Reads: `iw phy info` (candidates), `iw dev survey dump` (busy time), and `iw dev scan` only on eligible radios (at most 3 clients, and only inside the change window; outside it only radios with no clients, others get survey counters only). Scan results are not stored. Own BSSIDs are excluded.
+- Reads: `iw phy info` (candidates), `iw dev survey dump` (busy time), and `iw dev scan ap-force` (mac80211 refuses a plain scan on a beaconing AP) only on eligible radios with no clients; an automatic cycle inside the change window also scans radios with at most 3. A failed or skipped scan is unknown and keeps the stored neighbours. Scan results are not stored. Own BSSIDs are excluded.
 - Score: foreign networks that overlap the candidate, weighted by signal, plus busy percentage. The fleet step handles the worst radio first.
 - Hysteresis: current cost above a floor; best candidate at least 30 % cheaper and by a minimum gap; same winner in the last 2 cycles; 6 h cooldown, 24 h after a failure.
 - Clients: defer while clients are connected, unless the channel is badly congested. Change window (default on, 02:00-05:00 in `window_tz`, the browser zone saved with the settings): outside it the cycle only observes and a radio with devices is never moved. Optional blackout hours (never scan or change), same zone.
@@ -157,3 +157,13 @@ Apply to APs records a `long_jobs` row with one entry per access point and its c
 ## Band and channel per client
 
 `ubus call hostapd.<iface> get_clients` answers with `freq` (MHz) next to the clients, so the client poll needs no extra command. `wifiBandChannel` turns it into band and channel (2.4, 5 and 6 GHz). A frequency change moves the state version, so open pages re-read. A client that is not connected, or whose reading is older than two poll intervals, gets no band or channel: nothing is better than a wrong one. The web helper `bandChannel.ts` words it everywhere. The Topology radio label prefers this channel over the stored radio setting.
+
+## Neighbour check
+
+`wifi_heard.go`. "Status up" does not prove a radio is on the air, so other access points listen for its beacons.
+
+- Listening is the AP neighbour read (`ap_readings.go`) with `iw scan ap-force`; mac80211 refuses a scan on a beaconing AP without it. A radio with any station (clients, mesh, uplink) is never scanned. DFS radios may refuse to leave their channel; that reads as unknown.
+- When: hourly in the router's learned quiet hours (else 03:00 to 06:00), hourly elsewhere only to confirm one first miss, and on a health check (up to 3 neighbours).
+- Normal picture: a neighbour counts after 3 reads over at least 20 hours. Two misses in a row, or two reads 15 dB below usual, by every counting neighbour that listened in the last 48 hours, is a warning. One that still hears it is enough to be fine. A miss counts only when that listener's scan of the band returned something. Not heard for 7 days: forgotten.
+- Never heard, one access point, not scanned: unknown, not a fault. A channel other than the set one is shown as text only (radar fallback is normal).
+- Warns only (attention item, health row `wifi_heard`). Auto-repair does not read it. Off switch: user fact `wifi_listen_off`.

@@ -7,6 +7,23 @@ import (
 	"strings"
 )
 
+// meshScanProblem says why a pre-check heard nothing, or "" when the scans ran.
+func meshScanProblem(out string) string {
+	if len(parseMeshScan(out)) > 0 {
+		return ""
+	}
+	problem := ""
+	for _, line := range splitInventorySections(out)["scan"] {
+		switch f := strings.Fields(line); {
+		case len(f) == 2 && f[0] == "failed":
+			return "the scan did not run, so nearby access points are unknown"
+		case len(f) == 2 && f[0] == "busy":
+			problem = "devices are connected, so it was not scanned; try again when nobody is on it"
+		}
+	}
+	return problem
+}
+
 // OB6 Wi-Fi link pre-check and preview (docs/one-button-setup.md 8.3), dark behind
 // wifiLinkUnlocked. The pre-check is a read-only scan from each access point's final place;
 // the result is ingested as neighbour-AP evidence so the plan uses the store. The preview
@@ -17,7 +34,11 @@ var meshScanOperation = operation{
 	Timeout: healthCheckTimeout, OutputLimit: 32 * 1024, Audit: auditBestEffort,
 	command: `echo @@scan
 for i in $(iw dev | awk '$1=="Interface"{print $2}'); do
-  iw dev "$i" scan 2>/dev/null | awk -v iface="$i" '/^BSS/{bss=$2} /signal:/{sig=$2} /SSID:/{ssid=$0; sub(/^[ \t]*SSID: /,"",ssid); if (bss!="") print "ap", iface, bss, sig, ssid}'
+w=$(iw dev "$i" info 2>/dev/null | awk '$1=="wiphy"{print $2}')
+` + radioBusyShell + `
+if [ "$busy" = 1 ]; then echo "busy $i"; elif o=$(iw dev "$i" scan ap-force 2>/dev/null); then
+  echo "$o" | awk -v iface="$i" '/^BSS/{bss=$2} /signal:/{sig=$2} /SSID:/{ssid=$0; sub(/^[ \t]*SSID: /,"",ssid); if (bss!="") print "ap", iface, bss, sig, ssid}'
+else echo "failed $i"; fi
 done
 true`,
 }
@@ -85,6 +106,10 @@ func (a *app) precheckNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		session.Close()
 		if res.Status != "ok" {
 			writeError(w, http.StatusBadGateway, "the scan failed on "+target.Name+": "+res.Error)
+			return
+		}
+		if problem := meshScanProblem(res.Output); problem != "" {
+			writeError(w, http.StatusConflict, target.Name+": "+problem)
 			return
 		}
 		// Keep only the strongest AP per interface. The mesh signal check reads the weakest

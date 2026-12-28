@@ -48,7 +48,7 @@ func recordDomain(category, entity string) string {
 		category == "probe",
 		category == "wifi" && (entity == entityRadioUp || entity == entityOnAir || entity == entityMeshUplink || entity == entityNeighSync ||
 			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
-			entity == entityOwnBSSID || entity == entityAPReading):
+			entity == entityOwnBSSID || entity == entityAPReading || entity == entityHeardBy):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
@@ -67,7 +67,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 func volatileRecord(category, entity string) bool {
 	return entity == entityLED || entity == entityLightState || entity == entityResources || entity == entityRadioUp || entity == entityOnAir || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
-		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
+		entity == entityOwnBSSID || entity == entityAPReading || entity == entityHeardBy || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum || entity == entityStatusService || isTaskEntity(entity) ||
 		entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus || entity == entityWanLink ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
