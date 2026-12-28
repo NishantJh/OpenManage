@@ -146,11 +146,13 @@ export default function IpamReservationHistory({
                         (c.new ?? c.old)?.ip,
                         (c.new ?? c.old)?.mac_hints?.[0],
                       )}
+                      extra={
+                        <div className="muted">
+                          {macText((c.new ?? c.old)?.macs, (c.new ?? c.old)?.mac_hints)}
+                        </div>
+                      }
                     >
                       {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
-                      <div className="muted">
-                        {macText((c.new ?? c.old)?.macs, (c.new ?? c.old)?.mac_hints)}
-                      </div>
                     </DeviceName>
                   </>
                 )}
