@@ -30,6 +30,14 @@ Advice never works against itself: an access point that devices should move to i
    **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
    While it applies, each access point shows its step, result and time taken, with the usual time once OpenManage has three earlier runs. You can leave the page and come back. Mesh links, guest networks, speed tests, backups and package installs show the same view.
 
+## Move devices to 5 GHz
+
+Turn on **Prefer 5 GHz and 6 GHz (band steering)** in **Wi-Fi > Roaming > Fine-tune**, then press **Install & apply to APs**. A device that stays on 2.4 GHz with a good signal is asked to switch. It can say no and stays connected. A device is asked at most once a day, and once a week after two tries.
+
+Only devices OpenManage has seen on 5 GHz are asked. Client tracking must be on, and the access point needs 802.11v.
+
+If **Make roaming better** says that 2.4 GHz sends as strong as 5 GHz or stronger, **Review** offers to lower the 2.4 GHz power. Far 2.4 GHz-only devices can get a weaker signal. You can undo it.
+
 ## Networks that must not roam
 
 Open **Wi-Fi > Roaming > Fine-tune > Roaming check** and select **Never add roaming to** *network*. For that network:
