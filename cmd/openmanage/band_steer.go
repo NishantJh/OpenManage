@@ -23,6 +23,7 @@ const (
 	bandSteerEvery      = 30 * time.Second
 	bandSteerSettle     = 10  // seconds since joining before a device is asked
 	bandSteerMinHighDBM = -70 // a 5 GHz signal usteer measured below this is too weak
+	bandSteerWeakDBM    = -75 // a client this weak on 5 GHz is logged as such
 	bandSteerPerPass    = 4
 	bandSteerMaxMoves   = 3 // accepted asks in an hour before a device that keeps coming back is left alone
 	bandSteerLogDays    = 7
@@ -118,6 +119,14 @@ func (a *app) logSteer(ctx context.Context, deviceID, mac, decision, reason stri
 		return
 	}
 	k := clientKey(key, mac)
+	// A leftover entry sits beside the real access point's entries: once an hour is enough.
+	if reason == steerLeftoverReason {
+		var seen bool
+		if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wifi_steer_log WHERE client_key=$1 AND device_id=$2 AND reason=$3
+			AND at > $4)`, k, deviceID, reason, at.Add(-time.Hour)).Scan(&seen); err != nil || seen {
+			return
+		}
+	}
 	if decision == steerSkipped || decision == steerOnHigh {
 		var last bool
 		err := a.db.QueryRow(ctx, `SELECT device_id=$2 AND decision=$3 AND reason=$4 FROM wifi_steer_log
@@ -223,9 +232,19 @@ func (a *app) planBandSteer(ctx context.Context, deviceID, output string, now ti
 	heard := highSightings(output, high)
 	stations := parseStationDump(leaseSection(output))
 	var asks []bandSteerAsk
-	for _, c := range parseWifiClients(output) {
+	clients := parseWifiClients(output)
+	attachStations(clients, stations)
+	clients, left := a.dropLeftovers(ctx, deviceID, clients)
+	for _, c := range left {
+		a.logSteer(ctx, deviceID, c.MAC, steerSkipped, steerLeftoverReason, c.Signal, now)
+	}
+	for _, c := range clients {
 		if _, isHigh := high[c.Interface]; isHigh {
-			a.logSteer(ctx, deviceID, c.MAC, steerOnHigh, "", c.Signal, now)
+			reason := ""
+			if c.Signal != nil && *c.Signal < bandSteerWeakDBM {
+				reason = "the signal here is weak"
+			}
+			a.logSteer(ctx, deviceID, c.MAC, steerOnHigh, reason, c.Signal, now)
 			continue
 		}
 		ssid := ssids[c.Interface]

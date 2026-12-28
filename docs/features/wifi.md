@@ -40,6 +40,8 @@ How soon it asks again:
 - Said no: 30 minutes, 6 hours, then once a day.
 - Moved and came back: 5 minutes. After three moves in an hour: 1 hour.
 
+An access point can go on listing a device that has moved to another one. OpenManage counts the newer connection, so the device is not shown moving back and forth. Its steering history says **old entry**.
+
 To see what happened and why, open **Wi-Fi > Clients**, select the device, then **Roams > Moves to 5 GHz**. History is kept for 7 days. The access point needs 802.11v.
 
 If **Make roaming better** says that 2.4 GHz sends as strong as 5 GHz or stronger, **Review** offers to lower the 2.4 GHz power. Far 2.4 GHz-only devices can get a weaker signal. You can undo it.
