@@ -23,7 +23,7 @@ func TestScansFromAnAccessPointForceIt(t *testing.T) {
 	}
 }
 
-// Outside an explicit change window a radio with anyone on it is not scanned.
+// Outside the change window an automatic cycle leaves a radio with anyone on it alone.
 func TestAutoChannelScanLimit(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
@@ -36,9 +36,9 @@ func TestAutoChannelScanLimit(t *testing.T) {
 	}{
 		"in the window":  {window, now, false, autochannel.ScanMaxClients},
 		"outside":        {window, now.Add(8 * time.Hour), false, 0},
-		"no window set":  {acSettingsRow{}, now, false, 0},
-		"manual check":   {window, now.Add(8 * time.Hour), true, 0},
-		"manual, window": {window, now, true, 0},
+		"no window set":  {acSettingsRow{}, now, false, autochannel.ScanMaxClients},
+		"manual check":   {window, now.Add(8 * time.Hour), true, autochannel.ScanMaxClients},
+		"manual, window": {window, now, true, autochannel.ScanMaxClients},
 	} {
 		if got := acScanLimit(c.s, c.now, c.dry); got != c.want {
 			t.Errorf("%s: %d, want %d", name, got, c.want)
