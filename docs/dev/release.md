@@ -34,9 +34,10 @@ git push origin v1.2.3
 Watch both workflows in the Actions tab.
 
 - **Release Windows** creates the release if needed and uploads the portable zip, the installer and `SHA256SUMS.txt`.
-- **Publish image** pushes `sha-<commit>` and `vX.Y.Z` to `ghcr.io/nishantjh/openmanage`. It also pushes `latest` and `main` only when the tag is the tip of `main` and is not a pre-release.
+- **Publish image** pushes `sha-<commit>` and `vX.Y.Z` to `ghcr.io/nishantjh/openmanage`. It also pushes `latest` when the tag is the newest release (highest `vX.Y.Z`, not a pre-release), and `main` when the tagged commit is the tip of `main`.
 
-A nightly **Publish image** run starts at 03:17 UTC. It builds only when `main` has no image for its commit.
+A nightly **Publish image** run starts at 03:17 UTC. It builds only when `main` has no image for its commit, and moves `main`, not `latest`.
+To move `latest` to the newest release that is already published, run `Publish image` by hand with that `version`.
 If a tag build was refused (red CI on the tagged commit), fix `main`, then run `Publish image` by hand on `main` with the `version` input (for example `v0.9.7`). It tags the green `main` tip with that version.
 
 Bundled PostgreSQL: to bump it, run **Release Windows** by hand first. Put the printed SHA-256 in `packaging/windows/postgres.txt` and commit it before tagging. A tag push refuses an `UNPINNED` value.
@@ -50,7 +51,7 @@ Bundled PostgreSQL: to bump it, run **Release Windows** by hand first. Put the p
 
 - **A workflow failed:** fix the cause, delete the tag and the release, and tag again. Never move a published tag.
 - **A bad Windows build:** delete the assets and the tag, fix, re-tag. Tell anyone who downloaded the old file.
-- **A bad image:** do not delete the digest. Publish a new patch tag. `latest` moves only on a new release from the tip of `main`.
+- **A bad image:** do not delete the digest. Publish a new patch tag. `latest` moves only to the newest release.
 
 ## Not done yet
 
