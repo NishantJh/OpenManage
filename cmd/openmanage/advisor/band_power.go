@@ -37,6 +37,13 @@ func LoudLowBand(cfg ucicfg.Config, excluded map[string]bool) []LoudRadio {
 		}
 		networks[radio][ssid] = true
 	}
+	uplink := map[string]bool{} // turning these down would weaken the device's own link
+	for path, typ := range cfg {
+		if mode := cfg[path+".mode"]; typ == "wifi-iface" && cfg[path+".disabled"] != "1" &&
+			(mode == "sta" || mode == "mesh" || cfg[path+".wds"] == "1") {
+			uplink[cfg[path+".device"]] = true
+		}
+	}
 	var low, high []string
 	power := map[string]int{}
 	for _, radio := range ucicfg.WirelessRadios(cfg) {
@@ -47,7 +54,9 @@ func LoudLowBand(cfg ucicfg.Config, excluded map[string]bool) []LoudRadio {
 		power[radio] = p
 		switch cfg["wireless."+radio+".band"] {
 		case "2g":
-			low = append(low, radio)
+			if !uplink[radio] {
+				low = append(low, radio)
+			}
 		case "5g":
 			high = append(high, radio)
 		}

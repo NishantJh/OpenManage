@@ -44,7 +44,9 @@ func TestBandPowerAdvice(t *testing.T) {
 	if len(plan.Batches[0].Changes) != 1 || rep.Suggestions[0].Fix == nil || len(rep.Suggestions[0].Fix.Items) != 1 {
 		t.Fatalf("only 2.4 GHz changes, through the card's review: %+v %+v", plan.Batches, rep.Suggestions[0].Fix)
 	}
-	for name, cfg := range map[string]uciConfig{"already lower": dualBandCfg("16", "20"), "automatic power": dualBandCfg("", "")} {
+	mesh := dualBandCfg("22", "20")
+	mesh["wireless.mesh0"], mesh["wireless.mesh0.device"], mesh["wireless.mesh0.mode"] = "wifi-iface", "radio0", "mesh"
+	for name, cfg := range map[string]uciConfig{"2.4 GHz carries the uplink": mesh, "already lower": dualBandCfg("16", "20"), "automatic power": dualBandCfg("", "")} {
 		if rep, _ := run(cfg, nil); len(rep.Suggestions) != 0 {
 			t.Errorf("%s: %+v", name, rep.Suggestions)
 		}
