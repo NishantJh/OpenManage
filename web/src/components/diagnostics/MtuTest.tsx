@@ -60,11 +60,14 @@ export default function MtuTest({ deviceId }: { deviceId: string }) {
       )}
       {sizes.length > 0 && (
         <ul className="field-help" aria-label="Sizes tried">
-          {sizes.map((s) => (
-            <li key={s.size}>
-              {s.size} bytes: {s.got === null ? "trying" : s.got ? "got through" : "lost"}
-            </li>
-          ))}
+          {/* A size never answered, such as for an unknown name, is not left "trying". */}
+          {sizes
+            .filter((s) => busy || s.got !== null)
+            .map((s) => (
+              <li key={s.size}>
+                {s.size} bytes: {s.got === null ? "trying" : s.got ? "got through" : "lost"}
+              </li>
+            ))}
         </ul>
       )}
       {error && <Callout tone="warn">{error}</Callout>}
