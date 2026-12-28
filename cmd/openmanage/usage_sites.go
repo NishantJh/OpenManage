@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/publicsuffix"
@@ -203,6 +204,59 @@ func (a *app) recordSiteDaily(ctx context.Context, day time.Time, rows []siteDai
 	return nil
 }
 
+// siteRows turns one device's connections into site rows. Home-network and multicast
+// destinations are not sites.
+func siteRows(clientKeyHex string, top []usageFlowTop) []siteDailyRollup {
+	var rows []siteDailyRollup
+	for _, t := range top {
+		if ip := net.ParseIP(t.Dst); ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+			continue
+		}
+		site := t.DstName
+		if site == "" {
+			site = t.Dst
+		}
+		rows = append(rows, siteDailyRollup{ClientKeyHex: clientKeyHex, Site: site, UpBytes: t.Up, DownBytes: t.Down})
+	}
+	return rows
+}
+
+const siteCollectEvery = 5 * time.Minute
+
+// siteCollector spaces the background reads.
+type siteCollector struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (c *siteCollector) due(now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.last.IsZero() && now.Sub(c.last) < siteCollectEvery {
+		return false
+	}
+	c.last = now
+	return true
+}
+
+// collectSiteHistory reads the main router's connections in the background while site history is
+// on, so the list fills without anyone opening Live connections. Read-only.
+func (a *app) collectSiteHistory(ctx context.Context) {
+	var enabled bool
+	if err := a.db.QueryRow(ctx, `SELECT site_history_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&enabled); err != nil || !enabled {
+		return
+	}
+	var deviceID string
+	if err := a.db.QueryRow(ctx, `SELECT device_id::text FROM usage_counters WHERE is_wan ORDER BY read_at DESC LIMIT 1`).Scan(&deviceID); err != nil {
+		return
+	}
+	now := time.Now().UTC()
+	if !a.siteCollect.due(now) || a.scheduledJobBusy(ctx, deviceID) {
+		return
+	}
+	_, _ = a.loadUsageFlows(ctx, deviceID, now)
+}
+
 // recordFlowSiteHistory extracts per-client site rollups from a live flows view and persists
 // them when site_history_enabled is on. Best-effort and bounded.
 func (a *app) recordFlowSiteHistory(ctx context.Context, now time.Time, devices []usageFlowDevice) {
@@ -223,21 +277,7 @@ func (a *app) recordFlowSiteHistory(ctx context.Context, now time.Time, devices 
 		if ckHex == "" {
 			continue
 		}
-		for _, t := range d.Top {
-			site := t.DstName
-			if site == "" {
-				site = t.Dst
-			}
-			if site == "" {
-				continue
-			}
-			rows = append(rows, siteDailyRollup{
-				ClientKeyHex: ckHex,
-				Site:         site,
-				UpBytes:      t.Up,
-				DownBytes:    t.Down,
-			})
-		}
+		rows = append(rows, siteRows(ckHex, d.Top)...)
 	}
 	if len(rows) > 0 {
 		_ = a.recordSiteDaily(ctx, now, rows)
@@ -245,7 +285,11 @@ func (a *app) recordFlowSiteHistory(ctx context.Context, now time.Time, devices 
 }
 
 type clientSiteRow struct {
-	Site      string `json:"site"`
+	Site string `json:"site"`
+	// Kind is "name" (a looked-up site name), "owner" (only the address owner is known) or
+	// "unnamed". Addresses counts the addresses an owner or unnamed row stands for.
+	Kind      string `json:"kind"`
+	Addresses int    `json:"addresses,omitempty"`
 	UpBytes   int64  `json:"up_bytes"`
 	DownBytes int64  `json:"down_bytes"`
 }
@@ -288,10 +332,9 @@ func (a *app) wifiClientSites(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.db.Query(ctx, `SELECT site, SUM(up_bytes)::bigint, SUM(down_bytes)::bigint
 		FROM usage_site_daily
-		WHERE client_key=decode($1,'hex') AND day >= CURRENT_DATE - ($2::int - 1)
+		WHERE client_key=decode($1,'hex') AND day >= CURRENT_DATE - $2::int
 		GROUP BY site
-		ORDER BY SUM(up_bytes + down_bytes) DESC, site ASC
-		LIMIT $3`, id, days, siteHistoryTopDisplay)
+		ORDER BY SUM(up_bytes + down_bytes) DESC, site ASC`, id, max(days-1, 1))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read site history")
 		return
@@ -309,6 +352,7 @@ func (a *app) wifiClientSites(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read site history")
 		return
 	}
+	res.Sites = groupSiteRows(res.Sites, addressOwner, siteHistoryTopDisplay)
 	writeJSON(w, http.StatusOK, res)
 }
 

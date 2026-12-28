@@ -35,7 +35,7 @@ import (
 // in this first version. IPv6 destinations are left without a country and are not
 // blocked by the country block feature.
 //
-//go:generate go run ../geoipgen -out geoip_data.bin.gz
+//go:generate go run ../geoipgen -out geoip_data.bin.gz -asn-out asn_data.bin.gz
 //go:embed geoip_data.bin.gz
 var geoData []byte
 

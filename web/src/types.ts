@@ -1960,6 +1960,7 @@ export type UsageView = {
 export type UsageFlowTop = {
   dst: string;
   dst_name?: string;
+  owner?: string;
   port: number;
   proto: string;
   service?: string;
@@ -2004,7 +2005,15 @@ export type UsageFlowsView = {
   geo_source?: string;
   router_id?: string;
   dns_log?: boolean;
+  dns_server?: boolean;
+  dns_server_error?: string;
   client_tracking_on?: boolean;
+};
+export type DnsServerSettings = {
+  configured: boolean;
+  url: string;
+  username: string;
+  names?: number;
 };
 export type GeoCountry = {
   code: string;
