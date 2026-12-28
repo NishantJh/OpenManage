@@ -4634,6 +4634,15 @@ details.table-card > .ui-table-wrap {
   color: var(--muted);
 }
 
+/* A name in a list row that opens its page or details. */
+.ui-inline-link {
+  color: var(--primary-text);
+  text-decoration: none;
+}
+.ui-inline-link:hover {
+  text-decoration: underline;
+}
+
 /* A name with a muted second line in a table cell; right-aligned in the stacked phone table. */
 .ui-cell-two {
   display: flex;

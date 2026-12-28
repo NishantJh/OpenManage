@@ -132,7 +132,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - usteer setup: state shows "Not checked" until the device answers; a timeout names its step; nrsyncd installs without the feed. Apply runs APs in parallel; a nrsyncd that cannot start says why instead of hanging. Real-AP proof open.
 - 5 GHz steering: OpenManage asks 5 GHz-capable clients stuck on 2.4; usteer no longer disconnects without hard kick; 2.4 GHz power advice. Real-AP proof open.
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
-- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Site names: owner labels instead of bare addresses, optional AdGuard Home query log, 5-minute recording; lab run and real AdGuard check open. Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
+- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Client and access point names are links. Site names: owner labels instead of bare addresses and hosting names, CNAME-aware router log, name-source notice, optional AdGuard Home query log, 5-minute recording; lab run and real AdGuard check open. Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Built: band and channel next to each Wi-Fi client, from the client poll. Real-AP check open.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 

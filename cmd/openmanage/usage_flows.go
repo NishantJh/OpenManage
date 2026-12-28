@@ -61,8 +61,9 @@ var connectionTableOperation = withFlowsOutput(withTimeout(usageFlowsTimeout, re
 		// client asked), names are capped at 100 characters and 1000 lines, so the output stays far
 		// under the SSH cap. Read-only; on a device without logread or logging it prints nothing.
 		`echo "dnslog $(uci -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null || echo 0)"; `+
-		`logread 2>/dev/null | tail -n 4000 | awk '/dnsmasq\[/ && ($0 ~ / reply / || $0 ~ / cached /) { `+
-		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); if ($(i+2)=="is" && n!="" && length(n)<=100 && ($(i+3) ~ /^[0-9.]+$/ || $(i+3) ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/)) { ip=$(i+3); if ((ip in N) && N[ip]!=n) A[ip]=1; N[ip]=n } } } `+
+		`logread 2>/dev/null | tail -n 4000 | awk '/dnsmasq\[/ { if (!($0 ~ / reply / || $0 ~ / cached /)) { q=""; next } `+
+		// A CDN answer is a CNAME chain; its addresses belong to the first name, the one asked for.
+		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); v=$(i+3); if ($(i+2)=="is" && n!="" && length(n)<=100) { if (v=="<CNAME>") { if (q=="") q=n } else if (v ~ /^[0-9.]+$/ || v ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/) { if (q!="") n=q; if ((v in N) && N[v]!=n) A[v]=1; N[v]=n } } } } `+
 		`END { for (ip in N) if (!(ip in A)) print "dns " ip " " N[ip] }' | head -n `+strconv.Itoa(usageFlowsMaxDNS))))
 
 // parseDNSLogOn reads the "dnslog 0|1" line: whether dnsmasq query logging is on.
@@ -510,8 +511,10 @@ func (a *app) loadUsageFlows(ctx context.Context, deviceID string, now time.Time
 	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
 	if available {
 		server, configured, serverErr := a.dnsServerNames(ctx)
+		source := siteNamesState{From: "dns_server"}
 		if !configured {
 			server, configured = a.routerDNSNames(ctx, deviceID)
+			source.From = "adguard"
 		}
 		view = a.buildUsageFlows(ctx, rows, total, accounting, now, parseDNSNames(output), server)
 		view.DNSServer = configured
@@ -519,6 +522,16 @@ func (a *app) loadUsageFlows(ctx context.Context, deviceID string, now time.Time
 			view.DNSServerError = serverErr.Error()
 		}
 		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)
+		if serverErr != nil {
+			source.Error = serverErr.Error()
+		}
+		if !configured || serverErr != nil {
+			if source.From = "off"; view.DNSLog {
+				source.From = "router_log"
+			}
+		}
+		source.RouterID, source.Uncounted = deviceID, uncountedReason(accounting, rows)
+		a.siteNames.set(source)
 		a.recordFlowSiteHistory(ctx, now, view.Devices)
 	}
 	return view, ""

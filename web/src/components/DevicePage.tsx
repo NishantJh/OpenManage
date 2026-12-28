@@ -1,3 +1,4 @@
+import { useClientDetails } from "./ClientLinks";
 import TrackingOff, { useTracking } from "./TrackingOff";
 import { statusText, statusTone } from "../deviceStatus";
 import ChangesCard from "./ChangesCard";
@@ -162,6 +163,7 @@ export default function DevicePage({
     type?: string;
     vendor?: string;
   } | null>(null);
+  const { clientLink, drawer } = useClientDetails();
   const phone = useMediaQuery(PHONE_QUERY);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false),
@@ -424,6 +426,8 @@ export default function DevicePage({
     }
   }
   const connectedRows = [...wifiRows, ...wiredRows];
+  const nameCell = (r: ClientRow) =>
+    r.clientId ? clientLink({ id: r.clientId, type: r.type, vendor: r.vendor }, r.name) : r.name;
   // Any device the admin manages may be marked as not using Wi-Fi; the choice always stays reachable,
   // whatever the last poll saw (a router can have radios and still not use them).
   const showWifiCard = role === "admin";
@@ -749,7 +753,7 @@ export default function DevicePage({
                         <div className="ui-client-row" key={r.key}>
                           <div className="ui-client-name">
                             <ClientTypeIcon type={r.type} />
-                            <b>{r.name}</b>
+                            <b>{nameCell(r)}</b>
                             <BrandBadge vendor={r.vendor} />
                           </div>
                           {r.clientId && (
@@ -816,7 +820,7 @@ export default function DevicePage({
                               <ClientTypeIcon type={r.type} />
                               <div>
                                 <b>
-                                  {r.name} <BrandBadge vendor={r.vendor} />
+                                  {nameCell(r)} <BrandBadge vendor={r.vendor} />
                                 </b>
                                 {r.vendor && <small className="muted">{r.vendor}</small>}
                               </div>
@@ -1087,6 +1091,7 @@ export default function DevicePage({
           }}
         />
       )}
+      {drawer}
       {detailClient && (
         <DeviceDetailDrawer
           clientId={detailClient.id}

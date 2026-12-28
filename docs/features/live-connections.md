@@ -47,7 +47,7 @@ OpenManage only reads the query log, and only from an address on your home netwo
 
 ## Sites visited
 
-Turn on **Sites visited** in **Settings** to keep a 14-day list of top sites per device. OpenManage then reads the main router's open connections every 5 minutes (one small read, nothing sent to your devices or the Internet). This needs [usage tracking](usage.md) on. See the list under a device's **Sites** tab. Data amounts need `nlbwmon` byte counting and are only those of connections seen open; "–" means not counted.
+Turn on **Sites visited** in **Settings** to keep a 14-day list of top sites per device. OpenManage then reads the main router's open connections every 5 minutes (one small read, nothing sent to your devices or the Internet). This needs [usage tracking](usage.md) on. See the list under a device's **Sites** tab. Data amounts need byte counting and are only those of connections seen open; "–" means not counted (flow offloading skips counting). Hosting server names such as `1e100.net` are shown as the company ("Google server"). The tab says where names come from, and warns when the DNS log is off or the DNS server cannot be read.
 
 ## Device totals
 

@@ -1,9 +1,11 @@
+import { Fragment } from "react";
 import TrackingOff, { useTracking } from "./TrackingOff";
 import { bandChannel } from "../bandChannel";
 import { useNetworkState } from "../networkState";
 import { Users } from "lucide-react";
 import { navigate } from "../nav";
 import type { Device, WifiClient } from "../types";
+import { ApLink, useClientDetails } from "./ClientLinks";
 import { BrandBadge, Button, Card, ClientTypeIcon, SignalBars, StatusPill } from "./ui";
 
 // Home view of the clients the access points see right now. The same shared snapshot feeds
@@ -20,7 +22,11 @@ export default function HomeConnectedDevices({
   const [tracking, recheck] = useTracking("client");
   const { refresh } = useNetworkState();
   const connected = (clients ?? []).filter((c) => c.connected);
-  const apName = (id: string) => devices.find((d) => d.id === id)?.name ?? "Access point";
+  const { clientLink, drawer } = useClientDetails();
+  const apPart = (id: string) => {
+    const name = devices.find((d) => d.id === id)?.name;
+    return name ? <ApLink id={id} name={name} /> : "Access point";
+  };
   return (
     <Card
       className="home-connected-card"
@@ -65,16 +71,22 @@ export default function HomeConnectedDevices({
               <ClientTypeIcon type={c.type} />
               <div className="home-client-main">
                 <b>
-                  {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
+                  {clientLink(c, c.label || c.name || "Unnamed device")}{" "}
+                  <BrandBadge vendor={c.vendor} />
                 </b>
                 <small>
                   {[
                     c.vendor,
-                    apName(c.device_id),
+                    apPart(c.device_id),
                     bandChannel(c) || c.interface_label?.split(" · ").pop(),
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " · "}
+                        {part}
+                      </Fragment>
+                    ))}
                 </small>
               </div>
               <div className="home-client-meta">
@@ -85,6 +97,7 @@ export default function HomeConnectedDevices({
           ))}
         </ul>
       )}
+      {drawer}
     </Card>
   );
 }
