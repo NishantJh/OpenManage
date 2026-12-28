@@ -23,6 +23,7 @@ import {
   timeAgo,
   useConfirm,
 } from "./ui";
+import DeviceName, { marksFor } from "./DeviceName";
 
 type TidyStale = { rules: IpamStaleRule[]; daily_cap: number; grace_hours: number };
 
@@ -378,7 +379,11 @@ export default function IpamTidy({
               {
                 key: "mac",
                 label: "Device",
-                render: (c) => <code>{fullMacAt(addresses, c.ip, c.mac_hint)}</code>,
+                render: (c) => (
+                  <DeviceName {...marksFor(addresses ?? [], c.ip, c.mac_hint)}>
+                    <code>{fullMacAt(addresses, c.ip, c.mac_hint)}</code>
+                  </DeviceName>
+                ),
               },
               { key: "action", label: "Action", render: (c) => c.action },
               {

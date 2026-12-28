@@ -1,9 +1,10 @@
 import { macText } from "./ipamMac";
 import { shortTime } from "./ui";
+import DeviceName, { marksFor } from "./DeviceName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
-import type { DhcpReservationRecord, IpamRouter } from "../types";
+import type { DhcpReservationRecord, IpamAddress, IpamRouter } from "../types";
 import { Button, Callout, Checkbox, DataTable } from "./ui";
 import { useReservationChange } from "../useReservationChange";
 
@@ -47,10 +48,12 @@ function Side({ label, v }: { label: string; v: DhcpReservationRecord["old"] }) 
 // (60 second rollback, read-back). Administrators only (the parent decides).
 export default function IpamReservationHistory({
   routers,
+  addresses = [],
   reloadKey,
   onDone,
 }: {
   routers: IpamRouter[];
+  addresses?: IpamAddress[];
   reloadKey?: unknown;
   onDone: () => void;
 }) {
@@ -137,10 +140,18 @@ export default function IpamReservationHistory({
                   <span className="muted">DHCP pool: {poolText(c.pool.new)}</span>
                 ) : (
                   <>
-                    {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
-                    <div className="muted">
-                      {macText((c.new ?? c.old)?.macs, (c.new ?? c.old)?.mac_hints)}
-                    </div>
+                    <DeviceName
+                      {...marksFor(
+                        addresses,
+                        (c.new ?? c.old)?.ip,
+                        (c.new ?? c.old)?.mac_hints?.[0],
+                      )}
+                    >
+                      {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
+                      <div className="muted">
+                        {macText((c.new ?? c.old)?.macs, (c.new ?? c.old)?.mac_hints)}
+                      </div>
+                    </DeviceName>
                   </>
                 )}
                 <small className="muted">on {name(c.device_id)}</small>

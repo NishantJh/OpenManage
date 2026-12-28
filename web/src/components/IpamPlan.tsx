@@ -10,6 +10,7 @@ import {
   fullTime,
   useConfirm,
 } from "./ui";
+import DeviceName, { marksFor } from "./DeviceName";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import { can } from "../permissions";
@@ -217,10 +218,10 @@ export default function IpamPlanPanel({
                 key: "device",
                 label: "Device",
                 render: (p) => (
-                  <>
+                  <DeviceName {...marksFor(addresses, p.current_ip, p.mac_hint)}>
                     {hostname(p.current_ip) || <span className="muted">no name</span>}{" "}
                     <code>{macOf(p.current_ip, p.mac_hint)}</code>
-                  </>
+                  </DeviceName>
                 ),
               },
               { key: "role", label: "Role", render: (p) => p.role },
