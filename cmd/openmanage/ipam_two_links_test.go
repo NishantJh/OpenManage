@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -88,5 +89,47 @@ func TestParseNeighbourState(t *testing.T) {
 	want := []ipamNeighbour{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.10"}, {MAC: "aa:bb:cc:00:00:02", IP: "192.168.1.12", Stale: true}}
 	if len(obs.Neigh) != 2 || obs.Neigh[0] != want[0] || obs.Neigh[1] != want[1] {
 		t.Fatalf("got %+v", obs.Neigh)
+	}
+}
+
+// A board's cable and Wi-Fi ports have neighbouring factory addresses. One name on both is one
+// machine, not a duplicate name, also when the second port is offline.
+func TestIPAMSameNameOnNeighbouringMACsIsOneDevice(t *testing.T) {
+	t.Parallel()
+	// Factory addresses: aa:... would count as private.
+	factory := strings.ReplaceAll(conflictCfg, "aa:bb:cc", "00:bb:cc")
+	view := func(radio string) ipamView {
+		return conflictView(t, factory, ipamObservation{ObservedAt: time.Now(),
+			Leases: []ipamLease{{MAC: radio, IP: "192.168.1.150", Hostname: "Printer"}},
+			Neigh:  []ipamNeighbour{{MAC: "00:bb:cc:00:00:01", IP: "192.168.1.20"}}})
+	}
+	if c := conflictsByKind(view("00:bb:cc:00:00:02"))[conflictDuplicateHostname]; len(c) != 0 {
+		t.Fatalf("one board reported twice: %+v", c)
+	}
+	for _, other := range []string{"00:bb:cc:00:00:09", "00:bb:cd:00:00:02"} {
+		if c := conflictsByKind(view(other))[conflictDuplicateHostname]; len(c) != 1 {
+			t.Fatalf("two devices with one name not reported for %s: %+v", other, c)
+		}
+	}
+}
+
+// Phones change their private address. An old entry under an earlier one on a reserved address
+// is history; a fresh entry is a real second user.
+func TestIPAMOldPrivateMACOnReservedAddressIsNoClaim(t *testing.T) {
+	t.Parallel()
+	view := func(other string, stale bool) []ipamConflict {
+		v := conflictView(t, conflictCfg, ipamObservation{ObservedAt: time.Now()},
+			ipamObsInput{DeviceID: "a1", Name: "ap-1", Obs: ipamObservation{ObservedAt: time.Now(),
+				Neigh: []ipamNeighbour{{MAC: other, IP: "192.168.1.20", Stale: stale}}}})
+		return conflictsByKind(v)[conflictIPMultipleMACs]
+	}
+	if c := view("46:1e:88:00:00:05", true); len(c) != 0 {
+		t.Fatalf("old private address counted: %+v", c)
+	}
+	if c := view("46:1e:88:00:00:05", false); len(c) != 1 {
+		t.Fatalf("fresh private address must count: %+v", c)
+	}
+	if c := view("00:11:22:00:00:05", true); len(c) != 1 {
+		t.Fatalf("old entry with a factory address must count: %+v", c)
 	}
 }
