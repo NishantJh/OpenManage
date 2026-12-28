@@ -3282,3 +3282,10 @@ export type DnsSpeedResult = DnsServer & {
   error: string;
 };
 export type DnsSpeedRun = { results: DnsSpeedResult[]; intercepted: boolean; ran_at: string };
+export type DnsFinding = {
+  key: string;
+  status: "ok" | "warn" | "unknown";
+  title: string;
+  detail: string;
+};
+export type DnsCheckRun = { findings: DnsFinding[]; ran_at: string };

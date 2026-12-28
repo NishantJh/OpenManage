@@ -9867,6 +9867,41 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     });
     return [200, { results, intercepted: false, ran_at: now() } satisfies T.DnsSpeedRun];
   }
+  if (p === "/api/dns-tools/check" && method === "POST")
+    return [
+      200,
+      {
+        findings: [
+          {
+            key: "intercept",
+            status: "ok",
+            title: "No interception seen",
+            detail: "An address with no DNS server stayed silent.",
+          },
+          {
+            key: "redirect",
+            status: "ok",
+            title: "Public DNS reaches who you asked",
+            detail: "Questions to Cloudflare or Google were answered by them.",
+          },
+          {
+            key: "network",
+            status: "ok",
+            title: "Who sees your DNS",
+            detail:
+              "Questions from 192.168.1.1 reach the internet from Cloudflare, Inc. (162.158.0.1). Your internet provider is Example ISP. If you use a VPN or private DNS and see your provider here, DNS is leaking.",
+          },
+          {
+            key: "rewrite",
+            status: "warn",
+            title: "Missing names are rewritten",
+            detail:
+              "A name that does not exist got the address 203.0.113.9. Some providers do this to show ads.",
+          },
+        ],
+        ran_at: now(),
+      } satisfies T.DnsCheckRun,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
   if (m && method === "POST")
     return [

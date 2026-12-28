@@ -661,6 +661,11 @@
       "section": {}
     }
   },
+  "POST /api/dns-tools/check": {
+    "fields": {
+      "network": {}
+    }
+  },
   "POST /api/firmware/hardware-qualifications": {
     "fields": {
       "board_name": {},

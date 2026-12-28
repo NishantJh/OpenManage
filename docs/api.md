@@ -54,6 +54,7 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - `GET /api/dns-tools`: popular (dated list) and saved DNS servers, and the router address. Operator or Admin.
 - `PUT /api/dns-tools/servers` (`{"servers":[{"name","address"}]}`): replaces the saved list, at most 10. Addresses: IP or host name, `https://`, `tls://`, `quic://`. Audited.
 - `POST /api/dns-tools/speed`: times each server from the OpenManage server, cached and uncached names, and reports port 53 interception. Refreshes the popular list from the repository at most monthly. Shares the diagnostics rate limit.
+- `POST /api/dns-tools/check` (`{"network":"<IP>"}`): looks for DNS interception, redirection and rewritten names. Shares the diagnostics rate limit.
 - `POST /api/devices/{id}/locate`: blinks the device's LED for 30 seconds. Body `{"stop": true}` ends it early. Operator or Admin. Refused while the device is busy.
 - `GET /api/devices/{id}/led-status`: the status light settings and the device's LED groups (`enabled`, `group`, `judge`, `mapping`, shown state). Reads stored facts and the saved config. Present only while the status light gate is open.
 - `PUT /api/devices/{id}/led-status`: saves `{enabled, group, judge, mapping}` (`mapping` null = the preset). Admin. The next poll applies the look.

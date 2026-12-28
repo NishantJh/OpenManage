@@ -442,6 +442,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/dns-tools", a.getDNSTools)
 	handle("PUT /api/dns-tools/servers", a.putDNSServers)
 	handleLong("POST /api/dns-tools/speed", 60*time.Second, a.runDNSSpeed)
+	handleLong("POST /api/dns-tools/check", 45*time.Second, a.runDNSCheck)
 	handleLong("POST /api/devices/{id}/services", 45*time.Second, a.changeDeviceService)
 	handle("GET /api/devices/{id}/tasks", a.getDeviceTasks)
 	handleLong("POST /api/devices/{id}/tasks/read", 45*time.Second, a.readDeviceTasks)

@@ -1,0 +1,173 @@
+package main
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
+)
+
+// DNS hijack and leak check (Health, Diagnostics). It runs from the OpenManage server,
+// behind the same router and provider as the other devices.
+
+const (
+	dnsOK      = "ok"
+	dnsWarn    = "warn"
+	dnsUnknown = "unknown"
+)
+
+type dnsFinding struct {
+	Key    string `json:"key"`
+	Status string `json:"status"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+}
+
+func firstIP(m dnsmessage.Message) string {
+	for _, r := range m.Answers {
+		if a, ok := r.Body.(*dnsmessage.AResource); ok {
+			return net.IP(a.A[:]).String()
+		}
+	}
+	return ""
+}
+
+func firstTXT(m dnsmessage.Message) string {
+	for _, r := range m.Answers {
+		if t, ok := r.Body.(*dnsmessage.TXTResource); ok && len(t.TXT) > 0 {
+			return t.TXT[0]
+		}
+	}
+	return ""
+}
+
+// resolverExit asks through a server for whoami.akamai.net, whose answer is the address
+// the question reached the internet from.
+func (p dnsProbe) resolverExit(ctx context.Context, server string) (string, string) {
+	m, err := p.ask(ctx, server, "whoami.akamai.net", dnsmessage.TypeA, dnsmessage.ClassINET)
+	if err != nil {
+		return "", ""
+	}
+	ip := firstIP(m)
+	if ip == "" {
+		return "", ""
+	}
+	return ip, p.owner(ip)
+}
+
+func dnsOwnerLabel(ip, owner string) string {
+	if owner == "" {
+		return ip
+	}
+	return owner + " (" + ip + ")"
+}
+
+func checkDNS(ctx context.Context, p dnsProbe, network string) []dnsFinding {
+	var out []dnsFinding
+	add := func(key, status, title, detail string) {
+		out = append(out, dnsFinding{key, status, title, detail})
+	}
+
+	// 1. Does something answer DNS for an address that has no DNS server?
+	control, controlErr := p.ask(ctx, "1.1.1.1", "example.com", dnsmessage.TypeA, dnsmessage.ClassINET)
+	intercepted := p.intercepted(ctx)
+	switch {
+	case intercepted:
+		add("intercept", dnsWarn, "Plain DNS is intercepted",
+			"An address with no DNS server answered. Your router or internet provider takes over port 53. If you did not set this on your router, use encrypted DNS.")
+	case controlErr != nil || len(control.Answers) == 0:
+		add("intercept", dnsUnknown, "Interception not checked",
+			"Public DNS on port 53 did not answer, so it may be blocked here.")
+	default:
+		add("intercept", dnsOK, "No interception seen", "An address with no DNS server stayed silent.")
+	}
+
+	// 2. Do questions sent to a public resolver reach that resolver?
+	var wrong []string
+	checked := 0
+	for _, want := range []struct{ name, address, owner string }{
+		{"Cloudflare", "1.1.1.1", "cloudflare"},
+		{"Google", "8.8.8.8", "google"},
+	} {
+		ip, owner := p.resolverExit(ctx, want.address)
+		if owner == "" {
+			continue
+		}
+		checked++
+		if !strings.Contains(strings.ToLower(owner), want.owner) {
+			wrong = append(wrong, "Asked "+want.name+", answered by "+dnsOwnerLabel(ip, owner)+".")
+		}
+	}
+	switch {
+	case len(wrong) > 0:
+		add("redirect", dnsWarn, "Your DNS choice is being redirected", strings.Join(wrong, " "))
+	case checked == 0:
+		add("redirect", dnsUnknown, "Redirection not checked", "Cloudflare and Google did not identify themselves.")
+	default:
+		add("redirect", dnsOK, "Public DNS reaches who you asked", "Questions to Cloudflare or Google were answered by them.")
+	}
+
+	if network == "" {
+		add("network", dnsUnknown, "Your network's DNS not checked", "Enter the address of the DNS server your devices use, usually your router.")
+		return out
+	}
+
+	// 3. Who does the network's own DNS send questions through?
+	exitIP, exitOwner := p.resolverExit(ctx, network)
+	if exitIP == "" {
+		add("network", dnsUnknown, "Your network's DNS did not answer", "Check the address "+network+" and try again.")
+	} else {
+		detail := "Questions from " + network + " reach the internet from " + dnsOwnerLabel(exitIP, exitOwner) + "."
+		if isp := p.internetProvider(ctx); isp != "" {
+			detail += " Your internet provider is " + isp + "."
+		}
+		add("network", dnsOK, "Who sees your DNS", detail+" If you use a VPN or private DNS and see your provider here, DNS is leaking.")
+	}
+
+	// 4. Is "no such name" replaced with an address?
+	m, err := p.ask(ctx, network, randomLabel()+".com", dnsmessage.TypeA, dnsmessage.ClassINET)
+	switch {
+	case err != nil || (m.RCode != dnsmessage.RCodeNameError && firstIP(m) == "" && m.RCode != dnsmessage.RCodeSuccess):
+		add("rewrite", dnsUnknown, "Made-up names not checked", "Your network's DNS did not give a clear answer.")
+	case firstIP(m) != "" && firstIP(m) != "0.0.0.0":
+		add("rewrite", dnsWarn, "Missing names are rewritten", "A name that does not exist got the address "+firstIP(m)+". Some providers do this to show ads.")
+	default:
+		add("rewrite", dnsOK, "Missing names stay missing", "A made-up name got no address.")
+	}
+	return out
+}
+
+// internetProvider asks Cloudflare over HTTPS, which port 53 redirects cannot touch, for
+// this connection's public address and returns its owner.
+func (p dnsProbe) internetProvider(ctx context.Context) string {
+	m, err := p.ask(ctx, "https://cloudflare-dns.com/dns-query", "whoami.cloudflare", dnsmessage.TypeTXT, dnsmessage.ClassCHAOS)
+	if err != nil {
+		return ""
+	}
+	return p.owner(firstTXT(m))
+}
+
+// runDNSCheck serves POST /api/dns-tools/check.
+func (a *app) runDNSCheck(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "use_dns_tools") || !allowToolRun(w, r) {
+		return
+	}
+	var in struct {
+		Network string `json:"network"`
+	}
+	if err := decodeJSONBody(w, r, 1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	in.Network = strings.TrimSpace(in.Network)
+	if in.Network != "" && net.ParseIP(in.Network) == nil {
+		writeError(w, http.StatusBadRequest, "enter an IP address, for example your router's")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, map[string]any{"findings": checkDNS(ctx, liveDNSProbe(), in.Network), "ran_at": time.Now().UTC()})
+}

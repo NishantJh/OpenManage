@@ -6,7 +6,7 @@ Check device reachability, Internet health, audit activity, and diagnostic tools
 
 - **Checks:** View scheduled health checks, Internet health, and their history.
 - **Activity:** Review who changed what in OpenManage and inspect live device command logs.
-- **Diagnostics:** Run ping, traceroute, DNS lookup, or blink a device LED. Test DNS speed.
+- **Diagnostics:** Run ping, traceroute, DNS lookup, or blink a device LED. Test DNS speed and check for DNS leaks.
 
 ## DNS speed test
 
@@ -17,6 +17,10 @@ Check device reachability, Internet health, audit activity, and diagnostic tools
 - If something on your network takes over plain DNS, a warning says so. HTTPS, TLS and QUIC results stay true.
 - Add your own servers under **Fine-tune**, for example `192.168.1.5`, `tls://dns.example.com` or `https://dns.example.com/dns-query`.
 - The popular list updates at most monthly from the OpenManage repository when you run a test.
+
+## DNS leak and hijack check
+
+**Check DNS** shows whether plain DNS is intercepted or redirected, who your network's DNS questions reach the internet through, and whether missing names are rewritten. It does not check browsers that use their own secure DNS.
 
 ## Redirects
 

@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,6 +106,51 @@ func TestMeasureDNS(t *testing.T) {
 	got := measureDNS(context.Background(), dnsServer{Address: "tls://" + dot.Addr().String()}, nil)
 	if got.MedianMS != nil || !strings.Contains(got.Error, "certificate") {
 		t.Errorf("untrusted: %+v", got)
+	}
+}
+
+func TestCheckDNS(t *testing.T) {
+	answer := func(ip [4]byte) dnsmessage.Message {
+		return dnsmessage.Message{Answers: []dnsmessage.Resource{{Body: &dnsmessage.AResource{A: ip}}}}
+	}
+	owners := map[string]string{"9.0.0.1": "Cloudflare, Inc.", "9.0.0.2": "Google LLC", "9.0.0.3": "Example ISP"}
+	probe := func(hijack bool) dnsProbe {
+		return dnsProbe{owner: func(ip string) string { return owners[ip] },
+			ask: func(_ context.Context, server, name string, _ dnsmessage.Type, _ dnsmessage.Class) (dnsmessage.Message, error) {
+				switch {
+				case name == "whoami.akamai.net" && (hijack || server == "192.168.1.1"):
+					return answer([4]byte{9, 0, 0, 3}), nil
+				case name == "whoami.akamai.net" && server == "1.1.1.1":
+					return answer([4]byte{9, 0, 0, 1}), nil
+				case name == "whoami.akamai.net":
+					return answer([4]byte{9, 0, 0, 2}), nil
+				case slices.Contains(dnsNobodyAddresses, server) && !hijack:
+					return dnsmessage.Message{}, errors.New("timeout")
+				case strings.HasPrefix(name, "om-") && !hijack:
+					return dnsmessage.Message{Header: dnsmessage.Header{RCode: dnsmessage.RCodeNameError}}, nil
+				}
+				return answer([4]byte{9, 9, 9, 9}), nil
+			}}
+	}
+	status := func(f []dnsFinding) string {
+		var s []string
+		for _, x := range f {
+			s = append(s, x.Key+"="+x.Status)
+		}
+		return strings.Join(s, " ")
+	}
+	if got := status(checkDNS(context.Background(), probe(false), "192.168.1.1")); got != "intercept=ok redirect=ok network=ok rewrite=ok" {
+		t.Error(got)
+	}
+	if got := status(checkDNS(context.Background(), probe(true), "192.168.1.1")); got != "intercept=warn redirect=warn network=ok rewrite=warn" {
+		t.Error(got)
+	}
+	// Nothing answers: unknown everywhere, never a clean result.
+	dead := dnsProbe{owner: func(string) string { return "" }, ask: func(context.Context, string, string, dnsmessage.Type, dnsmessage.Class) (dnsmessage.Message, error) {
+		return dnsmessage.Message{}, errors.New("timeout")
+	}}
+	if got := status(checkDNS(context.Background(), dead, "192.168.1.1")); got != "intercept=unknown redirect=unknown network=unknown rewrite=unknown" {
+		t.Error(got)
 	}
 }
 
