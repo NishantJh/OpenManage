@@ -9823,6 +9823,30 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         locate_led: m[1] === "d1" ? "status" : undefined,
       } satisfies T.DeviceCapabilities,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/path-test$/);
+  if (m && method === "POST") {
+    const hop = (n: number, addr: string, rtts: number[]) => ({ hop: n, addr, sent: 2, rtts });
+    return [
+      200,
+      {
+        hops: [
+          hop(1, "192.168.1.1", [0.6, 0.7]),
+          hop(2, "", []),
+          hop(3, "10.64.0.1", [8.4, 9.1]),
+          hop(4, "1.1.1.1", [12.1, 11.8]),
+        ],
+        destination: hop(0, "", [11.9, 12.4]),
+      } satisfies T.PathRound,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/port-check$/);
+  if (m && method === "POST") {
+    const open = Number((body as { port?: number } | undefined)?.port) !== 23;
+    return [200, { state: open ? "open" : "closed", millis: 4 } satisfies T.PortCheckResult];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/mtu-test$/);
+  if (m && method === "POST")
+    return [200, { status: "ok", mtu: 1492, silent: false } satisfies T.MtuResult];
   m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
   if (m && method === "POST")
     return [

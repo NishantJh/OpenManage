@@ -6,7 +6,17 @@ Check device reachability, Internet health, audit activity, and diagnostic tools
 
 - **Checks:** View scheduled health checks, Internet health, and their history.
 - **Activity:** Review who changed what in OpenManage and inspect live device command logs.
-- **Diagnostics:** Run ping, traceroute, DNS lookup, or blink a device LED.
+- **Diagnostics:** Pick a device and run a tool from it, or blink its LED.
+
+## Diagnostics tools
+
+| Tool | What it tells you |
+| --- | --- |
+| Ping, Traceroute, Name lookup | Whether an address answers, the path to it, and what a name resolves to. |
+| Path test | Loss and delay at every hop over 10 rounds. Loss at one middle hop that does not carry on is normal. |
+| Port check | Whether a TCP port on a device or site accepts a connection from this device. Nothing is sent to it. |
+| Packet size | The largest packet (MTU) that reaches an address. Finds lines where pages half load. IPv4 only. |
+| AP speed test | Speed between two of your devices. Administrators only. It loads the link for about 20 seconds. See [AP speed test](ap-speed-test.md). |
 
 ## Redirects
 
