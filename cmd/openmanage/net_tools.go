@@ -27,7 +27,7 @@ const (
 
 	mtuMin     = 576
 	mtuMax     = 1500
-	mtuTimeout = 60 * time.Second
+	mtuTimeout = 80 * time.Second
 )
 
 var pathRounds = newSendRateLimiter(pathRoundsPerMinute, time.Minute)
