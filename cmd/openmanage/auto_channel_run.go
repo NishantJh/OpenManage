@@ -98,6 +98,15 @@ func acLocation(tz string) *time.Location {
 	return time.Local
 }
 
+// acScanLimit is the most devices a radio may have and still be scanned. A scan leaves the
+// channel, so only an automatic cycle inside a change window the admin set may disturb anyone.
+func acScanLimit(s acSettingsRow, now time.Time, dry bool) int {
+	if !dry && s.WindowEnabled && acInWindow(s, now) {
+		return autochannel.ScanMaxClients
+	}
+	return 0
+}
+
 // acInWindow reports whether the app may act (active scans on radios with devices, channel
 // changes) now. A senior admin changes channels in a low-traffic window and only observes at
 // other times. With the window off, any time is fine.
@@ -278,6 +287,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 		for k, v := range part.Scan {
 			d.Scan.Scan[k] = v
 		}
+		for k := range part.ScanFailed {
+			d.Scan.ScanFailed[k] = true
+		}
 	}
 	a.ingestChannelScan(ctx, ingestSourcePoll, d.ID, d.Scan)
 	// Radar events (R12): the same read already holds the DFS state iw reported. Fail closed and
@@ -310,14 +322,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		}
 		return halted.Load()
 	}
-	// Outside the change window an automatic cycle only observes: active scans only on radios
-	// with no devices, no writes while anyone is connected. A manual check is the admin's own
-	// request, so it keeps the normal scan limit (it never writes).
-	inWindow := acInWindow(set, time.Now())
-	maxActive := autochannel.ScanMaxClients
-	if !dry && !inWindow {
-		maxActive = 0
-	}
+	maxActive := acScanLimit(set, time.Now(), dry)
 	devs, err := a.readACDevices(ctx, halt, maxActive)
 	if err != nil {
 		return rep, errors.New("could not list devices")

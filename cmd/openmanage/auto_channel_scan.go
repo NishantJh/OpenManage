@@ -39,7 +39,7 @@ func acScanOperationFor(iface string) (operation, bool) {
 		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: rolesAdmin,
 		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
-			`if o=$(iw dev ` + iface + ` scan 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +
+			`if o=$(iw dev ` + iface + ` scan ap-force 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +
 			`grep -E '^BSS |^	freq: |^	signal: |^[[:space:]]+\* (secondary channel offset|channel width): ' | head -n 1800; ` +
 			`else echo "@@scanfailed ` + iface + `"; fi`,
 	}, true
@@ -80,6 +80,7 @@ type acScanData struct {
 	Ifaces      map[string]*acIface
 	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
 	Scan        map[string][]autochannel.Neighbour
+	ScanFailed  map[string]bool // asked to scan and could not: neighbours unknown
 	Phy         map[string]map[int]autochannel.Channel
 	phyBand     map[string]string         // phy -> band ("5g" or "6g")
 	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
@@ -122,7 +123,7 @@ func freqToChannel(freq int) (int, string) {
 func parseACScan(output string) acScanData {
 	d := acScanData{
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
-		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{},
+		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{}, ScanFailed: map[string]bool{},
 		Phy: map[string]map[int]autochannel.Channel{}, phyBand: map[string]string{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
 		Reg: map[string]acRegDomain{},
 	}
@@ -179,11 +180,14 @@ func parseACScan(output string) acScanData {
 			if len(f) > 1 {
 				name = f[1]
 			}
-			if section == "if" || section == "clients" || section == "survey" || section == "scan" {
+			if section == "if" || section == "clients" || section == "survey" || section == "scan" || section == "scanfailed" {
 				if !acIfaceName.MatchString(name) {
 					section = ""
 					continue
 				}
+			}
+			if section == "scanfailed" {
+				d.ScanFailed[name] = true
 			}
 			if section == "scan" {
 				d.Scan[name] = []autochannel.Neighbour{}

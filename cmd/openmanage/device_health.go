@@ -200,6 +200,12 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	a.ingestFactsAs(saveCtx, ingestSourceManual, r.PathValue("id"), inv)
 	a.ingestHealthDetail(saveCtx, ingestSourceManual, r.PathValue("id"), detail)
 	a.alertDeviceStatus(ctx, r.PathValue("id"), target.Name, prevStatus, deviceStatus)
+	// Last, on its own time: neighbours scanning takes longer than the device's own checks.
+	hctx, cancelHeard := context.WithTimeout(r.Context(), healthListenLimit)
+	defer cancelHeard()
+	if row, ok := a.wifiHeardRow(hctx, r.PathValue("id")); ok && deviceStatus == "online" {
+		results = append(results, row)
+	}
 	writeJSON(w, http.StatusOK, healthCheckResponse{
 		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results, Detail: detail,
 	})

@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,6 +34,12 @@ const (
 	apReadPerAP      = 50 * time.Second
 )
 
+// radioBusyShell sets busy=1 unless every interface on radio $w has a readable, empty
+// station list. A scan leaves the channel, so a busy radio is never scanned.
+const radioBusyShell = `busy=0; for j in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
+	`[ "$(iw dev "$j" info 2>/dev/null | awk '$1=="wiphy"{print $2}')" = "$w" ] || continue; ` +
+	`if s=$(iw dev "$j" station dump 2>/dev/null); then [ "$(echo "$s" | grep -c '^Station ')" = 0 ] || busy=1; else busy=1; fi; done; `
+
 // apReadingOperation builds the one fixed read-only command. active only adds a scan on radios
 // that have no associated stations; there is no way to pass anything else into the shell text.
 func apReadingOperation(active bool) operation {
@@ -40,10 +47,8 @@ func apReadingOperation(active bool) operation {
 	// list, and the marker is printed only when the scan itself succeeded.
 	scan := ""
 	if active {
-		scan = `busy=0; for j in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
-			`[ "$(iw dev "$j" info 2>/dev/null | awk '$1=="wiphy"{print $2}')" = "$w" ] || continue; ` +
-			`if s=$(iw dev "$j" station dump 2>/dev/null); then [ "$(echo "$s" | grep -c '^Station ')" = 0 ] || busy=1; else busy=1; fi; done; ` +
-			`if [ "$busy" = 1 ]; then echo "@@busy $i"; elif iw dev "$i" scan >/dev/null 2>&1; then echo "@@scanned $i"; else echo "@@failed $i"; continue; fi; `
+		scan = radioBusyShell +
+			`if [ "$busy" = 1 ]; then echo "@@busy $i"; elif iw dev "$i" scan ap-force >/dev/null 2>&1; then echo "@@scanned $i"; else echo "@@failed $i"; continue; fi; `
 	}
 	name, label := "wifi_ap_readings", "Wi-Fi neighbour read"
 	if active {
@@ -79,6 +84,7 @@ type apNeighbour struct {
 	Iface, BSSID, Band string
 	Signal             float64
 	AgeSeconds         int
+	Channel            int
 }
 
 type apReadParse struct {
@@ -116,8 +122,8 @@ func parseAPReadings(output string) apReadParse {
 	age := 0
 	flushBSS := func() {
 		if bss != "" && freq > 0 && sig != nil && *sig >= -120 && *sig <= 0 {
-			if b := apBandOf(freq); b != "" {
-				p.Neighbours = append(p.Neighbours, apNeighbour{Iface: name, BSSID: strings.ToLower(bss), Band: b, Signal: *sig, AgeSeconds: age / 1000})
+			if ch, b := freqToChannel(freq); b != "" {
+				p.Neighbours = append(p.Neighbours, apNeighbour{Iface: name, BSSID: strings.ToLower(bss), Band: b, Signal: *sig, AgeSeconds: age / 1000, Channel: ch})
 			}
 		}
 		bss, freq, sig, age = "", 0, nil, 0
@@ -198,6 +204,12 @@ func apReadingRecords(p apReadParse) []deviceRecord {
 }
 
 func (a *app) ingestAPReadings(ctx context.Context, source, deviceID string, p apReadParse) error {
+	// The background neighbour check often finds a radio busy and only old entries in its cache:
+	// it adds what is fresh and leaves what the map last read in place.
+	background := source == ingestSourcePoll
+	if background {
+		p.Neighbours = slices.DeleteFunc(slices.Clone(p.Neighbours), func(n apNeighbour) bool { return n.AgeSeconds > apReadingMaxAgeS })
+	}
 	recs := apReadingRecords(p)
 	if len(recs) == 0 {
 		return nil
@@ -205,7 +217,7 @@ func (a *app) ingestAPReadings(ctx context.Context, source, deviceID string, p a
 	ictx, cancel := liveIngestCtx(ctx)
 	defer cancel()
 	return a.ingestRecords(ictx, source, deviceID, recordWrite{Records: recs, Replace: func(c, e string) bool {
-		return c == "wifi" && (e == entityOwnBSSID || e == entityAPReading)
+		return c == "wifi" && (e == entityOwnBSSID || (e == entityAPReading && !background))
 	}})
 }
 
@@ -288,41 +300,45 @@ type apReadResult struct {
 	Heard    int    `json:"heard"`
 }
 
+// readOneAP runs the read on one access point and stores it.
+func (a *app) readOneAP(ctx context.Context, id string, active bool, source string) (apReadParse, bool) {
+	cctx, cancel := context.WithTimeout(ctx, apReadPerAP)
+	defer cancel()
+	target, err := a.loadDeviceTarget(cctx, id)
+	if err != nil {
+		return apReadParse{}, false
+	}
+	session, err := openPooledDeviceSession(cctx, target, 20*time.Second)
+	if err != nil {
+		return apReadParse{}, false
+	}
+	defer session.Close()
+	r := session.run(apReadingOperation(active))
+	if r.Status != "ok" {
+		return apReadParse{}, false
+	}
+	p := parseAPReadings(r.Output)
+	if err := a.ingestAPReadings(cctx, source, id, p); err != nil {
+		logStoreFail("neighbour read", id)
+		return apReadParse{}, false
+	}
+	return p, true
+}
+
 // readAPSignals runs the read on each placed access point, one at a time so the radios never
 // hear each other mid-scan.
 func (a *app) readAPSignals(ctx context.Context, ids []string, active bool) []apReadResult {
-	op := apReadingOperation(active)
 	var out []apReadResult
 	for _, id := range ids {
 		res := apReadResult{DeviceID: id, Status: "failed"}
-		func() {
-			cctx, cancel := context.WithTimeout(ctx, apReadPerAP)
-			defer cancel()
-			target, err := a.loadDeviceTarget(cctx, id)
-			if err != nil {
-				return
-			}
-			session, err := openPooledDeviceSession(cctx, target, 20*time.Second)
-			if err != nil {
-				return
-			}
-			defer session.Close()
-			r := session.run(op)
-			if r.Status != "ok" {
-				return
-			}
-			p := parseAPReadings(r.Output)
-			if err := a.ingestAPReadings(cctx, ingestSourceManual, id, p); err != nil {
-				logStoreFail("neighbour read", id)
-				return
-			}
+		if p, ok := a.readOneAP(ctx, id, active, ingestSourceManual); ok {
 			res.Status, res.Heard = "ok", len(p.Neighbours)
 			if len(p.Failed) > 0 && len(p.Scanned) == 0 {
 				res.Status = "failed"
 			} else if len(p.Busy) > 0 && len(p.Scanned) == 0 {
 				res.Status = "busy"
 			}
-		}()
+		}
 		out = append(out, res)
 	}
 	return out

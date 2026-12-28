@@ -175,7 +175,13 @@ func buildACRadios(devs []acDevice) []autochannel.Radio {
 					r.Neighbours = append([]autochannel.Neighbour(nil), sc...)
 				}
 			}
-			if r.Skip == "" && !scanned {
+			failed := false
+			for _, in := range ifaces {
+				failed = failed || d.Scan.ScanFailed[in]
+			}
+			if r.Skip == "" && !scanned && failed {
+				r.Skip = "The scan did not run, so nearby networks are unknown."
+			} else if r.Skip == "" && !scanned {
 				r.NeedsScan = true
 				if clientsUnknown {
 					r.Skip = "The number of connected devices could not be read; not scanning."

@@ -346,7 +346,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/host-key/accept", a.acceptDeviceHostKey)
 	handle("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	handle("POST /api/device-bootstrap", a.bootstrapDevice)
-	handle("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
+	handleLong("POST /api/devices/{id}/health-check", healthCheckTimeout+healthListenLimit+20*time.Second, a.runDeviceHealthCheck)
 	handleLong("POST /api/devices/{id}/network-check", netCheckTimeout+5*time.Second, a.runDeviceNetworkCheck)
 	handle("GET /api/devices/{id}/network-check", a.getDeviceNetworkCheck)
 	handle("GET /api/devices/{id}/activity", a.deviceActivity)
@@ -527,6 +527,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/guest-wifi", a.listGuestWifiGroups)
 	handle("GET /api/wifi-repair/settings", a.getWifiRepairSettings)
 	handle("PUT /api/wifi-repair/settings", a.putWifiRepairSettings)
+	handle("GET /api/wifi-listen/settings", a.getWifiListenSettings)
+	handle("PUT /api/wifi-listen/settings", a.putWifiListenSettings)
 	handle("GET /api/devices/{id}/wifi-repair", a.previewWifiRepair)
 	handleLong("POST /api/devices/{id}/wifi-repair", 2*repairVerifyFor+time.Minute, a.postWifiRepair)
 	handle("POST /api/guest-wifi/shared", a.previewGuestNetwork)
@@ -973,6 +975,7 @@ func runApp(ctx context.Context) {
 	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.
 	startBG(a.guestPassExpiryLoop)
 	startBG(a.guestBotLoop)
+	startBG(a.wifiListenLoop)
 
 	handler := securityHeadersWith(frontendFallback(a.authMiddleware(mux)), a.secureCookie)
 	srv := &http.Server{
