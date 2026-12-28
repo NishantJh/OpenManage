@@ -267,6 +267,9 @@ func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID, source, r
 	digest := backupDigest(key, info.ContentDigest)
 	storeFailed := &captureFailure{status: http.StatusInternalServerError, msg: "could not store the configuration backup"}
 
+	// The reads may have used up the job's time limit; what they returned is still stored.
+	ctx, cancel := saveContext(context.WithoutCancel(ctx))
+	defer cancel()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return out, storeFailed
