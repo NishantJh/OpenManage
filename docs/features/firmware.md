@@ -35,3 +35,5 @@ Design notes: ../dev/design/firmware.md
 - When update checks are off or fail, a device is labelled **Not checked** and Home says so.
 - A snapshot-build device is labelled **Snapshot**, never **Latest**. A device that was never reached says so on Home.
 - **Create plan** refuses a device that runs a snapshot build, or has no firmware details yet, and says what to do; no draft is saved.
+
+While an update or a Wi-Fi package swap runs, the page shows the current step, the time so far and the usual time.

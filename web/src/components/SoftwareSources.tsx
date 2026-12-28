@@ -594,7 +594,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           subtitle="pending, expires after an hour"
           onClose={busy ? undefined : () => setReview(null)}
         >
-          <div className="upgrade-body">
+          <div className="ui-stack">
             <p>{review.info?.description || "No description."}</p>
             <p>
               {(review.format || "").toUpperCase()} · {review.arch} · {kib(review.size)} · from{" "}

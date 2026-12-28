@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CloudDownload, Package } from "lucide-react";
 import { apiJSON } from "../api";
 import UpgradeJob from "./UpgradeJob";
+import { LongJobProgress } from "./LongJob";
 import type {
   FirmwareInventory,
   FirmwarePlan,
@@ -388,6 +389,14 @@ export default function UpgradePlan({
           </Disclosure>
         )}
       </Card>
+      {!(enabled && canPlan && plan && plan.blockers.length === 0) && (
+        // A running update stays visible without a plan, for example while the internet is
+        // down because the router is restarting.
+        <>
+          <LongJobProgress kind="firmware_prepare" target={deviceId} liveOnly />
+          <LongJobProgress kind="firmware_flash" target={deviceId} liveOnly />
+        </>
+      )}
       {enabled && canPlan && plan && plan.blockers.length === 0 && (
         <UpgradeJob
           deviceId={deviceId}
