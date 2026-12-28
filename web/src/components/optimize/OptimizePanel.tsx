@@ -87,14 +87,12 @@ const belongs = (item: OptimizeItem, only: AdvisorFixItem[]) =>
 export default function OptimizePanel({
   role,
   autoTrigger = 0,
-  onAutoTriggered,
   onDone,
   only,
   onClose,
 }: {
   role: Role;
   autoTrigger?: number;
-  onAutoTriggered?: () => void;
   onDone?: () => void;
   // Set inside a finding's card: preview at once and show only that finding's changes.
   only?: AdvisorFixItem[];
@@ -125,10 +123,9 @@ export default function OptimizePanel({
     });
   }, [isAdmin, inCard, resume, preview]);
 
-  // A request from another tab starts a fresh plan, whatever the panel showed before.
+  // A panel opened to fix something starts a fresh plan, whatever the panel showed before.
   useEffect(() => {
     if (autoTrigger > 0 && isAdmin) {
-      onAutoTriggered?.();
       if (run?.status !== "applying" && run?.status !== "undoing") void preview();
     }
   }, [autoTrigger]);

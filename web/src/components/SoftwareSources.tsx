@@ -5,7 +5,6 @@ import {
   Cpu,
   ExternalLink,
   Download,
-  FileCheck2,
   PackageCheck,
   PackagePlus,
   RotateCcw,
@@ -175,11 +174,6 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
   }
   const failure = (place: Place) =>
     failed?.place === place ? <Callout tone="error">{failed.text}</Callout> : null;
-  const reviewRef = useRef<HTMLDivElement>(null);
-  // The review appears above the buttons that open it, so bring it into view.
-  useEffect(() => {
-    if (review) reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [review?.id]);
   const register = async (p: Promise<PackageSource>) => {
     setReview(await p);
     setTypedHash("");
@@ -428,75 +422,6 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           </div>
         </Card>
       )}
-      {review && (
-        <div ref={reviewRef}>
-          <Card
-            className="review-card"
-            icon={<FileCheck2 size={16} aria-hidden="true" />}
-            title={"Review " + review.name + " " + review.version}
-            subtitle="pending, expires after an hour"
-            tone="amber"
-          >
-            <div className="upgrade-body">
-              <p>{review.info?.description || "No description."}</p>
-              <p>
-                {(review.format || "").toUpperCase()} · {review.arch} · {kib(review.size)} · from{" "}
-                <code>{review.origin}</code>
-              </p>
-              <p>
-                Depends on:{" "}
-                {(review.info?.depends ?? []).length
-                  ? (review.info?.depends ?? []).map((d) => <code key={d}>{d} </code>)
-                  : "nothing listed"}
-              </p>
-              <p>
-                SHA-256 <code>{review.sha256}</code>
-              </p>
-              {review.info.scripts.length > 0 ? (
-                <Callout tone="warn" className="plan-warnings">
-                  <div>
-                    Install scripts run as root on every device this is installed on. Read them
-                    first.
-                    {review.info.scripts.map((s) => (
-                      <div key={s.name}>
-                        <b>{s.name}</b>
-                        <pre>{s.body}</pre>
-                      </div>
-                    ))}
-                  </div>
-                </Callout>
-              ) : (
-                <p>This package has no install scripts.</p>
-              )}
-              {admin ? (
-                <div className="snapshot-controls ui-controls-row">
-                  <Field label="Repeat the SHA-256 to confirm">
-                    <TextInput
-                      placeholder="Paste the hash above"
-                      value={typedHash}
-                      onChange={setTypedHash}
-                    />
-                  </Field>
-                  <Button
-                    variant="primary"
-                    busy={working === "confirm"}
-                    disabled={busy || typedHash.trim().toLowerCase() !== review.sha256}
-                    onClick={confirm}
-                  >
-                    Confirm package
-                  </Button>
-                  <Button variant="secondary" disabled={busy} onClick={() => remove(review)}>
-                    Discard
-                  </Button>
-                </div>
-              ) : (
-                <p className="empty-line">Only an administrator can confirm.</p>
-              )}
-              {failure("review")}
-            </div>
-          </Card>
-        </div>
-      )}
       {admin && pending.length > 0 && (
         <p className="firmware-read">
           {pending.length} more package{pending.length > 1 ? "s" : ""} waiting for review:{" "}
@@ -661,6 +586,77 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           </p>
         )}
       </Card>
+      {review && (
+        // Opens over the button that asked for it: the page does not move.
+        <Modal
+          wide
+          title={"Review " + review.name + " " + review.version}
+          subtitle="pending, expires after an hour"
+          onClose={busy ? undefined : () => setReview(null)}
+        >
+          <div className="upgrade-body">
+            <p>{review.info?.description || "No description."}</p>
+            <p>
+              {(review.format || "").toUpperCase()} · {review.arch} · {kib(review.size)} · from{" "}
+              <code>{review.origin}</code>
+            </p>
+            <p>
+              Depends on:{" "}
+              {(review.info?.depends ?? []).length
+                ? (review.info?.depends ?? []).map((d) => <code key={d}>{d} </code>)
+                : "nothing listed"}
+            </p>
+            <p>
+              SHA-256 <code>{review.sha256}</code>
+            </p>
+            {review.info.scripts.length > 0 ? (
+              <Callout tone="warn" className="plan-warnings">
+                <div>
+                  Install scripts run as root on every device this is installed on. Read them first.
+                  {review.info.scripts.map((s) => (
+                    <div key={s.name}>
+                      <b>{s.name}</b>
+                      <pre>{s.body}</pre>
+                    </div>
+                  ))}
+                </div>
+              </Callout>
+            ) : (
+              <p>This package has no install scripts.</p>
+            )}
+            {admin ? (
+              <div className="snapshot-controls ui-controls-row">
+                <Field label="Repeat the SHA-256 to confirm">
+                  <TextInput
+                    placeholder="Paste the hash above"
+                    value={typedHash}
+                    onChange={setTypedHash}
+                  />
+                </Field>
+                <Button
+                  variant="primary"
+                  busy={working === "confirm"}
+                  disabled={busy || typedHash.trim().toLowerCase() !== review.sha256}
+                  onClick={confirm}
+                >
+                  Confirm package
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => remove(review)}>
+                  Discard
+                </Button>
+              </div>
+            ) : (
+              <p className="empty-line">Only an administrator can confirm.</p>
+            )}
+            {failure("review")}
+          </div>
+          <div className="modal-actions">
+            <Button variant="secondary" disabled={busy} onClick={() => setReview(null)}>
+              Close
+            </Button>
+          </div>
+        </Modal>
+      )}
       {pick && device && (
         <Modal
           title={"Install " + pick.name + " " + pick.version}
