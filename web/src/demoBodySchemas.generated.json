@@ -390,6 +390,12 @@
       "op": {}
     }
   },
+  "POST /api/devices/{id}/mtu-test": {
+    "fields": {
+      "port": {},
+      "target": {}
+    }
+  },
   "POST /api/devices/{id}/offload": {
     "fields": {
       "acknowledge_disconnect": {},
@@ -422,6 +428,18 @@
       "confirm_name": {},
       "confirm_package_name": {},
       "package_name": {}
+    }
+  },
+  "POST /api/devices/{id}/path-test": {
+    "fields": {
+      "port": {},
+      "target": {}
+    }
+  },
+  "POST /api/devices/{id}/port-check": {
+    "fields": {
+      "port": {},
+      "target": {}
     }
   },
   "POST /api/devices/{id}/reserve-address/preview": {
