@@ -647,6 +647,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		a.clientPolls.setStatus(deviceID, false, "poll failed: "+result.Error, 0)
 		return // unknown, not "disconnected": leave the recorded state alone
 	}
+	jobCtx := ctx
+	ctx, cancelSave := saveContext(parent) // a slow read must not lose what it returned
+	defer cancelSave()
 	leases, neigh := parsePreamble(leaseSection(result.Output))
 	obs := buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now())
 	a.ipamObs.set(deviceID, obs)
@@ -671,7 +674,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	if err := a.storeOnAir(ctx, deviceID, result.Output); err != nil {
 		log.Printf("Wi-Fi broadcast check could not store results for device %s", deviceID)
 	}
-	a.autoRepair(ctx, deviceID, result.Output)
+	a.autoRepair(jobCtx, deviceID, result.Output)
 	clients := parseWifiClients(result.Output)
 	ssids := parseWifiSSIDs(result.Output)
 	for i := range clients {

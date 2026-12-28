@@ -165,6 +165,9 @@ func (a *app) captureSnapshotAs(ctx context.Context, source, deviceID, userID st
 	if result.Status != "ok" {
 		return out, &captureFailure{http.StatusBadGateway, "configuration export failed: " + result.Error, "export_failed"}
 	}
+	// The read may have used up the caller's time limit; what it returned is still stored.
+	ctx, cancel := saveContext(context.WithoutCancel(ctx))
+	defer cancel()
 	return a.ingestConfigRead(ctx, configRead{Source: source, DeviceID: deviceID, UserID: userID, OwnChange: ownChange, Text: result.Output, StartedAt: started})
 }
 

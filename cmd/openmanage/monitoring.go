@@ -539,7 +539,7 @@ func monitoringWorkerCount(batchSize int) int {
 
 func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	started := time.Now().UTC()
-	ctx, cancel := context.WithTimeout(parent, 2*monitorCheckTimeout+monitorRetryDelay+3*time.Second)
+	ctx, cancel := context.WithTimeout(parent, monitorJobTimeout)
 	defer cancel()
 
 	var devName string
@@ -547,6 +547,8 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	status, reason, inv, cfg := a.monitorDevice(ctx, deviceID)
 	finished := time.Now().UTC()
 	duration := finished.Sub(started).Milliseconds()
+	ctx, cancelSave := saveContext(parent) // the check may have used up its own limit
+	defer cancelSave()
 	// A device that is busy with a flash, restore, package swap or watchcat change is expected
 	// to drop. Mark that check as held so alerts ignore it (audit M5).
 	held := monitorStatusBad(status) && a.scheduledJobBusy(ctx, deviceID)
@@ -774,4 +776,16 @@ func monitorAlertDecision(hist []string) (string, bool) {
 		return hist[1], true
 	}
 	return "", false
+}
+
+// monitorJobTimeout bounds one device's scheduled check. A var so tests can shorten it.
+var monitorJobTimeout = 2*monitorCheckTimeout + monitorRetryDelay + 3*time.Second
+
+// saveTimeout bounds storing what a background job read from a device.
+const saveTimeout = 10 * time.Second
+
+// saveContext is for storing a background job's result. A slow device can use up the job's own
+// time limit, and the result must still be stored. Server shutdown still cancels it.
+func saveContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(parent, saveTimeout)
 }
