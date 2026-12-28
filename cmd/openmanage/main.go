@@ -64,6 +64,7 @@ type app struct {
 	// flowsCache holds the last live-connections answer for ten seconds (B3a, memory only).
 	flowsCache  usageFlowsCache
 	siteCollect siteCollector
+	siteNames   siteNamesStatus
 	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
 	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
 	// geoBlockOpenSession replaces the router session opener in tests; nil means a real SSH session.

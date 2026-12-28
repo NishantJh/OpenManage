@@ -7373,6 +7373,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       ["spotify.com", 0.3, 0.01],
       ["Google server", 0.2, 0.02, "owner", 4],
       ["Unnamed addresses", 0.1, 0.01, "unnamed", 3],
+      ["Fastly server", 0, 0, "owner", 1],
     ];
     return [
       200,
@@ -7381,6 +7382,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         days: 1,
         enabled: true,
         excluded,
+        names_from: "router_log",
+        uncounted: "offload",
         sites:
           excluded || demoSitesCleared
             ? []

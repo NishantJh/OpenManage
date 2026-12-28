@@ -36,6 +36,27 @@ func ownerLabel(org string) string {
 // addressOwner is the owner label of a public address, or "" when unknown.
 func addressOwner(ip string) string { return ownerLabel(asnLookup(ip)) }
 
+// hostingDomains are server names of hosting companies (reverse DNS or CDN targets), not
+// websites a person visits.
+var hostingDomains = map[string]string{
+	"1e100.net": "Google", "googleusercontent.com": "Google",
+	"akamai.net": "Akamai", "akamaiedge.net": "Akamai", "akamaitechnologies.com": "Akamai",
+	"edgekey.net": "Akamai", "edgesuite.net": "Akamai",
+	"amazonaws.com": "Amazon", "cloudfront.net": "Amazon",
+	"azureedge.net": "Microsoft", "trafficmanager.net": "Microsoft",
+	"cloudflare.net": "Cloudflare", "fastly.net": "Fastly",
+}
+
+// shortOwner gives one company one row, however the registry spells its networks.
+func shortOwner(label string) string {
+	for _, c := range []string{"Akamai", "Amazon", "Apple", "Cloudflare", "Fastly", "Google", "Microsoft"} {
+		if strings.HasPrefix(label, c+" ") || strings.HasPrefix(label, c+".com ") {
+			return c + " server"
+		}
+	}
+	return label
+}
+
 // groupSiteRows replaces address rows with one row per owner plus one "Unnamed addresses"
 // row, sorted by bytes. limit cuts named and owner rows; the unnamed total is always kept, last.
 func groupSiteRows(rows []clientSiteRow, owner func(string) string, limit int) []clientSiteRow {
@@ -43,12 +64,16 @@ func groupSiteRows(rows []clientSiteRow, owner func(string) string, limit int) [
 	byOwner := map[string]int{}
 	unnamed := clientSiteRow{Site: "Unnamed addresses", Kind: "unnamed"}
 	for _, r := range rows {
-		if net.ParseIP(r.Site) == nil {
+		label := ""
+		if net.ParseIP(r.Site) != nil {
+			label = shortOwner(owner(r.Site))
+		} else if company := hostingDomains[r.Site]; company != "" {
+			label = company + " server"
+		} else {
 			r.Kind = "name"
 			out = append(out, r)
 			continue
 		}
-		label := owner(r.Site)
 		if label == "" {
 			unnamed.Addresses++
 			unnamed.UpBytes += r.UpBytes

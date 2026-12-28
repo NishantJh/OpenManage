@@ -2,6 +2,7 @@ import TrackingOff from "../TrackingOff";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw, Trash2 } from "lucide-react";
 import { apiJSON } from "../../api";
+import { navigate } from "../../nav";
 import {
   Button,
   Callout,
@@ -26,6 +27,16 @@ type ClientSitesResponse = {
   enabled: boolean;
   excluded: boolean;
   sites: SiteRow[];
+  names_from?: "dns_server" | "adguard" | "router_log" | "off";
+  names_error?: string;
+  router_id?: string;
+  uncounted?: "accounting" | "offload";
+};
+
+const namesFrom = {
+  dns_server: "Names come from your DNS server.",
+  adguard: "Names come from AdGuard Home on the router.",
+  router_log: "Names come from the router's DNS log.",
 };
 
 function fmtBytes(n: number): string {
@@ -176,10 +187,43 @@ export default function SitesTab({
             />
           ) : (
             <>
+              {data.names_error && (
+                <Callout tone="warn" title="Could not read the DNS server">
+                  {data.names_error}
+                </Callout>
+              )}
+              {data.names_from === "off" && (
+                <Callout tone="warn" title="The DNS log is off">
+                  <span>Most rows can only show who owns the address.</span>
+                  {data.router_id && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        navigate(
+                          "/settings/" +
+                            encodeURIComponent(data.router_id ?? "") +
+                            "?page=dhcp&section=dnsmasq",
+                        )
+                      }
+                    >
+                      Turn on DNS logging
+                    </Button>
+                  )}
+                </Callout>
+              )}
               <p className="muted">
-                Names come from your DNS server or router log. &quot;server&quot; rows show only who
-                owns the address. Stored locally for 14 days only.
+                {data.names_from && data.names_from !== "off" && namesFrom[data.names_from] + " "}
+                &quot;server&quot; rows show only who owns the address. Amounts cover the
+                connections open at each reading. Stored locally for 14 days only.
               </p>
+              {data.sites.some((r) => r.down_bytes + r.up_bytes === 0) && (
+                <p className="muted">
+                  – means not counted.
+                  {data.uncounted === "offload" && " Flow offloading on the router skips counting."}
+                  {data.uncounted === "accounting" && " Byte counting on the router is off."}
+                </p>
+              )}
               <DataTable
                 rows={data.sites}
                 rowKey={(r) => r.site}
@@ -196,20 +240,17 @@ export default function SitesTab({
                       ),
                   },
                   {
-                    key: "down",
-                    label: "Download",
-                    render: (r) => <span className="num">{fmtBytes(r.down_bytes)}</span>,
-                  },
-                  {
-                    key: "up",
-                    label: "Upload",
-                    render: (r) => <span className="num">{fmtBytes(r.up_bytes)}</span>,
-                  },
-                  {
                     key: "total",
                     label: "Total",
                     render: (r) => (
-                      <span className="num">{fmtBytes(r.down_bytes + r.up_bytes)}</span>
+                      <div className="ui-cell-two">
+                        <span className="num">{fmtBytes(r.down_bytes + r.up_bytes)}</span>
+                        {r.down_bytes + r.up_bytes > 0 && (
+                          <small className="muted num">
+                            ↓ {fmtBytes(r.down_bytes)} · ↑ {fmtBytes(r.up_bytes)}
+                          </small>
+                        )}
+                      </div>
                     ),
                   },
                 ]}

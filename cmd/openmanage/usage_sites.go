@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -223,6 +224,44 @@ func siteRows(clientKeyHex string, top []usageFlowTop) []siteDailyRollup {
 
 const siteCollectEvery = 5 * time.Minute
 
+// siteNamesState says how the last connection reading named addresses and why it may have
+// counted no bytes, so the page can say it. Memory only; empty until the first reading.
+type siteNamesState struct {
+	// From is "dns_server", "adguard", "router_log" or "off".
+	From     string `json:"names_from,omitempty"`
+	Error    string `json:"names_error,omitempty"`
+	RouterID string `json:"router_id,omitempty"`
+	// Uncounted is "accounting" or "offload".
+	Uncounted string `json:"uncounted,omitempty"`
+}
+
+type siteNamesStatus struct {
+	mu    sync.Mutex
+	state siteNamesState
+}
+
+func (s *siteNamesStatus) set(v siteNamesState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state = v
+}
+
+func (s *siteNamesStatus) get() siteNamesState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state
+}
+
+func uncountedReason(accounting bool, rows []usageFlowRow) string {
+	if !accounting {
+		return "accounting"
+	}
+	if slices.ContainsFunc(rows, func(r usageFlowRow) bool { return r.Offloaded }) {
+		return "offload"
+	}
+	return ""
+}
+
 // siteCollector spaces the background reads.
 type siteCollector struct {
 	mu   sync.Mutex
@@ -300,6 +339,7 @@ type clientSitesResponse struct {
 	Enabled  bool            `json:"enabled"`
 	Excluded bool            `json:"excluded"`
 	Sites    []clientSiteRow `json:"sites"`
+	siteNamesState
 }
 
 // wifiClientSites handles GET /api/wifi-clients/{id}/sites?days=1|7.
@@ -353,6 +393,7 @@ func (a *app) wifiClientSites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res.Sites = groupSiteRows(res.Sites, addressOwner, siteHistoryTopDisplay)
+	res.siteNamesState = a.siteNames.get()
 	writeJSON(w, http.StatusOK, res)
 }
 
