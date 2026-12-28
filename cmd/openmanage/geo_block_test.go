@@ -142,7 +142,7 @@ func TestBuildUsageFlowsCountries(t *testing.T) {
 		{Proto: "icmpv6", Src: "192.168.1.50", Dst: "2001:db8::1", DPort: 0, Up: 3, Down: 4},
 		{Proto: "udp", Src: "192.168.1.60", Dst: "8.8.8.8", DPort: 53, Up: 5, Down: 6},
 	}
-	view := a.buildUsageFlows(context.Background(), rows, 5, true, time.Now(), nil)
+	view := a.buildUsageFlows(context.Background(), rows, 5, true, time.Now(), nil, dnsNames{})
 	if len(view.Devices) != 2 {
 		t.Fatalf("devices = %d", len(view.Devices))
 	}

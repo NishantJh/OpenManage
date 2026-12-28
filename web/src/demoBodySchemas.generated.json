@@ -1331,6 +1331,13 @@
       "uplink_port": {}
     }
   },
+  "PUT /api/dns-server": {
+    "fields": {
+      "password": {},
+      "url": {},
+      "username": {}
+    }
+  },
   "PUT /api/firmware/settings": {
     "fields": {
       "build_server_enabled": {},

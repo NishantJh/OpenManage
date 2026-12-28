@@ -187,6 +187,15 @@ var sealedColumns = []sealedColumn{
 		aad: func(k []string) string { return botChatAAD(k[0]) },
 	},
 	{
+		label: "dns_server_settings.password_ciphertext",
+		selectSQL: `SELECT 'true', password_ciphertext FROM dns_server_settings
+			WHERE password_ciphertext IS NOT NULL`,
+		countSQL:  `SELECT count(*) FROM dns_server_settings WHERE password_ciphertext IS NOT NULL`,
+		updateSQL: `UPDATE dns_server_settings SET password_ciphertext=$1 WHERE id`,
+		keyCount:  1, updateKeys: 0,
+		aad: func([]string) string { return dnsServerAAD },
+	},
+	{
 		label: "guest_pass_keys.key_ciphertext",
 		selectSQL: `SELECT id::text, key_ciphertext FROM guest_pass_keys
 			WHERE key_ciphertext IS NOT NULL ORDER BY id`,
@@ -255,7 +264,7 @@ var sealedColumns = []sealedColumn{
 // included so a running app cannot claim a device while the re-seal runs.
 var sealedTables = []string{
 	"bot_chat_roles", "chat_destinations", "config_changes", "config_snapshots", "device_backups",
-	"device_credentials", "devices", "first_contact_runs", "guest_pass_keys", "ha_api_settings",
+	"device_credentials", "devices", "dns_server_settings", "first_contact_runs", "guest_pass_keys", "ha_api_settings",
 	"home_assistant_settings", "mesh_apply_undo", "radius_certificate", "radius_clients",
 	"shared_wifi_secrets", "user_totp", "vlan2_runs", "vlan_ssid_runs", "wifi_clients",
 	"wifi_secret_changes",

@@ -62,7 +62,8 @@ type app struct {
 	// usageNlbw remembers which routers have nlbwmon (memory only).
 	usageNlbw usageNlbwCache
 	// flowsCache holds the last live-connections answer for ten seconds (B3a, memory only).
-	flowsCache usageFlowsCache
+	flowsCache  usageFlowsCache
+	siteCollect siteCollector
 	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
 	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
 	// geoBlockOpenSession replaces the router session opener in tests; nil means a real SSH session.
@@ -771,6 +772,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/home-assistant/api/sync", a.syncHAAPI)
 	handle("PUT /api/home-assistant/api/areas/{id}", a.putHAAPIArea)
 	handle("PUT /api/home-assistant/api/anchors/{id}", a.putHAAPIAnchor)
+	handle("GET /api/dns-server", a.getDNSServer)
+	handle("PUT /api/dns-server", a.putDNSServer)
 	handle("GET /api/monitoring/settings", a.getMonitoringSettings)
 	handle("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	handle("GET /api/monitoring/history", a.listMonitoringHistory)

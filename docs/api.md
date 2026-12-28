@@ -431,7 +431,7 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/wifi-clients/{id}/signal?range=24h|7d`: hourly signal history from `wifi_signal_hourly`, at most 168 points `{hour, median_dbm, min_dbm, max_dbm, link_rate_mbps, retry_pct, samples}`. Store only, cached 60 seconds. Any role.
 - `GET /api/wifi-clients/{id}/roams`: the newest 50 roams inside `roam_history_days` with `roam_count`, `roams_per_day`, `ping_pong_count`, `drops`, `time_on_ap` and `excluded`. Store only. Any role.
 - `GET /api/wifi-clients/{id}/usage?days=7|30`: daily up and down bytes from the usage tables (at most 30 rows) with today, total and peak hour. `source` is `nlbwmon`, `wifi` or `none`. Store only. Admin or operator (same as `GET /api/usage/clients`).
-- `GET /api/wifi-clients/{id}/sites?days=1|7`: the client's top sites (main domain only) from the opt-in site history, with `enabled` and `excluded` flags. Empty and `enabled=false` while the setting is off. Admin or operator.
+- `GET /api/wifi-clients/{id}/sites?days=1|7`: the client's top sites (main domain only) from the opt-in site history, with `enabled` and `excluded` flags. Each row has `kind` `name`, `owner` (only the company holding the address is known) or `unnamed`; raw addresses are never returned. `days=1` covers today and yesterday (UTC). Empty and `enabled=false` while the setting is off. Admin or operator.
 - `PUT /api/wifi-clients/{id}/sites/exclude`: body `{excluded}`. Stops recording sites for one client and removes its rows when turned on. Admin.
 - `DELETE /api/usage/sites`: clears all stored site history. Admin.
 - `DELETE /api/wifi-clients`: deletes every tracked client, its last location and its history. Admin.
@@ -442,8 +442,9 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/usage?hours=24`: per-interface byte counters, 1 to 720 hours. Returns `{enabled, hours, collecting, interfaces}`. Each interface has `rx_bytes`, `tx_bytes`, an hourly `series`, a friendly `label` and its `clients`. A wired client's `attachment` describes where it is plugged in. Operator and admin. Collection needs `usage_tracking_enabled`.
 - `GET /api/usage/clients?hours=24`: the top 100 Wi-Fi clients by bytes. Needs client tracking and usage tracking. Operator and admin.
 - `GET /api/usage/devices?hours=24`: the top 100 devices by Internet bytes, from nlbwmon on the WAN router. `available` is false when no WAN router has nlbwmon. Read-only on the device. Operator and admin.
-- `GET /api/usage/flows`: live connections from the WAN router, read once over `/proc/net/nf_conntrack`. Nothing is stored. Admin only. Groups flows by source device, with at most 50 devices and 10 destinations each. `accounting:false` means only connection counts are meaningful. Each view is audited as `usage.flows.view` without addresses. Cached for 10 seconds.
+- `GET /api/usage/flows`: live connections from the WAN router, read once over `/proc/net/nf_conntrack`. Admin only. Stores only site history, when that is on. Each destination has `dst_name` or, without one, `owner`. Groups flows by source device, with at most 50 devices and 10 destinations each. `accounting:false` means only connection counts are meaningful. Each view is audited as `usage.flows.view` without addresses. Cached for 10 seconds.
 - `DELETE /api/usage`: deletes all stored usage data. Admin.
+- `GET /api/dns-server`, `PUT /api/dns-server`: optional read-only AdGuard Home connection (`url`, `username`, `password`) for site names. `PUT` tests it before saving; an empty `url` removes it. The password is stored encrypted and never returned. Private or loopback addresses only. Admin.
 - `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test`: opt-in Home Assistant MQTT room counts. Credentials are write-only. Admin only. Design: [Wi-Fi](dev/design/wifi.md).
 
 ## Country blocking

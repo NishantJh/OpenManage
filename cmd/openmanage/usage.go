@@ -305,6 +305,9 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgx.Conn) {
 		due = due[:usageBatchLimit]
 	}
 	runBounded(ctx, due, a.pollUsage)
+	if liveFlowsUnlocked {
+		a.collectSiteHistory(ctx)
+	}
 	a.pruneUsage(ctx)
 }
 

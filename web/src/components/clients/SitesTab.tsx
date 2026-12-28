@@ -15,6 +15,7 @@ import {
 
 type SiteRow = {
   site: string;
+  kind?: "name" | "owner" | "unnamed";
   up_bytes: number;
   down_bytes: number;
 };
@@ -28,6 +29,8 @@ type ClientSitesResponse = {
 };
 
 function fmtBytes(n: number): string {
+  // Zero means the router did not count this connection, not that nothing was sent.
+  if (n === 0) return "–";
   if (n < 1024) return `${n} B`;
   const units = ["KB", "MB", "GB", "TB"];
   let v = n / 1024;
@@ -138,7 +141,7 @@ export default function SitesTab({
               value={days}
               onChange={setDays}
               options={[
-                { value: "1", label: "24 hours" },
+                { value: "1", label: "Since yesterday" },
                 { value: "7", label: "7 days" },
               ]}
             />
@@ -169,25 +172,45 @@ export default function SitesTab({
           ) : data.sites.length === 0 ? (
             <EmptyState
               tone="slate"
-              title="No sites recorded yet. Site names come from your router's DNS log."
+              title="No sites recorded yet. The list fills every 5 minutes while the device is online."
             />
           ) : (
             <>
               <p className="muted">
-                Top domains named by your router&apos;s DNS log. Stored locally for 14 days only.
+                Names come from your DNS server or router log. &quot;server&quot; rows show only who
+                owns the address. Stored locally for 14 days only.
               </p>
               <DataTable
                 rows={data.sites}
                 rowKey={(r) => r.site}
                 empty="No sites recorded."
                 columns={[
-                  { key: "site", label: "Site", render: (r) => <code>{r.site}</code> },
-                  { key: "down", label: "Download", render: (r) => fmtBytes(r.down_bytes) },
-                  { key: "up", label: "Upload", render: (r) => fmtBytes(r.up_bytes) },
+                  {
+                    key: "site",
+                    label: "Site",
+                    render: (r) =>
+                      r.kind === "owner" || r.kind === "unnamed" ? (
+                        <span className="muted">{r.site}</span>
+                      ) : (
+                        <code>{r.site}</code>
+                      ),
+                  },
+                  {
+                    key: "down",
+                    label: "Download",
+                    render: (r) => <span className="num">{fmtBytes(r.down_bytes)}</span>,
+                  },
+                  {
+                    key: "up",
+                    label: "Upload",
+                    render: (r) => <span className="num">{fmtBytes(r.up_bytes)}</span>,
+                  },
                   {
                     key: "total",
                     label: "Total",
-                    render: (r) => fmtBytes(r.down_bytes + r.up_bytes),
+                    render: (r) => (
+                      <span className="num">{fmtBytes(r.down_bytes + r.up_bytes)}</span>
+                    ),
                   },
                 ]}
               />

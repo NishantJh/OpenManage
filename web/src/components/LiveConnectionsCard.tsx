@@ -123,14 +123,14 @@ function LiveConnectionsCardInner({
       icon={<Activity size={16} aria-hidden="true" />}
       tone="cyan"
       title="Live connections"
-      subtitle="Open connections on the main router right now. Nothing is stored."
+      subtitle="Open connections on the main router right now. Stored only while Sites visited is on."
       action={headerAction}
     >
       {state.phase === "idle" && (
         <EmptyState
           icon={<Activity size={20} aria-hidden="true" />}
           tone="cyan"
-          title="Read active connections from the router on demand. Nothing is collected until you click Show now."
+          title="Read active connections from the router when you click Show now."
           action={
             <Button
               variant="primary"
@@ -263,7 +263,13 @@ function LiveConnectionsBody({
         </Callout>
       )}
 
-      {data.router_id && data.dns_log === false && (
+      {data.dns_server_error && (
+        <Callout tone="warn" title="Could not read AdGuard Home">
+          {data.dns_server_error}
+        </Callout>
+      )}
+
+      {data.router_id && data.dns_log === false && !data.dns_server && (
         <p className="live-flow-offload-note muted">
           Website names need DNS logging on the device, which is off.{" "}
           <a
@@ -377,6 +383,11 @@ function LiveConnectionsBody({
                                     <span className="live-flow-dst-name" title={t.dst_name}>
                                       {t.dst_name}
                                     </span>
+                                    <code className="muted">{t.dst}</code>
+                                  </span>
+                                ) : t.owner ? (
+                                  <span className="live-flow-dst">
+                                    <span className="live-flow-dst-name muted">{t.owner}</span>
                                     <code className="muted">{t.dst}</code>
                                   </span>
                                 ) : (

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -92,7 +91,7 @@ func TestBuildUsageFlowsNamesAndCaps(t *testing.T) {
 		rows = append(rows, usageFlowRow{Proto: "tcp", Src: "192.168.1.50", Dst: "1.1.1.1", DPort: 443 + i, Up: int64(i + 1), Down: int64(i + 1)})
 	}
 	rows = append(rows, usageFlowRow{Proto: "udp", Src: "192.168.1.99", Dst: "8.8.8.8", DPort: 53, Up: 1, Down: 1})
-	view := a.buildUsageFlows(context.Background(), rows, 99, true, time.Now(), nil)
+	view := a.buildUsageFlows(context.Background(), rows, 99, true, time.Now(), nil, dnsNames{})
 	if !view.Available || !view.Accounting || view.TotalConnections != 99 {
 		t.Fatalf("view = %#v", view)
 	}
@@ -194,24 +193,14 @@ func TestParseDNSNames(t *testing.T) {
 	}
 }
 
-func TestNameDestinationsPrefersRouterDNSLogThenPTR(t *testing.T) {
-	a := &app{}
-	calls := 0
-	a.rdns.lookup = func(_ context.Context, ip string) ([]string, error) {
-		calls++
-		if ip == "8.8.8.8" {
-			return []string{"dns.google."}, nil
-		}
-		return nil, errors.New("none")
-	}
-	devs := []usageFlowDevice{{Top: []usageFlowTop{{Dst: "93.184.216.34"}, {Dst: "8.8.8.8"}, {Dst: "192.168.1.9"}, {Dst: "1.1.1.1"}}}}
-	a.nameDestinations(context.Background(), devs, map[string]string{"93.184.216.34": "www.example.com"})
+// The device's own DNS server answer wins, then the router log; no reverse lookups.
+func TestNameDestinationsOrder(t *testing.T) {
+	devs := []usageFlowDevice{{IP: "192.168.1.50", Top: []usageFlowTop{{Dst: "93.184.216.34"}, {Dst: "93.184.216.35"}, {Dst: "192.168.1.9"}}}}
+	server := dnsNames{byClient: map[string]string{"192.168.1.50 93.184.216.34": "video.example.com"}}
+	nameDestinations(devs, map[string]string{"93.184.216.34": "other.example.com", "93.184.216.35": "www.example.com"}, server)
 	top := devs[0].Top
-	if top[0].DstName != "www.example.com" || top[1].DstName != "dns.google" || top[2].DstName != "" || top[3].DstName != "" {
+	if top[0].DstName != "video.example.com" || top[1].DstName != "www.example.com" || top[2].DstName != "" || top[2].Owner != "" {
 		t.Fatalf("%+v", top)
-	}
-	if calls != 2 {
-		t.Fatalf("lookups = %d, want 2 (log hit and private skipped)", calls)
 	}
 }
 

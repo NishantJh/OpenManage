@@ -1,6 +1,6 @@
 # Live connections
 
-See the connections open on the main router right now, grouped by home device. Nothing is collected in the background and nothing is stored.
+See the connections open on the main router right now, grouped by home device. Nothing is collected in the background and nothing is stored, unless **Sites visited** is on (below).
 
 ## Where to find it
 
@@ -19,14 +19,35 @@ See the connections open on the main router right now, grouped by home device. N
 - A snapshot, not a graph. The card does not poll.
 - Connections that are offloaded can read low. Flow offloading skips the router's byte counters.
 - The card shows the largest devices and their top destinations, not every connection.
-- Names come from your stored devices and leases. No reverse DNS is used.
+- No reverse DNS is used.
 - If no router has been read yet, the card says so. Administrators only.
 
 Design notes: ../dev/design/bandwidth.md
 
 ## Website names
 
-Each destination shows a name above its address when one is known. The name comes from the device's DNS log (what a device asked for, needs dnsmasq query logging on the router), or else from a reverse lookup of the address, which often gives a hosting name. Devices that use their own DNS or DNS over HTTPS show the address only. OpenManage never turns logging on by itself. When it is off, the card says so and links to **DHCP and DNS** in the device settings, where **Log DNS lookups** turns it on. The log holds the sites your devices visit, in the device's memory only.
+Each destination shows a site name above its address when one is known. Names come from, in order:
+
+1. AdGuard Home's query log, if you connected it (below).
+2. The router's DNS log (needs dnsmasq query logging). OpenManage never turns logging on by itself. When it is off, the card links to **DHCP and DNS** in the device settings, where **Log DNS lookups** turns it on. The log holds the sites your devices visit, in the device's memory only.
+
+Without a name, the row shows who owns the address, for example "Google server" (IP to ASN data by [DB-IP](https://db-ip.com), looked up on your server). Devices that use their own encrypted DNS can only be shown this way.
+
+### AdGuard Home
+
+If AdGuard Home runs on your main router, there is nothing to set up: OpenManage reads its query log over the connection it already uses. AdGuard Home saves that log in batches, so the newest lookups can take a while to show a name.
+
+If AdGuard Home runs on another device, connect it:
+
+1. Open **Settings** and find **Site names from AdGuard Home**.
+2. Type the AdGuard Home web address (for example `http://192.168.1.1:3000`), user name and password.
+3. Press **Test and save**.
+
+OpenManage only reads the query log, and only from an address on your home network. The password is stored encrypted. AdGuard Home's query log must be on. Pi-hole cannot be used, because its log does not record addresses.
+
+## Sites visited
+
+Turn on **Sites visited** in **Settings** to keep a 14-day list of top sites per device. OpenManage then reads the main router's open connections every 5 minutes (one small read, nothing sent to your devices or the Internet). This needs [usage tracking](usage.md) on. See the list under a device's **Sites** tab. Data amounts need `nlbwmon` byte counting and are only those of connections seen open; "–" means not counted.
 
 ## Device totals
 

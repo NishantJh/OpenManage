@@ -178,6 +178,7 @@ const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
 // Demo copy of the server's L4 reasons: SSH or network changes touch the management path.
 const demoSiteExcluded = new Set<string>();
 let demoSitesCleared = false;
+let demoDnsServer: T.DnsServerSettings = { configured: false, url: "", username: "" };
 
 function demoImpact(changes: { setting?: string; config?: string }[]): {
   impact?: string[];
@@ -7251,6 +7252,15 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       },
     ];
   if (p === "/api/ipam/plan/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
+  if (p === "/api/dns-server") {
+    if (method === "PUT") {
+      const url = String(body?.url ?? "");
+      demoDnsServer = url
+        ? { configured: true, url, username: String(body?.username ?? ""), names: 240 }
+        : { configured: false, url: "", username: "" };
+    }
+    return [200, demoDnsServer];
+  }
   if (p === "/api/monitoring/settings") {
     if (method === "PUT") {
       Object.assign(settings, body ?? {});
@@ -7362,6 +7372,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       ["google.com", 0.6, 0.12],
       ["icloud.com", 0.4, 0.2],
       ["spotify.com", 0.3, 0.01],
+      ["Google server", 0.2, 0.02, "owner", 4],
+      ["Unnamed addresses", 0.1, 0.01, "unnamed", 3],
     ];
     return [
       200,
@@ -7373,8 +7385,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         sites:
           excluded || demoSitesCleared
             ? []
-            : sites.map(([site, down, up]) => ({
+            : sites.map(([site, down, up, kind, addresses]) => ({
                 site,
+                kind: kind ?? "name",
+                addresses,
                 down_bytes: Math.round(Number(down) * 1024 ** 3),
                 up_bytes: Math.round(Number(up) * 1024 ** 3),
               })),
@@ -8576,6 +8590,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
           {
             dst: "172.64.155.12",
+            owner: "Cloudflare server",
             port: 443,
             proto: "udp",
             service: "HTTPS",
