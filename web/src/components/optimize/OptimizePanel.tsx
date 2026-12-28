@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import type { AdvisorFixItem, OptimizeItem, Role } from "../../types";
@@ -86,14 +87,12 @@ const belongs = (item: OptimizeItem, only: AdvisorFixItem[]) =>
 export default function OptimizePanel({
   role,
   autoTrigger = 0,
-  onAutoTriggered,
   onDone,
   only,
   onClose,
 }: {
   role: Role;
   autoTrigger?: number;
-  onAutoTriggered?: () => void;
   onDone?: () => void;
   // Set inside a finding's card: preview at once and show only that finding's changes.
   only?: AdvisorFixItem[];
@@ -124,10 +123,9 @@ export default function OptimizePanel({
     });
   }, [isAdmin, inCard, resume, preview]);
 
-  // A request from another tab starts a fresh plan, whatever the panel showed before.
+  // A panel opened to fix something starts a fresh plan, whatever the panel showed before.
   useEffect(() => {
     if (autoTrigger > 0 && isAdmin) {
-      onAutoTriggered?.();
       if (run?.status !== "applying" && run?.status !== "undoing") void preview();
     }
   }, [autoTrigger]);
@@ -381,6 +379,11 @@ export default function OptimizePanel({
               ? "Applying one access point at a time. You can close this page; it keeps running."
               : "Undoing one access point at a time."}
           </Callout>
+          <LongJobProgress
+            kind={run.status === "applying" ? "optimize_apply" : "optimize_undo"}
+            active
+            liveOnly
+          />
           <Stepper
             steps={run.items
               .filter((i) => i.status !== "skipped")

@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useCallback, useEffect, useState } from "react";
 import { startPoll } from "../useApi";
 import { LockKeyhole, Wifi } from "lucide-react";
@@ -295,6 +296,9 @@ export default function SharedWifiSettings({
         change it on the all-devices entry. A router- or device-scoped entry can reuse the saved
         passphrase.
       </small>
+      {runs.some((r) => r.status === "applying") && (
+        <LongJobProgress kind="shared_wifi_apply" active liveOnly onSettled={load} />
+      )}
       {profiles.length > 0 && (
         <ul>
           {profiles.map((p) => (

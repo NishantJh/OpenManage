@@ -60,3 +60,5 @@ Administrators and operators only. It never runs by itself. Each use is in the a
 - Mesh and DFS have their own pages: [Mesh](mesh.md) and [DFS channels](dfs-channels.md).
 
 Design notes: ../dev/design/wifi.md
+
+Wi-Fi changes show each access point, its step and time while they run. Suggestions on the Networks tab open in a panel on the same page.

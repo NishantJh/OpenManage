@@ -74,7 +74,6 @@ export default function WifiPage({
       return !isAdmin && t === "users" ? "networks" : t;
     }),
     [moreOpen, setMoreOpen] = useState(false);
-  const [autoFixTick, setAutoFixTick] = useState(0);
   const [channelScanTick, setChannelScanTick] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
@@ -162,14 +161,9 @@ export default function WifiPage({
             {isAdmin && (
               <WifiSuggestions
                 report={report}
-                onOpenRoaming={() => changeTab("roaming")}
-                onAutoFixRoaming={() => {
-                  setAutoFixTick((n) => n + 1);
-                  changeTab("roaming");
-                }}
-                onOpenChecks={() => {
-                  setMoreOpen(true);
-                  requestAnimationFrame(() => moreRef.current?.scrollIntoView({ block: "start" }));
+                onChanged={() => {
+                  void loadReport();
+                  onChanged?.();
                 }}
               />
             )}
@@ -264,11 +258,7 @@ export default function WifiPage({
               desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. Nothing changes until you apply."
             >
               <WidgetBoundary name="Make roaming better">
-                <WifiAdvisor
-                  role={role}
-                  autoFixTrigger={autoFixTick}
-                  onAutoFixTriggered={() => setAutoFixTick(0)}
-                />
+                <WifiAdvisor role={role} />
               </WidgetBoundary>
             </Section>
             <Section

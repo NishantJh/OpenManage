@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { Button, Callout, Checkbox, TextInput, shortTime } from "./ui";
 import { startPoll } from "../useApi";
 import { useEffect, useRef, useState } from "react";
@@ -332,13 +333,9 @@ export default function WifiPackageUpgrade({
             {job.finished_at && <span>{shortTime(job.finished_at)}</span>}
           </div>
           <div className="upgrade-body">
-            {running && (
-              <p>
-                <b>{job.step || "Working"}</b>
-                {job.swap_started_at
-                  ? " · the swap has started and can no longer be cancelled"
-                  : ""}
-              </p>
+            {running && <LongJobProgress kind="wifi_swap" target={device.id} active liveOnly />}
+            {running && job.swap_started_at && (
+              <p>The swap has started and can no longer be cancelled.</p>
             )}
             {running && (
               <p className="muted">

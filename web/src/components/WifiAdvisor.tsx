@@ -29,15 +29,7 @@ const when = (s: string) => shortTime(s);
 // Read-only roaming advisor: suggestions with their evidence, computed on the server from
 // hourly signal summaries, roaming history and the live radio settings. Applying them goes
 // through the server optimize run, which changes one access point at a time and can undo.
-export default function WifiAdvisor({
-  role,
-  autoFixTrigger = 0,
-  onAutoFixTriggered,
-}: {
-  role: Role;
-  autoFixTrigger?: number;
-  onAutoFixTriggered?: () => void;
-}) {
+export default function WifiAdvisor({ role }: { role: Role }) {
   const [report, setReport] = useState<AdvisorReport | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -112,17 +104,7 @@ export default function WifiAdvisor({
       )}
       <div className="roaming-section-pad">
         <h3>Change several at once</h3>
-        <div id="optimize-panel">
-          <OptimizePanel
-            role={role}
-            autoTrigger={autoFixTrigger}
-            onAutoTriggered={() => {
-              document.getElementById("optimize-panel")?.scrollIntoView({ block: "start" });
-              onAutoFixTriggered?.();
-            }}
-            onDone={() => void load()}
-          />
-        </div>
+        <OptimizePanel role={role} onDone={() => void load()} />
       </div>
       <div className="roaming-section-pad">
         <FineTune items={["By device type", "Radio plan"]}>

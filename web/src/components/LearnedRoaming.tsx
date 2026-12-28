@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { Button, Callout, Checkbox, shortDate, shortTime, StatusPill } from "./ui";
 import { startPoll } from "../useApi";
 import { Fragment, useEffect, useState } from "react";
@@ -213,9 +214,12 @@ export default function LearnedRoaming() {
                     ))}
                   </ul>
                   {run.status === "applying" ? (
-                    <Callout tone="info" icon={<RefreshCw size={14} className="spin" />}>
-                      Applying one access point at a time.
-                    </Callout>
+                    <>
+                      <Callout tone="info" icon={<RefreshCw size={14} className="spin" />}>
+                        Applying one access point at a time.
+                      </Callout>
+                      <LongJobProgress kind="roaming_apply" active liveOnly />
+                    </>
                   ) : run.status === "applied" ? (
                     <Callout tone="ok">Applied. {run.detail}</Callout>
                   ) : run.status === "partial" || run.status === "failed" ? (

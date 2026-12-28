@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { startPoll } from "../useApi";
 import {
   Button,
@@ -199,10 +200,15 @@ export default function UpgradeJob({
               {(job.status === "preparing" ||
                 job.status === "flashing" ||
                 job.status === "verifying") && (
-                <p>
-                  <b>{job.step || "Working"}</b>
-                  {job.detail && " · " + job.detail}
-                </p>
+                <>
+                  <LongJobProgress
+                    kind={job.status === "preparing" ? "firmware_prepare" : "firmware_flash"}
+                    target={deviceId}
+                    active
+                    liveOnly
+                  />
+                  {job.detail && <p>{job.detail}</p>}
+                </>
               )}
               {job.status === "preparing" && job.step.startsWith("build") && (
                 <p className="empty-line">

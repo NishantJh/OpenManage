@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { useCallback, useEffect, useState } from "react";
 import { startPoll } from "../useApi";
 import { KeyRound } from "lucide-react";
@@ -264,6 +265,9 @@ export default function WifiPassphraseCard({
                 Copy
               </Button>
             </div>
+          )}
+          {preview?.status === "applying" && (
+            <LongJobProgress kind="wifi_passphrase" target={option?.deviceID} active liveOnly />
           )}
           {preview && (
             <Callout tone="info">

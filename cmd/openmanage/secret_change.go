@@ -324,7 +324,20 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
-	go a.runWifiSecretChange(changeID, user.ID)
+	var name string
+	_ = a.db.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&name)
+	job, _ := a.startLongJob(ctx, "wifi_passphrase", deviceID, []jobDevice{{ID: deviceID, Name: name}})
+	job.step(deviceID, "Writing the settings and checking the Wi-Fi")
+	go func() {
+		defer job.finish()
+		a.runWifiSecretChange(changeID, user.ID)
+		var status, detail string
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if a.db.QueryRow(sctx, `SELECT status,detail FROM wifi_secret_changes WHERE id=$1`, changeID).Scan(&status, &detail) == nil {
+			job.done(deviceID, jobResult(status), detail)
+		}
+	}()
 	writeJSON(w, http.StatusAccepted, map[string]any{"id": changeID, "status": "applying"})
 }
 

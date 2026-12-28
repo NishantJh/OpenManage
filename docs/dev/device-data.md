@@ -204,4 +204,4 @@ Login data is not a device fact. TOTP secrets, recovery codes and API tokens liv
 
 ## Long action progress
 
-`long_jobs` is app bookkeeping, not a device fact: kind, target device, per-device step, result and times. It is kept for 90 days and gives the usual time (the middle 60% of earlier successful device runs, at least three). A restart marks running jobs interrupted.
+`long_jobs` is app bookkeeping, not a device fact: kind, target device, per-device step, result and times. It is kept for 90 days and gives the usual time (the middle 60% of earlier successful device runs, at least three). A restart marks running jobs interrupted. Firmware, restore and package swap progress is read from their own run tables, not copied here.

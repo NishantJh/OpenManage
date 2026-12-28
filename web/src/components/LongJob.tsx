@@ -175,10 +175,13 @@ export function LongJobProgress({
   target = "",
   active = false,
   onSettled,
+  liveOnly = false,
 }: {
   kind: string;
   target?: string;
   active?: boolean;
+  // Only while it runs: for pages that already show the result themselves.
+  liveOnly?: boolean;
   onSettled?: () => void | Promise<unknown>;
 }) {
   const { job, usual, running, now } = useLongJob(kind, target, active, onSettled);
@@ -187,6 +190,6 @@ export function LongJobProgress({
   const before = useRef(active);
   if (active && !before.current && job && !running) earlier.current = job.id;
   before.current = active;
-  if (!job || job.id === earlier.current) return null;
+  if (!job || job.id === earlier.current || (liveOnly && !running)) return null;
   return <LongJobView job={job} usual={usual} now={now} />;
 }

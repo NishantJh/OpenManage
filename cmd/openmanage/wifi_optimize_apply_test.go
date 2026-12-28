@@ -280,6 +280,10 @@ func TestOptimizeUndoFailureKeepsItemApplied(t *testing.T) {
 	if itemStatus != "applied" || runStatus != "failed" {
 		t.Fatalf("item=%s run=%s, want applied/failed", itemStatus, runStatus)
 	}
+	var job, state string
+	if err := db.QueryRow(ctx, `SELECT status,devices->0->>'state' FROM long_jobs WHERE kind='optimize_undo'`).Scan(&job, &state); err != nil || job != "failed" || state != "failed" {
+		t.Fatalf("progress = %s/%s: %v", job, state, err)
+	}
 }
 
 func TestOptimizeUndoWithNothingApplied(t *testing.T) {

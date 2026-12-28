@@ -518,7 +518,25 @@ func countAPs(n int) string {
 func (a *app) runRoamingRun(runID int64, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), roamingRunTimeout)
 	defer cancel()
-	a.runRoamingRunCtx(ctx, runID, userID)
+	job := a.startRoamingJob(ctx, runID)
+	defer job.finish()
+	a.runRoamingRunCtx(withJobStep(ctx, job), runID, userID)
+}
+
+// startRoamingJob records the access points a claimed run will change.
+func (a *app) startRoamingJob(ctx context.Context, runID int64) *longJob {
+	var run roamingRun
+	if err := scanRoamingRun(a.db.QueryRow(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs WHERE id=$1`, runID), &run); err != nil {
+		return nil
+	}
+	var devices []jobDevice
+	for _, e := range run.Entries {
+		if e.Status == entryReady {
+			devices = append(devices, jobDevice{ID: e.DeviceID, Name: e.DeviceName})
+		}
+	}
+	job, _ := a.startLongJob(ctx, "roaming_apply", "", devices)
+	return job
 }
 
 // runRoamingRunCtx is the same work under a caller-owned context, used by the optimize apply
@@ -533,7 +551,9 @@ func (a *app) runRoamingRunCtxSettle(ctx context.Context, runID int64, userID st
 	if err := scanRoamingRun(a.db.QueryRow(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs WHERE id=$1`, runID), &run); err != nil {
 		return
 	}
-	apply := func(ctx context.Context, e roamingEntry) (string, string) {
+	apply := func(ctx context.Context, e roamingEntry) (outcome, detail string) {
+		jobStep(ctx, e.DeviceID, "Writing the settings and checking the Wi-Fi")
+		defer func() { jobDone(ctx, e.DeviceID, jobResult(outcome), detail) }()
 		batch, status, msg := a.executeConfigChangeBatch(ctx, e.DeviceID, e.ChangeID, userID)
 		if status != 0 {
 			return "failed", msg

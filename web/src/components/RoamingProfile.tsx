@@ -1,3 +1,4 @@
+import { LongJobProgress } from "./LongJob";
 import { Button, Callout, Checkbox, Disclosure, Select, StatusPill, shortTime } from "./ui";
 import { startPoll } from "../useApi";
 import { useCallback, useEffect, useState } from "react";
@@ -300,6 +301,7 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
         </span>
       </div>
       {error && <Callout tone="error">{error}</Callout>}
+      {running?.status === "applying" && <LongJobProgress kind="roaming_apply" active liveOnly />}
       <div className="roaming-profile-body">
         <div className="roaming-profile-bar">
           <div className="roaming-profile-select">

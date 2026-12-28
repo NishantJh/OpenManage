@@ -244,10 +244,12 @@ export default function DeviceBackups({
         </Callout>
       )}
       {latest && latest.status === "running" && (
-        <Callout tone="info">
-          Restore in progress{latest.step ? " (" + latest.step + ")" : ""}. The device reboots; this
-          can take a few minutes.
-        </Callout>
+        <>
+          <Callout tone="info">
+            Restore in progress. The device reboots; this can take a few minutes.
+          </Callout>
+          <LongJobProgress kind="restore" target={deviceId} active liveOnly />
+        </>
       )}
       {latest && (latest.status === "failed" || latest.status === "interrupted") && (
         <Callout tone="error">
