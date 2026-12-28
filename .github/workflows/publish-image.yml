@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional vX.Y.Z to also tag the main tip with (re-publish a release whose tag build was refused)"
+        description: "Optional vX.Y.Z. Published already: move latest to it if it is the newest release. Not published: tag the main tip with it"
         required: false
         type: string
 permissions:
@@ -81,14 +81,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # Nightly skips when this commit already has an image (a sha- tag exists), so a quiet
-      # night builds nothing. Tags and manual runs always build.
+      # night builds nothing. A manual run for a published version only moves latest, so a
+      # published version tag is never rebuilt by hand. Other runs build.
       - name: Check for an existing image
         id: seen
         env:
           EVENT: ${{ github.event_name }}
           TIP_SHA: ${{ steps.tip.outputs.sha }}
+          VERSION: ${{ steps.tip.outputs.version }}
         run: |
-          if [[ "$EVENT" == schedule ]] && docker buildx imagetools inspect "ghcr.io/nishantjh/openmanage:sha-$TIP_SHA" >/dev/null 2>&1; then
+          if [[ "$EVENT" == workflow_dispatch && -n "$VERSION" ]] && docker buildx imagetools inspect "ghcr.io/nishantjh/openmanage:$VERSION" >/dev/null 2>&1; then
+            echo "Image $VERSION is already published; only latest is checked."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "promote=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$EVENT" == schedule ]] && docker buildx imagetools inspect "ghcr.io/nishantjh/openmanage:sha-$TIP_SHA" >/dev/null 2>&1; then
             echo "Image for $TIP_SHA already published; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
@@ -149,27 +155,43 @@ jobs:
               sleep 15
             done
           done
+      # latest is the newest release: the highest vX.Y.Z tag, never a pre-release, an older
+      # release or an untagged build. main follows the main tip.
       - name: Choose tags
-        if: steps.seen.outputs.skip != 'true'
+        if: steps.seen.outputs.skip != 'true' || steps.seen.outputs.promote == 'true'
         id: tags
         env:
           TIP_SHA: ${{ steps.tip.outputs.sha }}
           VERSION: ${{ steps.tip.outputs.version }}
           IS_MAIN_TIP: ${{ steps.tip.outputs.is_main_tip }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           image=ghcr.io/nishantjh/openmanage
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          refs="$(git -c http.extraheader="AUTHORIZATION: basic $auth" ls-remote --tags --refs origin)"
+          newest="$(awk -F'refs/tags/' '{print $2}' <<<"$refs" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+          latest=false
+          if [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$(printf '%s\n%s\n' "$newest" "$VERSION" | sort -V | tail -n1)" == "$VERSION" ]]; then
+            latest=true
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
           {
             echo 'list<<EOF'
             echo "$image:sha-$TIP_SHA"
-            [[ -n "$VERSION" ]] && echo "$image:$VERSION"
-            # latest and main follow the newest main commit: nightly, or a release cut from the tip.
-            # Pre-release tags (vX.Y.Z-rc1) never move them.
-            if [[ "$IS_MAIN_TIP" == true && "$VERSION" != *-* ]]; then
-              echo "$image:latest"
-              echo "$image:main"
-            fi
+            if [[ -n "$VERSION" ]]; then echo "$image:$VERSION"; fi
+            if [[ "$latest" == true ]]; then echo "$image:latest"; fi
+            if [[ "$IS_MAIN_TIP" == true && "$VERSION" != *-* ]]; then echo "$image:main"; fi
             echo EOF
           } >> "$GITHUB_OUTPUT"
+      - name: Move latest to a published release
+        if: steps.seen.outputs.promote == 'true' && steps.tags.outputs.latest == 'true'
+        env:
+          VERSION: ${{ steps.tip.outputs.version }}
+        run: |
+          image=ghcr.io/nishantjh/openmanage
+          # Same digest, so the signature and provenance still hold.
+          docker buildx imagetools create -t "$image:latest" "$image:$VERSION"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.seen.outputs.skip != 'true'
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
