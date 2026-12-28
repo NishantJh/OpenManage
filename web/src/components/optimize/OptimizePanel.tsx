@@ -1,3 +1,4 @@
+import { LongJobProgress } from "../LongJob";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import type { AdvisorFixItem, OptimizeItem, Role } from "../../types";
@@ -381,6 +382,11 @@ export default function OptimizePanel({
               ? "Applying one access point at a time. You can close this page; it keeps running."
               : "Undoing one access point at a time."}
           </Callout>
+          <LongJobProgress
+            kind={run.status === "applying" ? "optimize_apply" : "optimize_undo"}
+            active
+            liveOnly
+          />
           <Stepper
             steps={run.items
               .filter((i) => i.status !== "skipped")

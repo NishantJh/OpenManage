@@ -680,25 +680,37 @@ func (a *app) runSharedWifiRun(runID int64, userID string) {
 	_ = json.Unmarshal(warnings, &run.Warnings)
 	failed := false
 	applied := 0
+	var devices []jobDevice
+	for _, e := range run.Entries {
+		if e.Status == "ready" && e.ChangeID != 0 {
+			devices = append(devices, jobDevice{ID: wifiJobID(e.DeviceID, e.Section), Name: e.DeviceName})
+		}
+	}
+	job, _ := a.startLongJob(ctx, "shared_wifi_apply", "", devices)
+	defer job.finish()
 	for i := range run.Entries {
 		e := &run.Entries[i]
 		if e.Status != "ready" || e.ChangeID == 0 || failed {
 			if failed && e.Status == "ready" {
 				e.Status, e.Reason = "not_attempted", "an earlier device failed"
+				job.done(wifiJobID(e.DeviceID, e.Section), "skipped", e.Reason)
 			}
 			continue
 		}
 		if code, msg := a.claimFleetWifiChange(ctx, e.ChangeID, e.DeviceID, userID); code != 0 {
 			e.Status, e.Reason = "failed", msg
+			job.done(wifiJobID(e.DeviceID, e.Section), "failed", msg)
 			failed = true
 			continue
 		}
+		job.step(wifiJobID(e.DeviceID, e.Section), "Writing the settings and checking the Wi-Fi")
 		a.runWifiSecretChange(e.ChangeID, userID)
 		var status, detail string
 		if err := a.db.QueryRow(ctx, `SELECT status,detail FROM wifi_secret_changes WHERE id=$1`, e.ChangeID).Scan(&status, &detail); err != nil {
 			status, detail = "failed", "could not read the result"
 		}
 		e.Status, e.Reason = status, detail
+		job.done(wifiJobID(e.DeviceID, e.Section), jobResult(status), detail)
 		if status == "applied" {
 			applied++
 		} else {

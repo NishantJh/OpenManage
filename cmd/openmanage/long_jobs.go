@@ -180,6 +180,16 @@ func (a *app) getLongJob(w http.ResponseWriter, r *http.Request) {
 		Job   *longJobView `json:"job"`
 		Usual *usualTime   `json:"usual"`
 	}{Now: time.Now().UTC()}
+	if source, ok := runSources[kind]; ok {
+		job, past, err := a.readRunJob(r.Context(), source, target, out.Now)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read progress")
+			return
+		}
+		out.Job, out.Usual = job, usualFrom(past)
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
 	var job longJobView
 	var raw []byte
 	err := a.db.QueryRow(r.Context(), `SELECT id::text, status, devices, started_at, finished_at FROM long_jobs

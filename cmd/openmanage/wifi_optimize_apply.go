@@ -376,8 +376,11 @@ func (a *app) runWifiOptimizeApply(runID int64, userID string, items []optimizeA
 	ctx, cancel := context.WithTimeout(context.Background(), optimizeApplyTimeout)
 	defer cancel()
 	results := []optimizeApplyResult{}
+	job := a.startOptimizeJob(ctx, "optimize_apply", items)
+	defer job.finish()
 	status, detail := runWifiOptimizeItems(ctx, items,
 		func(ctx context.Context, item optimizeApplyItem, written bool) (string, string, int64) {
+			job.step(wifiJobID(item.ID), "Applying and checking the Wi-Fi")
 			a.persistOptimizeItem(optimizeApplyResult{ID: item.ID, Kind: item.Kind, Status: "applying", Detail: "Applying…"})
 			return a.applyWifiOptimizeItem(ctx, item, userID, written)
 		},
@@ -385,6 +388,7 @@ func (a *app) runWifiOptimizeApply(runID int64, userID string, items []optimizeA
 		func(result optimizeApplyResult) {
 			results = append(results, result)
 			a.persistOptimizeItem(result)
+			job.done(wifiJobID(result.ID), jobResult(result.Status), result.Detail)
 		})
 	a.finishWifiOptimizeRun(runID, userID, "apply", status, detail, items, results)
 }
@@ -553,6 +557,8 @@ func (a *app) runWifiOptimizeUndo(runID int64, userID string) {
 		a.finishWifiOptimizeRun(runID, userID, "undo", "failed", "There is nothing left to undo.", applied, results)
 		return
 	}
+	job := a.startOptimizeJob(ctx, "optimize_undo", applied)
+	defer job.finish()
 	for i := len(applied) - 1; i >= 0; i-- {
 		item := applied[i]
 		if failed || ctx.Err() != nil {
@@ -560,8 +566,10 @@ func (a *app) runWifiOptimizeUndo(runID int64, userID string) {
 				Detail: "Undo was not attempted because an earlier undo did not finish; still applied."}
 			results = append(results, result)
 			a.persistOptimizeItem(result)
+			job.done(wifiJobID(item.ID), "skipped", result.Detail)
 			continue
 		}
+		job.step(wifiJobID(item.ID), "Undoing and checking the Wi-Fi")
 		outcome, detail := a.undoWifiOptimizeItem(ctx, item, userID)
 		result := optimizeApplyResult{ID: item.ID, Kind: item.Kind, Status: outcome, Detail: detail}
 		if outcome == "undone" {
@@ -576,6 +584,7 @@ func (a *app) runWifiOptimizeUndo(runID int64, userID string) {
 		}
 		results = append(results, result)
 		a.persistOptimizeItem(result)
+		job.done(wifiJobID(item.ID), jobResult(outcome), detail)
 		if outcome == "undone" && i > 0 {
 			if err := sleepCtx(ctx, optimizeSettle); err != nil {
 				failed = true
