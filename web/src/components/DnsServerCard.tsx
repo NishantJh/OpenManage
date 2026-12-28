@@ -69,9 +69,8 @@ export default function DnsServerCard() {
       }
     >
       <p>
-        If your devices ask AdGuard Home for names, OpenManage can read its query log to show which
-        sites they visit. Read only: nothing on AdGuard Home changes, and nothing leaves your
-        network.
+        AdGuard Home on your router is read automatically, with nothing to set up. Fill this in only
+        if it runs on another device. Read only, and nothing leaves your network.
       </p>
       <form
         className="ui-stack"

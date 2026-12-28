@@ -69,6 +69,7 @@ Usage collection, per-device totals, WAN totals, live connections and the rules 
 - Per-client Wi-Fi and wired per-device usage are both needed. The Usage page is complete only when both exist.
 - 30-day hourly retention. View-only alerts.
 - Flow data is live only. Destinations are admin only.
+- With no saved connection, the router's own `data/querylog.json` is read over SSH (`router_querylog.go`, last 240 KB, no login).
 - Destination names, in order: the AdGuard Home query log when saved (`dns_server.go`, `GET /control/querylog`, 2000 newest entries, per asking device, private or loopback address only, held in memory), the router DNS log (`logread`, read-only, never enables logging), a home device name. Without a name the row carries `owner` from the embedded DB-IP ASN Lite table (`asn.go`, `asn_data.bin.gz`, rebuilt with the GeoIP workflow).
 - No reverse (PTR) lookups of public addresses: they return hosting names and send visited addresses to the upstream resolver.
 - Pi-hole is not supported: its query log has no answer addresses.

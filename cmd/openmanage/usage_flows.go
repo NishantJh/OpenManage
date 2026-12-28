@@ -510,6 +510,9 @@ func (a *app) loadUsageFlows(ctx context.Context, deviceID string, now time.Time
 	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
 	if available {
 		server, configured, serverErr := a.dnsServerNames(ctx)
+		if !configured {
+			server, configured = a.routerDNSNames(ctx, deviceID)
+		}
 		view = a.buildUsageFlows(ctx, rows, total, accounting, now, parseDNSNames(output), server)
 		view.DNSServer = configured
 		if serverErr != nil {

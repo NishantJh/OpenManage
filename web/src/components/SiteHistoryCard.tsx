@@ -52,7 +52,7 @@ export default function SiteHistoryCard({
         OpenManage checks your router&apos;s open connections every 5 minutes and keeps the main
         website names (like example.com) each device used, with data amounts: top 20 per device per
         day, 14 days. It stays on this server and is never sent anywhere. Turn it off per device or
-        clear it any time from a device&apos;s details.
+        clear it any time from a device&apos;s details. Needs usage tracking on.
       </p>
       {isAdmin && settings && (
         <Toggle

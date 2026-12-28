@@ -33,9 +33,11 @@ Each destination shows a site name above its address when one is known. Names co
 
 Without a name, the row shows who owns the address, for example "Google server" (IP to ASN data by [DB-IP](https://db-ip.com), looked up on your server). Devices that use their own encrypted DNS can only be shown this way.
 
-### Connect AdGuard Home
+### AdGuard Home
 
-Use this when your devices ask AdGuard Home for names instead of the router.
+If AdGuard Home runs on your main router, there is nothing to set up: OpenManage reads its query log over the connection it already uses. AdGuard Home saves that log in batches, so the newest lookups can take a while to show a name.
+
+If AdGuard Home runs on another device, connect it:
 
 1. Open **Settings** and find **Site names from AdGuard Home**.
 2. Type the AdGuard Home web address (for example `http://192.168.1.1:3000`), user name and password.
@@ -45,7 +47,7 @@ OpenManage only reads the query log, and only from an address on your home netwo
 
 ## Sites visited
 
-Turn on **Sites visited** in **Settings** to keep a 14-day list of top sites per device. OpenManage then reads the main router's open connections every 5 minutes (one small read, nothing sent to your devices or the Internet). See the list under a device's **Sites** tab. Data amounts need `nlbwmon` byte counting and are only those of connections seen open; "–" means not counted.
+Turn on **Sites visited** in **Settings** to keep a 14-day list of top sites per device. OpenManage then reads the main router's open connections every 5 minutes (one small read, nothing sent to your devices or the Internet). This needs [usage tracking](usage.md) on. See the list under a device's **Sites** tab. Data amounts need `nlbwmon` byte counting and are only those of connections seen open; "–" means not counted.
 
 ## Device totals
 

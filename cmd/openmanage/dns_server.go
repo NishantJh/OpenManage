@@ -67,29 +67,13 @@ func parseQueryLog(raw []byte) (dnsNames, error) {
 	}
 	n := dnsNames{byClient: map[string]string{}, any: map[string]string{}}
 	for _, q := range *log.Data {
-		name := strings.ToLower(strings.TrimSuffix(q.Question.Name, "."))
-		if len(name) > 253 || !dnsNamePattern.MatchString(name) {
-			continue
-		}
-		client := q.Client
-		if ip := net.ParseIP(client); ip != nil {
-			client = ip.String()
-		}
+		var addrs []string
 		for _, a := range q.Answer {
-			ip := net.ParseIP(a.Value)
-			if (a.Type != "A" && a.Type != "AAAA") || ip == nil || ip.IsUnspecified() {
-				continue
-			}
-			addr := ip.String()
-			if _, ok := n.byClient[client+" "+addr]; !ok {
-				n.byClient[client+" "+addr] = name
-			}
-			if prev, ok := n.any[addr]; !ok {
-				n.any[addr] = name
-			} else if prev != name {
-				n.any[addr] = ""
+			if a.Type == "A" || a.Type == "AAAA" {
+				addrs = append(addrs, a.Value)
 			}
 		}
+		n.add(q.Client, q.Question.Name, addrs)
 	}
 	return n, nil
 }
