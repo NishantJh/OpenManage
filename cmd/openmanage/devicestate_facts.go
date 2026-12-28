@@ -412,6 +412,14 @@ func (a *app) ingestObservationsAs(ctx context.Context, source, deviceID string,
 	}
 }
 
+func neighbourFields(n ipamNeighbour) map[string]string {
+	f := map[string]string{"ip": n.IP}
+	if n.Stale {
+		f["stale"] = "true"
+	}
+	return f
+}
+
 func observationRecords(obs ipamObservation) []deviceRecord {
 	out := make([]deviceRecord, 0, len(obs.Leases)+len(obs.Neigh))
 	seen := map[string]bool{}
@@ -429,7 +437,7 @@ func observationRecords(obs ipamObservation) []deviceRecord {
 			continue
 		}
 		seen["n"+n.MAC] = true
-		out = append(out, deviceRecord{Category: "addresses", Entity: entityNeigh, Key: n.MAC, Fields: map[string]string{"ip": n.IP}})
+		out = append(out, deviceRecord{Category: "addresses", Entity: entityNeigh, Key: n.MAC, Fields: neighbourFields(n)})
 	}
 	return out
 }
@@ -438,7 +446,7 @@ func observationRecords(obs ipamObservation) []deviceRecord {
 // shows addresses straight after a restart (M5). ObservedAt is the stored read time, so an old
 // observation still counts as stale until the next poll.
 func (a *app) loadObservationsAtStartup(ctx context.Context) {
-	rows, err := a.db.Query(ctx, `SELECT device_id::text, entity, key, fields->>'ip', COALESCE(fields->>'hostname',''), read_at
+	rows, err := a.db.Query(ctx, `SELECT device_id::text, entity, key, fields->>'ip', COALESCE(fields->>'hostname',''), COALESCE(fields->>'stale','')='true', read_at
 		FROM device_records WHERE category='addresses' AND entity IN ('lease','neighbour') ORDER BY device_id, entity, key`)
 	if err != nil {
 		log.Printf("stored address observations could not be loaded")
@@ -449,7 +457,8 @@ func (a *app) loadObservationsAtStartup(ctx context.Context) {
 	for rows.Next() {
 		var id, entity, key, ip, host string
 		var at time.Time
-		if err := rows.Scan(&id, &entity, &key, &ip, &host, &at); err != nil {
+		var stale bool
+		if err := rows.Scan(&id, &entity, &key, &ip, &host, &stale, &at); err != nil {
 			log.Printf("stored address observations could not be read")
 			return
 		}
@@ -464,7 +473,7 @@ func (a *app) loadObservationsAtStartup(ctx context.Context) {
 		if entity == entityLease {
 			o.Leases = append(o.Leases, ipamLease{MAC: key, IP: ip, Hostname: host})
 		} else {
-			o.Neigh = append(o.Neigh, ipamNeighbour{MAC: key, IP: ip})
+			o.Neigh = append(o.Neigh, ipamNeighbour{MAC: key, IP: ip, Stale: stale})
 		}
 	}
 	if err := rows.Err(); err != nil {

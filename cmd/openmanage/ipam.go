@@ -245,7 +245,10 @@ func ipamReservations(cfg uciConfig) []ipamReservation {
 // ---- live observations -------------------------------------------------------------------
 
 type ipamLease struct{ MAC, IP, Hostname string }
-type ipamNeighbour struct{ MAC, IP string }
+type ipamNeighbour struct {
+	MAC, IP string
+	Stale   bool // the kernel has not confirmed this entry lately; it may be history
+}
 
 // ipamObservation is what one device's latest client poll saw.
 type ipamObservation struct {
@@ -268,7 +271,7 @@ func buildObservation(t sideTables, dhcpHost bool, now time.Time) ipamObservatio
 		}
 	}
 	for mac, ip := range t.Neigh {
-		obs.Neigh = append(obs.Neigh, ipamNeighbour{MAC: mac, IP: ip})
+		obs.Neigh = append(obs.Neigh, ipamNeighbour{MAC: mac, IP: ip, Stale: t.Stale[mac]})
 	}
 	sort.Slice(obs.Neigh, func(i, j int) bool { return obs.Neigh[i].MAC < obs.Neigh[j].MAC })
 	if len(obs.Neigh) > ipamObsMax {
@@ -597,6 +600,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 			}
 		}
 	}
+	dropMovedStaleClaims(rows, in.Observations)
 	isRouterDevice := map[string]bool{}
 	for _, rt := range in.Routers {
 		isRouterDevice[rt.DeviceID] = true

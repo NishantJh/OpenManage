@@ -26,6 +26,7 @@ Sources: the stored snapshot of each DHCP host (subnets, pool, reservations), li
 | `ip_multiple_macs` | problem, or warning when reserved | Two or more MACs claim one address |
 | `mac_multiple_reservations` | problem | One MAC in two host entries |
 | `duplicate_hostname` | warning | Same name on two addresses |
+| `one_device_two_links` | warning | One machine answers on both its links |
 | `unrecorded_live_client` | note | Neighbour on a DHCP subnet, no reservation or lease |
 | `outside_subnets` | note | Address outside every known subnet |
 | `fixed_ip_in_pool` | note | Fixed-address guess inside a pool |
@@ -33,6 +34,10 @@ Sources: the stored snapshot of each DHCP host (subnets, pool, reservations), li
 Free-address hint: outside DHCP pools only. Never applied or reserved. At most 65536 addresses scanned.
 
 ### Fixed-address detection (I2b)
+
+Two links of one machine (`one_device_two_links`, warning): Linux answers ARP for any of its addresses on any interface in the subnet ([arp_ignore](https://docs.kernel.org/networking/ip-sysctl.html) default 0). When every MAC that does not own an address owns another one under the same name (lease or reservation), the finding replaces `ip_multiple_macs` and the duplicate-name warning. It has no write option. Without a shared name it stays a conflict.
+
+Old neighbour entries: Linux does not collect `STALE` entries while the table is below `gc_thresh1` ([arp(7)](https://man7.org/linux/man-pages/man7/arp.7.html)). A `STALE` entry is ignored when no device confirms it, the address has no lease or reservation for that MAC, and the MAC holds another address. A stale MAC known nowhere else still counts, because it can be a hand-set address.
 
 A fixed-address guess is a neighbour entry with no lease, no reservation, and a MAC with no lease on any DHCP host. It is a heuristic. Quiet or recently expired clients can look fixed. The row says "Probably fixed" with the reason. Nothing happens from the guess alone.
 

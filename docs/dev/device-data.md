@@ -19,7 +19,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 | Status | `devices.status`, `last_seen_at` | |
 | Address mode | `devices.address_mode`, `follow_misses` | A follow-mode AP is found again after 3 misses |
 | Clients | `wifi_client_state` and related tables | |
-| Addresses (leases, neighbours) | `addresses / lease`, `addresses / neighbour` records | `device_observations` is **planned**, not in code |
+| Addresses (leases, neighbours) | `addresses / lease`, `addresses / neighbour` records (`stale` on a neighbour the kernel has not confirmed) | `device_observations` is **planned**, not in code |
 | Links | `network_links`, `network_link_evidence` | Connections C1-C3 |
 | Mesh groups | `mesh_groups`, `mesh_group_members` | Built. Written only by the user's commit |
 | Internet health | `internet_health_samples` (loss, delay, jitter per gateway, 1.1.1.1, 9.9.9.9; one reading a minute per router; kept 7 days), `internet_health_settings` | Time series, not state. Speed comes from the stored SQM speed tests |

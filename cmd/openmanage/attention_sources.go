@@ -442,6 +442,9 @@ func (a *app) attentionIPAMItems(ctx context.Context, now time.Time) ([]attentio
 		if where == "" {
 			title = "Address conflict"
 		}
+		if c.Kind == conflictOneDeviceTwoLinks {
+			title = "One device on two connections: " + where
+		}
 		out = append(out, attentionItem{
 			Key:      "ipam_conflict:" + attentionKeyPart(c.Kind) + ":" + attentionKeyPart(c.IP) + ":" + attentionKeyPart(c.Subnet),
 			Severity: c.Severity, Source: "ipam", Title: title, Detail: c.Message,
