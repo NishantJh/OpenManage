@@ -111,3 +111,38 @@ export async function apiJSON<T>(
   }
   return data as T;
 }
+
+// apiStream reads an answer of one JSON object per line, handing over each as it arrives.
+// The server ends a good run with a "done" line; anything else is a failed run.
+export async function apiStream<E extends { type: string }>(
+  path: string,
+  method: Method,
+  body: unknown,
+  onEvent: (event: E) => void,
+  fallback = "Request failed",
+) {
+  const r = await apiFetch(path, method, body);
+  if (!r.ok || !r.body) {
+    const data = await r.json().catch(() => ({}));
+    throw Error(data.error || fallback);
+  }
+  const reader = r.body.getReader();
+  const text = new TextDecoder();
+  let rest = "";
+  let done = false;
+  for (;;) {
+    const chunk = await reader.read().catch(() => ({ done: true, value: undefined }));
+    rest += text.decode(chunk.value, { stream: !chunk.done });
+    const lines = rest.split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line) continue;
+      const event = JSON.parse(line) as E | { type: "error"; error: string };
+      if (event.type === "error") throw Error((event as { error: string }).error || fallback);
+      done ||= event.type === "done";
+      onEvent(event as E);
+    }
+    if (chunk.done) break;
+  }
+  if (!done) throw Error(fallback + ": the connection ended before it finished. Try again.");
+}
