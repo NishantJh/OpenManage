@@ -366,6 +366,8 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	// each byte twice. Hide it, unless it is the Internet port itself.
 	conduits := parseConduits(result.Output)
 	counters = dropConduits(counters, conduits, wan)
+	ctx, cancelSave := saveContext(parent) // slow reads must not lose the counters
+	defer cancelSave()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return
