@@ -81,6 +81,7 @@ func TestBandSteerWaits(t *testing.T) {
 		{"refused", []string{steerRefused}, 30 * time.Minute},
 		{"refused twice", []string{steerRefused, steerRefused}, 6 * time.Hour},
 		{"moved then came back", []string{steerAccepted}, 5 * time.Minute},
+		{"moved, was on 5 GHz, came straight back", []string{steerAccepted, steerOnHigh}, 5 * time.Minute},
 		{"moves and comes back again and again", []string{steerAccepted, steerAccepted, steerAccepted}, time.Hour},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -156,7 +156,8 @@ func (a *app) steerWaiting(ctx context.Context, clientKey []byte, now time.Time)
 			}
 		}
 	}
-	if moves >= bandSteerMaxMoves && now.Sub(lastMove) < time.Hour {
+	// A device seen on 5 GHz since it agreed to move still gets a short rest if it came straight back.
+	if moves > 0 && now.Sub(lastMove) < 5*time.Minute || moves >= bandSteerMaxMoves && now.Sub(lastMove) < time.Hour {
 		return true, nil
 	}
 	newest := past[0]
@@ -169,8 +170,6 @@ func (a *app) steerWaiting(ctx context.Context, clientKey []byte, now time.Time)
 	}
 	var wait time.Duration
 	switch newest.Decision {
-	case steerAccepted:
-		wait = 5 * time.Minute
 	case steerRefused:
 		wait = steerRefusedWaits[min(same, len(steerRefusedWaits))-1]
 	case steerNoAnswer:
