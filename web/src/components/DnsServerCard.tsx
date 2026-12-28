@@ -60,7 +60,7 @@ export default function DnsServerCard() {
   return (
     <Card
       icon={<Server size={20} />}
-      title="Site names from AdGuard Home"
+      title="Site names from your DNS server"
       tone="blue"
       action={
         <StatusPill tone={saved?.configured ? "ok" : "mute"}>
@@ -69,8 +69,8 @@ export default function DnsServerCard() {
       }
     >
       <p>
-        AdGuard Home on your router is read automatically, with nothing to set up. Fill this in only
-        if it runs on another device. Read only, and nothing leaves your network.
+        Works with AdGuard Home. On your main router it is read automatically. Fill this in only if
+        it runs on another device. Read only, and nothing leaves your network.
       </p>
       <form
         className="ui-stack"
@@ -79,7 +79,7 @@ export default function DnsServerCard() {
           void save({ url: url.trim(), username, password });
         }}
       >
-        <Field label="AdGuard Home address">
+        <Field label="DNS server address">
           <TextInput value={url} onChange={setURL} placeholder="http://192.168.1.1:3000" />
         </Field>
         <Field label="User name">

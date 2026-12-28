@@ -28,19 +28,21 @@ Design notes: ../dev/design/bandwidth.md
 
 Each destination shows a site name above its address when one is known. Names come from, in order:
 
-1. AdGuard Home's query log, if you connected it (below).
+1. Your DNS server's query log, if it can be read (below).
 2. The router's DNS log (needs dnsmasq query logging). OpenManage never turns logging on by itself. When it is off, the card links to **DHCP and DNS** in the device settings, where **Log DNS lookups** turns it on. The log holds the sites your devices visit, in the device's memory only.
 
 Without a name, the row shows who owns the address, for example "Google server" (IP to ASN data by [DB-IP](https://db-ip.com), looked up on your server). Devices that use their own encrypted DNS can only be shown this way.
 
-### AdGuard Home
+### Your DNS server
+
+OpenManage can read site names from AdGuard Home. No other DNS server is supported yet.
 
 If AdGuard Home runs on your main router, there is nothing to set up: OpenManage reads its query log over the connection it already uses. AdGuard Home saves that log in batches, so the newest lookups can take a while to show a name.
 
 If AdGuard Home runs on another device, connect it:
 
-1. Open **Settings** and find **Site names from AdGuard Home**.
-2. Type the AdGuard Home web address (for example `http://192.168.1.1:3000`), user name and password.
+1. Open **Settings** and find **Site names from your DNS server**.
+2. Under **DNS server address**, type the AdGuard Home web address (for example `http://192.168.1.1:3000`), user name and password.
 3. Press **Test and save**.
 
 OpenManage only reads the query log, and only from an address on your home network. The password is stored encrypted. AdGuard Home's query log must be on. Pi-hole cannot be used, because its log does not record addresses.
