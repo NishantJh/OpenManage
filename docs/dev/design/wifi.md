@@ -113,7 +113,7 @@ Neighbour report sync is reported as not running only when every access point's 
 
 ### Room calibration (R6)
 
-An admin or operator calibrates a tracked device heard by two or more APs while standing in a room. Three samples make a room Ready. Samples are stored as fingerprints in `wifi_room_samples` with no MAC, at most 30 per room. A match needs 3 fingerprints per room, at most 9 dB distance and a 2 dB margin. A manual room pin wins over calibration. The UI is on the map page ([map.md](map.md)).
+An admin or operator calibrates a tracked device while standing in a room. Each capture reads every device with Wi-Fi radios at that moment (`wifi_calibration_read.go`), because the client poll can be minutes old and usteer on an AP forgets a phone it only heard after about 2 minutes. The answer names each AP: heard, not heard, no usteer, or could not be read, and the dialog gives the next step. A capture that no AP heard is not stored. One heard by a single AP is stored for the coverage model only; it does not count towards Ready and is dropped first. Three samples from two or more APs make a room Ready. Samples are stored as fingerprints in `wifi_room_samples` with no MAC, at most 30 per room. A match needs 3 fingerprints per room, at most 9 dB distance and a 2 dB margin. A manual room pin wins over calibration. The UI is on the map page ([map.md](map.md)).
 
 ### Home Assistant (R4, R7)
 

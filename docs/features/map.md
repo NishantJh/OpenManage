@@ -18,7 +18,8 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 3. Press **Wall** to draw a wall that is not a room edge. For each room side, pick a wall material: open, drywall, glass, wood, brick, concrete, tinted or energy-saving glass, or metal.
 4. Press **Door**, then click a wall to place a door. Choose wood, heavy wood, glass, metal or fire door, or no door. Click a door on the map to open or close it. Open doors and open walls let Wi-Fi pass through and diffract into nearby rooms, and the range redraws at once.
 4b. Click any placed access point to choose which **Room** it belongs to in the side panel so wall-mounted access points know which side of the wall they sit on.
-5. On the **Walls** tab, press **Read AP signals**. Access points that can hear each other add readings. Tick **Also scan for a fresh list** only if you want a new scan.
+5. To calibrate a room, open its menu under the map and pick **Calibrate this room**. Pick your phone, stand in the room, turn the phone's Wi-Fi off and on, wait 10 seconds, and press **Capture**. Repeat from three spots. The dialog shows which access points heard the phone. Telling rooms apart needs two of them; a capture heard by one only improves the coverage map.
+6. On the **Walls** tab, press **Read AP signals**. Access points that can hear each other add readings. Tick **Also scan for a fresh list** only if you want a new scan.
 
 ## Safety and limits
 

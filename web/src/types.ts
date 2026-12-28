@@ -598,8 +598,18 @@ export type CalibrationRoom = {
   room_id: string;
   room_name: string;
   samples: number;
+  // Captures only one access point heard: used for the coverage map, not to tell rooms apart.
+  weak?: number;
   last_at: string | null;
   ready: boolean;
+};
+export type CalibrationCapture = {
+  saved: boolean;
+  access_points: {
+    name: string;
+    status: "heard" | "not_heard" | "no_usteer" | "failed";
+    dbm?: number;
+  }[];
 };
 export type WifiClientEvent = {
   id: number;

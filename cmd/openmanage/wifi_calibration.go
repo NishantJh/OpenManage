@@ -158,7 +158,8 @@ func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 type calibrationRoom struct {
 	RoomID   string     `json:"room_id"`
 	RoomName string     `json:"room_name"`
-	Samples  int        `json:"samples"`
+	Samples  int        `json:"samples"` // fingerprints from two or more access points
+	Weak     int        `json:"weak"`    // from one access point: coverage map only
 	LastAt   *time.Time `json:"last_at"`
 	Ready    bool       `json:"ready"` // enough fingerprints to match
 }
@@ -171,7 +172,9 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	counts := map[string]calibrationRoom{}
-	rows, err := a.db.Query(r.Context(), `SELECT room_id, count(*)::int, max(created_at) FROM wifi_room_samples GROUP BY room_id`)
+	rows, err := a.db.Query(r.Context(), `SELECT room_id, count(*) FILTER (WHERE aps >= $1)::int, count(*) FILTER (WHERE aps < $1)::int, max(created_at)
+		FROM (SELECT room_id, created_at, (SELECT count(*) FROM jsonb_object_keys(signals)) AS aps FROM wifi_room_samples) s
+		GROUP BY room_id`, calMinShared)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load calibration")
 		return
@@ -179,7 +182,7 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	for rows.Next() {
 		var c calibrationRoom
-		if err := rows.Scan(&c.RoomID, &c.Samples, &c.LastAt); err != nil {
+		if err := rows.Scan(&c.RoomID, &c.Samples, &c.Weak, &c.LastAt); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load calibration")
 			return
 		}
@@ -198,6 +201,7 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 		for _, m := range lr.Members {
 			if mc, ok := counts[m.ID]; ok {
 				c.Samples += mc.Samples
+				c.Weak += mc.Weak
 				if mc.LastAt != nil && (c.LastAt == nil || mc.LastAt.After(*c.LastAt)) {
 					t := *mc.LastAt
 					c.LastAt = &t
@@ -211,8 +215,10 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// addCalibration serves POST /api/wifi/calibration {client, room_id}: stores the signals the
-// access points hear from that device right now as one fingerprint of the room.
+// addCalibration serves POST /api/wifi/calibration {client, room_id}: asks the access points what
+// they hear from that device now and stores it as one fingerprint of the room. One access point is
+// enough to store (the coverage model uses it); telling rooms apart needs two. The answer lists
+// what each access point said, so the page can say why.
 func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "add_calibration") {
 		return
@@ -241,13 +247,20 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "request must name a device and a room")
 		return
 	}
-	signals, err := a.freshClientSignals(r.Context(), key)
+	aps, err := a.readHearing(r.Context(), key)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
 		return
 	}
-	if len(signals) < calMinShared {
-		writeError(w, http.StatusConflict, "at least two access points must hear this device right now; install usteer on your access points and wait for the next poll")
+	signals := map[string]float64{}
+	for _, h := range aps {
+		if h.DBM != nil && len(signals) < calMaxSignalsPerRow {
+			signals[h.id] = *h.DBM
+		}
+	}
+	answer := map[string]any{"saved": len(signals) > 0, "access_points": aps}
+	if len(signals) == 0 {
+		writeJSON(w, http.StatusOK, answer)
 		return
 	}
 	raw, _ := json.Marshal(signals)
@@ -261,7 +274,8 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 	_, err = tx.Exec(r.Context(), `INSERT INTO wifi_room_samples(room_id,room_name,signals) VALUES($1,$2,$3)`, roomID, roomName, raw)
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL AND id NOT IN
-			(SELECT id FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL ORDER BY id DESC LIMIT $2)`, roomID, calMaxPerRoom)
+			(SELECT id FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL
+			ORDER BY (SELECT count(*) FROM jsonb_object_keys(signals)) >= $3 DESC, id DESC LIMIT $2)`, roomID, calMaxPerRoom, calMinShared)
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.add", "wifi_room", roomID, map[string]any{"access_points": len(signals)})
@@ -274,7 +288,7 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.refreshPlacements(r.Context())
-	w.WriteHeader(http.StatusNoContent)
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // refreshPlacements re-estimates every client right after a fingerprint changed, so the map
