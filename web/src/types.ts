@@ -3265,3 +3265,20 @@ export type CronChange = {
   confirm_name?: string;
   ack_risks?: boolean;
 };
+export type DnsProtocol = "plain" | "https" | "tls" | "quic";
+export type DnsServer = { name: string; protocol: DnsProtocol; address: string; ip?: string };
+export type DnsTools = {
+  servers: DnsServer[];
+  list_updated: string;
+  custom: DnsServer[];
+  router_address: string;
+};
+export type DnsSpeedResult = DnsServer & {
+  median_ms: number | null;
+  uncached_ms: number | null;
+  connect_ms: number | null;
+  answered: number;
+  total: number;
+  error: string;
+};
+export type DnsSpeedRun = { results: DnsSpeedResult[]; intercepted: boolean; ran_at: string };

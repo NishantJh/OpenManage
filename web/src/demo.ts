@@ -1812,6 +1812,17 @@ function tagDemoSchema<
 }
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
+const demoDnsServers: T.DnsServer[] = (
+  [
+    ["Cloudflare", "plain", "1.1.1.1"],
+    ["Cloudflare", "https", "https://cloudflare-dns.com/dns-query"],
+    ["Google", "plain", "8.8.8.8"],
+    ["Google", "tls", "tls://dns.google"],
+    ["Quad9", "quic", "quic://dns.quad9.net"],
+    ["AdGuard", "quic", "quic://dns.adguard-dns.com"],
+  ] as const
+).map(([name, protocol, address]) => ({ name, protocol, address }));
+let demoDnsCustom: T.DnsServer[] = [];
 let demoLed: {
   enabled: boolean;
   group: string;
@@ -9823,6 +9834,39 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         locate_led: m[1] === "d1" ? "status" : undefined,
       } satisfies T.DeviceCapabilities,
     ];
+  if (p === "/api/dns-tools" && method === "GET")
+    return [
+      200,
+      {
+        servers: demoDnsServers,
+        list_updated: "2026-12-28",
+        custom: demoDnsCustom,
+        router_address: demoHas("empty") ? "" : "192.168.1.1",
+      } satisfies T.DnsTools,
+    ];
+  if (p === "/api/dns-tools/servers" && method === "PUT") {
+    demoDnsCustom = (body?.servers ?? []).map((x: { name: string; address: string }) => ({
+      name: x.name || x.address,
+      protocol: (/^(https|tls|quic):/.exec(x.address)?.[1] ?? "plain") as T.DnsProtocol,
+      address: x.address,
+    }));
+    return [200, { custom: demoDnsCustom }];
+  }
+  if (p === "/api/dns-tools/speed" && method === "POST") {
+    const results = [...demoDnsCustom, ...demoDnsServers].map((x, i) => {
+      const silent = x.protocol === "quic" && i % 2 === 0;
+      return {
+        ...x,
+        median_ms: silent ? null : 8 + ((i * 7) % 30),
+        uncached_ms: silent ? null : 38 + ((i * 13) % 90),
+        connect_ms: null,
+        answered: silent ? 0 : 5,
+        total: 5,
+        error: silent ? "no answer in time (may be blocked)" : "",
+      };
+    });
+    return [200, { results, intercepted: false, ran_at: now() } satisfies T.DnsSpeedRun];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
   if (m && method === "POST")
     return [

@@ -9,6 +9,7 @@ import InternetHealthCard from "../InternetHealthCard";
 import MonitoringHistory from "../MonitoringHistory";
 import SettingsLink from "../SettingsLink";
 import ToolsTab from "../devices/ToolsTab";
+import DnsSpeedCard from "../health/DnsSpeedCard";
 import { Button, Callout, Card, EmptyState, Select, Tabs } from "../ui";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
@@ -25,7 +26,7 @@ const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci:
   },
   diagnostics: {
     title: "Diagnostics",
-    purpose: "Run ping, traceroute, DNS lookup or blink a device LED.",
+    purpose: "Test DNS speed, ping, trace a route or blink a device LED.",
     luci: "Network → Diagnostics",
   },
 };
@@ -218,6 +219,11 @@ export default function HealthHub({
             }
           />
         ))}
+      {tab === "diagnostics" && can("use_dns_tools") && (
+        <>
+          <DnsSpeedCard />
+        </>
+      )}
       <LuciFold luciPath={meta.luci} />
     </div>
   );

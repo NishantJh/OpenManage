@@ -1338,6 +1338,20 @@
       "username": {}
     }
   },
+  "PUT /api/dns-tools/servers": {
+    "fields": {
+      "servers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "address": {},
+            "name": {}
+          }
+        }
+      }
+    }
+  },
   "PUT /api/firmware/settings": {
     "fields": {
       "build_server_enabled": {},

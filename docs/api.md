@@ -51,6 +51,9 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - `PATCH /api/devices/{id}/wiring/ports`: sets one port note `{port, label}`. An empty label removes it. Display only; never sent to a device. Audited without the note text. Admin.
 - `GET /api/devices/{id}/capabilities`: the bands, switch kind and `locate_led` that the stored board facts support. No device contact.
 - `POST /api/devices/{id}/tools`: typed diagnostics, body `{"tool":"ping"|"traceroute"|"host","target":"..."}`. Operator or Admin. The target must be an address or host name. Audited before the command runs. Each user gets 10 runs a minute (`429` with `Retry-After`). Output is scrubbed, capped and never stored.
+- `GET /api/dns-tools`: popular (dated list) and saved DNS servers, and the router address. Operator or Admin.
+- `PUT /api/dns-tools/servers` (`{"servers":[{"name","address"}]}`): replaces the saved list, at most 10. Addresses: IP or host name, `https://`, `tls://`, `quic://`. Audited.
+- `POST /api/dns-tools/speed`: times each server from the OpenManage server, cached and uncached names, and reports port 53 interception. Refreshes the popular list from the repository at most monthly. Shares the diagnostics rate limit.
 - `POST /api/devices/{id}/locate`: blinks the device's LED for 30 seconds. Body `{"stop": true}` ends it early. Operator or Admin. Refused while the device is busy.
 - `GET /api/devices/{id}/led-status`: the status light settings and the device's LED groups (`enabled`, `group`, `judge`, `mapping`, shown state). Reads stored facts and the saved config. Present only while the status light gate is open.
 - `PUT /api/devices/{id}/led-status`: saves `{enabled, group, judge, mapping}` (`mapping` null = the preset). Admin. The next poll applies the look.
