@@ -54,6 +54,10 @@ func TestIngestConfigExportShowsNewSSIDOnWifiPage(t *testing.T) {
 	if got := ingestSSIDs(t, a, deviceID); !got["Home"] || got["NewIoT"] {
 		t.Fatalf("before: %v", got)
 	}
+	// The CI host clock (WSL2) can step back between the two reads; keep the first one older.
+	if _, err := db.Exec(ctx, `UPDATE config_snapshots SET captured_at=captured_at-INTERVAL '1 hour' WHERE device_id=$1`, deviceID); err != nil {
+		t.Fatal(err)
+	}
 	res, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiNew)
 	if fail != nil {
 		t.Fatalf("second ingest: %+v", fail)
