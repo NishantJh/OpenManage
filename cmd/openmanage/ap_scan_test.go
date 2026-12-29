@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,8 +21,30 @@ func TestScansFromAnAccessPointForceIt(t *testing.T) {
 			t.Errorf("%s scans without ap-force", name)
 		}
 	}
-	if !strings.Contains(meshScanOperation.command, "station dump") {
-		t.Error("the Wi-Fi link scan must leave a radio with devices alone")
+}
+
+// The administrator starts the Wi-Fi link check, so it scans radios with devices on them too.
+func TestMeshScanIncludesRadiosInUse(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	iw := `#!/bin/sh
+case "$*" in
+"dev") printf 'Interface phy0-ap0\n' ;;
+*"station dump") echo 'Station aa:bb:cc:dd:ee:ff (on phy0-ap0)' ;;
+*"scan ap-force") printf 'BSS 11:22:33:44:55:66(on phy0-ap0)\n\tsignal: -50.00 dBm\n\tSSID: Home\n' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "iw"), []byte(iw), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", meshScanOperation.command)
+	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parseMeshScan(string(out)); len(got) != 1 {
+		t.Fatalf("a radio with devices was not scanned: %q", out)
 	}
 }
 
@@ -76,7 +101,6 @@ func TestFailedScanKeepsStoredNeighbours(t *testing.T) {
 func TestMeshScanSaysWhyNothingWasHeard(t *testing.T) {
 	t.Parallel()
 	for out, want := range map[string]string{
-		"@@scan\nbusy phy0-ap0\n":   "devices are connected",
 		"@@scan\nfailed phy0-ap0\n": "scan did not run",
 		"@@scan\n":                  "",
 	} {
