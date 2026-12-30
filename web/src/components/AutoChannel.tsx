@@ -115,6 +115,16 @@ export default function AutoChannel({
   useEffect(() => {
     void load();
   }, [load]);
+  const unchanged =
+    !!st &&
+    dfs === st.settings.allow_dfs &&
+    quiet === st.settings.quiet_enabled &&
+    qs === st.settings.quiet_start &&
+    qe === st.settings.quiet_end &&
+    win === st.settings.window_enabled &&
+    ws === st.settings.window_start &&
+    we === st.settings.window_end &&
+    wtz === st.settings.window_tz;
   async function save(enabled: boolean, acknowledged: boolean) {
     setBusy(true);
     setError("");
@@ -364,7 +374,11 @@ export default function AutoChannel({
               >
                 {checkState.checking ? "Checking…" : "Check now (changes nothing)"}
               </Button>
-              <Button variant="secondary" onClick={() => save(true, false)} disabled={busy}>
+              <Button
+                variant="secondary"
+                onClick={() => save(true, false)}
+                disabled={busy || unchanged}
+              >
                 Save options
               </Button>
               <Button variant="secondary" onClick={() => save(false, false)} disabled={busy}>

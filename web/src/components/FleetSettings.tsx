@@ -216,6 +216,14 @@ export default function FleetSettings({
       setBusy(false);
     }
   }
+  const tz = isTimezone ? normalizeTimezone(value) : null;
+  const stored = entries.some(
+    (e) =>
+      e.key === key &&
+      e.scope_kind === scopeBody(scope).scope_kind &&
+      e.scope_ref === scopeBody(scope).scope_ref &&
+      e.value === (tz && !tz.error ? tz.value : value),
+  );
   const save = () =>
     call(async () => {
       let next = value;
@@ -455,7 +463,7 @@ export default function FleetSettings({
             <Button
               variant="primary"
               onClick={() => save()}
-              disabled={busy || !key || value === ""}
+              disabled={busy || !key || value === "" || stored}
             >
               Save setting
             </Button>

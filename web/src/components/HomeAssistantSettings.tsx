@@ -52,6 +52,18 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
       clear: false,
     });
   }
+  const unchanged =
+    !!s &&
+    form.enabled === s.enabled &&
+    form.host === s.host &&
+    form.port === String(s.port) &&
+    form.tls === s.tls &&
+    form.ca_pem === s.ca_pem &&
+    form.topic_prefix === s.topic_prefix &&
+    form.discovery_prefix === s.discovery_prefix &&
+    !form.username &&
+    !form.password &&
+    !form.clear;
   async function load() {
     try {
       fill(
@@ -301,7 +313,12 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
         </small>
       </Disclosure>
       <div className="row-actions">
-        <Button variant="secondary" type="submit" busy={busy === "save"} disabled={busy !== ""}>
+        <Button
+          variant="secondary"
+          type="submit"
+          busy={busy === "save"}
+          disabled={busy !== "" || unchanged}
+        >
           Save
         </Button>
         <Button

@@ -44,6 +44,13 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
       clear: false,
     });
   }
+  const unchanged =
+    !!s &&
+    form.enabled === !!s.enabled &&
+    form.url === (s.url ?? "") &&
+    form.ca_pem === (s.ca_pem ?? "") &&
+    !form.token &&
+    !form.clear;
   async function run(
     key: string,
     fn: () => Promise<HAPlacement>,
@@ -275,7 +282,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
         </small>
       </Disclosure>
       <div className="row-actions">
-        <Button variant="secondary" type="submit" disabled={busy !== ""}>
+        <Button variant="secondary" type="submit" disabled={busy !== "" || unchanged}>
           Save
         </Button>
         <Button

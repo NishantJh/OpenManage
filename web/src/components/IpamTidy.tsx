@@ -342,7 +342,7 @@ export default function IpamTidy({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={busy !== "" || !validDays(d)}
+                  disabled={busy !== "" || !validDays(d) || (!!s && Number(d) === s.days)}
                   onClick={() => saveDays(rt, s)}
                 >
                   Save

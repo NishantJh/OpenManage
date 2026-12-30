@@ -73,7 +73,10 @@ export default function MonitoringScheduleCard({
             options={intervals.map(([v, l]) => ({ value: String(v), label: l }))}
           />
           {interval !== settings.interval_seconds && (
-            <Button onClick={() => save(enabled)} disabled={busy}>
+            <Button
+              onClick={() => save(enabled)}
+              disabled={busy || interval === (settings?.interval_seconds ?? 300)}
+            >
               Save interval
             </Button>
           )}

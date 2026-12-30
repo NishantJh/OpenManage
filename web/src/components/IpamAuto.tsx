@@ -143,7 +143,17 @@ function RuleCard({
                   })),
               ]}
             />
-            <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
+            <Button
+              busy={busy}
+              variant="primary"
+              onClick={() => save()}
+              disabled={
+                busy ||
+                (enabled === rule.enabled &&
+                  action === rule.action &&
+                  dest === (rule.notify_destination_id ?? ""))
+              }
+            >
               {busy ? "Saving…" : "Save rule"}
             </Button>
           </div>
@@ -262,7 +272,17 @@ function StaleCard({
                   })),
               ]}
             />
-            <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
+            <Button
+              busy={busy}
+              variant="primary"
+              onClick={() => save()}
+              disabled={
+                busy ||
+                (enabled === rule.enabled &&
+                  days === String(rule.days) &&
+                  dest === (rule.notify_destination_id ?? ""))
+              }
+            >
               {busy ? "Saving…" : "Save"}
             </Button>
           </div>

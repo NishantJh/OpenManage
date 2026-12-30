@@ -92,6 +92,7 @@ export function ConnectionFixForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [initial] = useState({ parent, parentPort, childPort, medium });
 
   const [parentKind, parentID] = parent === "internet" ? ["internet", ""] : parent.split(":");
   const parentDevice = devices.find((d) => parentKind === "device" && d.device_id === parentID);
@@ -102,6 +103,13 @@ export function ConnectionFixForm({
       ? portChoices(parentSwitch.port_count)
       : [];
 
+  // Saving an unconfirmed guess unchanged still confirms it, so only a confirmed answer greys.
+  const unchanged =
+    current?.state === "confirmed" &&
+    parent === initial.parent &&
+    parentPort === initial.parentPort &&
+    childPort === initial.childPort &&
+    medium === initial.medium;
   async function save() {
     setBusy(true);
     setError("");
@@ -173,7 +181,7 @@ export function ConnectionFixForm({
       </p>
       {error && <small className="error-text">{error}</small>}
       <div className="row-actions">
-        <Button size="sm" variant="primary" busy={busy} onClick={() => save()}>
+        <Button size="sm" variant="primary" busy={busy} disabled={unchanged} onClick={() => save()}>
           Save
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
