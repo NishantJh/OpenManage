@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"os/exec"
 	"strings"
 	"testing"
@@ -48,6 +49,14 @@ func TestUsteerStateSurvivesFailedRun(t *testing.T) {
 	if r := read(); r.Status != "ok" || strings.Contains(r.Detail, "timed out") {
 		t.Fatalf("running device stays failed: %+v", r)
 	}
+	a.noteUsteerUnread(ctx, deviceID)
+	if r := read(); r.Status != "failed" || !r.UsteerInstalled {
+		t.Fatalf("unread device still Ready: %+v", r)
+	}
+	a.ingestUsteerState(ctx, ingestSourceRefresh, deviceID, got)
+	if r := read(); r.Status != "ok" {
+		t.Fatalf("read again: %+v", r)
+	}
 	gone, _ := parseUsteerState("usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0")
 	a.ingestUsteerState(ctx, ingestSourceRefresh, deviceID, gone)
 	if r := read(); r.Status != "partial" || r.UsteerInstalled {
@@ -78,4 +87,45 @@ func TestFeedUpdateHasTimeLimit(t *testing.T) {
 	if got := usteerStepWords("STEP:update STEP:install:usteer"); got != "installing usteer" {
 		t.Fatalf("step = %q", got)
 	}
+}
+
+// "Install & apply" is greyed only on proof: online, running, and the stored config matches.
+func TestUsteerWorkNeedsProof(t *testing.T) {
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	db := newEnrollmentTestDB(t)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	set := defaultUsteerSettings()
+	set.Enabled = true
+	export := uciCoreFixture + "package usteer\n\nconfig usteer\n"
+	for k, v := range usteerConfigValues(set) {
+		export += "\toption " + k + " '" + v + "'\n"
+	}
+	export += "package wireless\nconfig wifi-iface 'ap0'\n\toption mode 'ap'\n\toption ssid 'Home'\n"
+	ready := usteerDeviceSetup{DeviceID: deviceID, Status: "ok", Known: true, UsteerRunning: true, NrsyncdRunning: true}
+	check := func(name, status string, d usteerDeviceSetup, set usteerSettings, needsSetup, needs11k bool) {
+		t.Helper()
+		if _, err := db.Exec(ctx, `UPDATE devices SET status=$2 WHERE id=$1`, deviceID, status); err != nil {
+			t.Fatal(err)
+		}
+		got := []usteerDeviceSetup{d}
+		a.markUsteerWork(ctx, set, got)
+		if got[0].NeedsSetup != needsSetup || got[0].Needs11k != needs11k {
+			t.Fatalf("%s: setup=%v 11k=%v", name, got[0].NeedsSetup, got[0].Needs11k)
+		}
+	}
+	check("nothing read", "online", ready, set, true, true)
+	a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, userID, true, export)
+	check("applied", "online", ready, set, false, true)
+	check("offline", "offline", ready, set, true, true)
+	check("some checks failed", "degraded", ready, set, true, true)
+	stopped := ready
+	stopped.NrsyncdRunning = false
+	check("stopped", "online", stopped, set, true, true)
+	changed := set
+	changed.RoamTriggerSNR++
+	check("settings saved, not applied", "online", ready, changed, true, true)
+	a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, userID, true, export+"\toption ieee80211k '1'\n")
+	check("neighbour reports on", "online", ready, set, false, false)
 }

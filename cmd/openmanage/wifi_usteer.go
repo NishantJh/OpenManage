@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,6 +73,10 @@ type usteerDeviceSetup struct {
 	// Known is false until the installed flags were read from the device; they are not a
 	// "not installed" answer then.
 	Known bool `json:"installed_known"`
+	// NeedsSetup and Needs11k are false only when the last read proves that "Install & apply"
+	// (and its 802.11k/v option) would change nothing on this device.
+	NeedsSetup bool `json:"needs_setup"`
+	Needs11k   bool `json:"needs_11k"`
 	// FeedUnreachable: the index update failed or ran out of time, so nothing was installed.
 	FeedUnreachable bool       `json:"-"`
 	Detail          string     `json:"detail"`
@@ -215,6 +220,32 @@ func usteerConfigValues(set usteerSettings) map[string]string {
 		delete(vals, "load_kick_enabled")
 	}
 	return vals
+}
+
+// usteerConfigMatches says whether a device's usteer configuration already holds everything a
+// setup run would write (usteerConfigValues and usteerSSIDListCommands).
+func usteerConfigMatches(cfg uciConfig, vals map[string]string, steerOnly []string) bool {
+	sections := uciSections(cfg, "usteer", "usteer")
+	if len(sections) == 0 {
+		return false
+	}
+	p := "usteer." + sections[0] + "."
+	for k, want := range vals {
+		// An older usteer keeps the never-reached delay the setup script gives it.
+		if k == "roam_kick_delay" && vals["aggressiveness"] == "1" && cfg[p+k] == "2147483647" {
+			continue
+		}
+		if cfg[p+k] != want {
+			return false
+		}
+	}
+	if len(steerOnly) == 0 {
+		return cfg[p+"om_ssid_list"] != "1"
+	}
+	have := strings.Split(cfg[p+"ssid_list"], "\n")
+	slices.Sort(have)
+	want := slices.Sorted(slices.Values(steerOnly))
+	return cfg[p+"om_ssid_list"] == "1" && slices.Equal(have, want)
 }
 
 // latestAppliedTuneAt returns the timestamp of the newest applied tuning (or undo) step.

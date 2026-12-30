@@ -469,3 +469,36 @@ func TestUsteerNeverKicksWithoutHardKick(t *testing.T) {
 		t.Fatal("hard kick must keep its own delay")
 	}
 }
+
+func TestUsteerConfigMatches(t *testing.T) {
+	t.Parallel()
+	vals := usteerConfigValues(defaultUsteerSettings())
+	cfg := func(edit func(uciConfig)) uciConfig {
+		c := uciConfig{"usteer.@usteer[0]": "usteer"}
+		for k, v := range vals {
+			c["usteer.@usteer[0]."+k] = v
+		}
+		if edit != nil {
+			edit(c)
+		}
+		return c
+	}
+	const p = "usteer.@usteer[0]."
+	for name, tc := range map[string]struct {
+		cfg   uciConfig
+		steer []string
+		want  bool
+	}{
+		"applied":            {cfg(nil), nil, true},
+		"no usteer config":   {uciConfig{}, nil, false},
+		"changed value":      {cfg(func(c uciConfig) { c[p+"roam_trigger_snr"] = "1" }), nil, false},
+		"older usteer":       {cfg(func(c uciConfig) { c[p+"roam_kick_delay"] = "2147483647" }), nil, true},
+		"opt-out not set":    {cfg(nil), []string{"Home"}, false},
+		"opt-out set":        {cfg(func(c uciConfig) { c[p+"om_ssid_list"], c[p+"ssid_list"] = "1", "B\nA" }), []string{"A", "B"}, true},
+		"opt-out now lifted": {cfg(func(c uciConfig) { c[p+"om_ssid_list"] = "1" }), nil, false},
+	} {
+		if got := usteerConfigMatches(tc.cfg, vals, tc.steer); got != tc.want {
+			t.Errorf("%s: got %v", name, got)
+		}
+	}
+}
