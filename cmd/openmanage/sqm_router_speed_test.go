@@ -173,3 +173,84 @@ func TestRouterSpeedScriptUploadFailure(t *testing.T) {
 		t.Fatalf("failed upload must be reported as not measured, got %+v", o)
 	}
 }
+
+// TestRouterSpeedScriptFallbackKeepsUpload: the nearest server refuses the test (as under a
+// rate limit) and the next one only serves downloads. The upload must still be measured, and
+// the skipped server named.
+func TestRouterSpeedScriptFallbackKeepsUpload(t *testing.T) {
+	if testing.Short() {
+		t.Skip("takes ~20 s")
+	}
+	for _, tool := range []string{"sh", "curl"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " not installed")
+		}
+	}
+	if _, err := os.Stat("/sys/class/net/lo/statistics/rx_bytes"); err != nil {
+		t.Skip("no sysfs counters")
+	}
+	chunk := make([]byte, 1<<20)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, _ = io.Copy(io.Discard, r.Body)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/limited") {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		for i := 0; i < 20; i++ {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	// uclient-fetch prints "HTTP error N" and fails on a refused request.
+	stub := `#!/bin/sh
+u=; p=
+for a in "$@"; do case "$a" in --post-file=*) p=${a#--post-file=};; -*|/dev/null|8) ;; *) u=$a;; esac; done
+if [ -n "$p" ]; then exec curl -s -f -o /dev/null --data-binary @"$p" "$u"; fi
+c=$(curl -s -o /dev/null -w '%{http_code}' "$u")
+[ "$c" = 200 ] || { echo "HTTP error $c" >&2; exit 8; }
+`
+	if err := os.WriteFile(filepath.Join(dir, "uclient-fetch"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// List order decides between hosts with the same ping.
+	hosts := []speedTestHost{
+		{Name: "Limited", Down: srv.URL + "/limited/down", Ping: srv.URL + "/limited/ping", Up: srv.URL + "/up"},
+		{Name: "DownOnly", Down: srv.URL + "/down", Ping: srv.URL + "/ping"},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", routerSpeedScript(hosts))
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	cmd.Stdin = bytes.NewBufferString(`{"iface":"lo","metered":false}` + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("script failed: %v\n%s", err, out)
+	}
+	t.Logf("script output:\n%s", out)
+	o := parseRouterSpeed(string(out))
+	o.CPUPct = 0 // an unthrottled loopback keeps the CPU busy; not what this test checks
+	res, err := routerSpeedResult(o, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Host != "DownOnly" || res.UpMbps <= 0 || !strings.Contains(res.Skipped, "Limited: answered 429") {
+		t.Fatalf("want upload and the skipped host named, got %+v", res)
+	}
+}
+
+func TestUploadURLForDownloadOnlyHost(t *testing.T) {
+	for _, h := range speedTestHosts {
+		if uploadURL(h, speedTestHosts) == "" {
+			t.Fatalf("%s must still measure upload", h.Name)
+		}
+	}
+	if uploadURL(speedTestHost{Name: "x"}, nil) != "" {
+		t.Fatal("no upload host means no upload")
+	}
+}

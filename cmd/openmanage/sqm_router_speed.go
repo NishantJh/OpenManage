@@ -73,7 +73,7 @@ func routerSpeedScript(hosts []speedTestHost) string {
 	for i := range hosts {
 		fmt.Fprintf(&names, " %d", i)
 	}
-	return strings.ReplaceAll(strings.ReplaceAll(routerSpeedBody, "@@HOSTS@@", list.String()), "@@IDX@@", strings.TrimSpace(names.String()))
+	return strings.NewReplacer("@@HOSTS@@", list.String(), "@@IDX@@", strings.TrimSpace(names.String()), "@@UPALT@@", shq(uploadURL(speedTestHost{}, hosts))).Replace(routerSpeedBody)
 }
 
 const routerSpeedBody = `read -r L
@@ -141,10 +141,13 @@ upstreams() { # count
 }
 ORDER=$(for i in @@IDX@@; do eval "h=\$H$i"; t=${h##*|}; r=$(ping -c 2 -W 2 -q "$t" 2>/dev/null | avg); r=${r%.*}; echo "${r:-9000} $i"; done | sort -n | cut -d' ' -f2)
 if [ "$M" = 1 ]; then STR=1; RAMP=1; WIN=3; else STR=6; RAMP=2; WIN=8; fi
+UPALT=@@UPALT@@
+# A host left out is reported, so a fall-back to a far server is not silent.
+skip() { echo "skip=$NAME: $1"; }
 for i in $ORDER; do
   eval "h=\$H$i"; OLDIFS=$IFS; IFS='|'; set -- $h; IFS=$OLDIFS
   NAME=$1; DURL=$2; PURL=$3; UURL=$4; PT=$5
-  CERT=""; $F -q -T 8 -O /dev/null "$PURL" 2>/dev/null || { CERT=--no-check-certificate; $F -q -T 8 $CERT -O /dev/null "$PURL" 2>/dev/null || continue; }
+  CERT=""; $F -q -T 8 -O /dev/null "$PURL" 2>/dev/null || { CERT=--no-check-certificate; e=$($F -T 8 $CERT -O /dev/null "$PURL" 2>&1) || { c=$(echo "$e" | sed -n 's/.*HTTP error \([0-9][0-9]*\).*/\1/p' | head -n 1); if [ -n "$c" ]; then skip "answered $c"; else skip "no answer"; fi; continue; }; }
   idle=$(ping -c 3 -W 2 -q "$PT" 2>/dev/null | avg)
   streams $STR "$DURL"
   sleep $RAMP
@@ -155,7 +158,9 @@ for i in $ORDER; do
   r1=$(cat "$S/rx_bytes"); t1=$(now); set -- $(cpu); a1=$1; i1=$2
   wait $PP
   stop; sleep 1
-  [ $((r1-r0)) -gt 100000 ] || continue
+  [ $((r1-r0)) -gt 100000 ] || { skip "no data"; continue; }
+  # Download-only hosts have no upload address; the upload is measured on one that has.
+  UURL=${UURL:-$UPALT}
   echo host=$NAME
   echo down_bytes=$((r1-r0)); echo down_cs=$((t1-t0))
   [ $((a1-a0)) -gt 0 ] && echo cpu_pct=$((100*(a1-a0-(i1-i0))/(a1-a0)))
@@ -202,6 +207,7 @@ var routerSpeedOperation = operation{
 type routerSpeedOutput struct {
 	Err, UpErr, UpVia            string
 	Host                         string
+	Skips                        []string
 	DownBytes, DownCS            int64
 	UpBytes, UpCS                int64
 	CPUPct, IdleMs, LoadedMs, OK int
@@ -216,6 +222,10 @@ func parseRouterSpeed(out string) routerSpeedOutput {
 		}
 		n, _ := strconv.ParseFloat(v, 64)
 		switch k {
+		case "skip":
+			if len(o.Skips) < len(speedTestHosts) {
+				o.Skips = append(o.Skips, cleanInventoryField(v))
+			}
 		case "err":
 			o.Err = v
 		case "up_via":
@@ -270,8 +280,9 @@ func routerSpeedResult(o routerSpeedOutput, metered bool) (speedTestResult, erro
 		res.UpMbps = float64(o.UpBytes) * 8 / (float64(o.UpCS) / 100) / 1e6
 	} else if o.UpErr != "" {
 		// Said in plain words in the result; the plan keeps the owner's upload rate.
-		res.Skipped = "upload not measured: the device could not send test data to the speed host"
+		o.Skips = append(o.Skips, "upload not measured: the device could not send test data to the speed host")
 	}
+	res.Skipped = strings.Join(o.Skips, "; ")
 	return res, nil
 }
 
