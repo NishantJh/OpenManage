@@ -32,6 +32,21 @@ describe("background themes", () => {
           );
     });
 
+  // Text checks alone passed while gray looked broken: buttons darker than their card read as
+  // disabled, edges almost vanished, and accent links fell under 4.5 on gray.
+  it("gray keeps controls lighter than cards, edges visible and links readable", () => {
+    const t = tokens("gray");
+    expect(luminance(t["surface-2"])).toBeGreaterThan(luminance(t["surface"]));
+    expect(contrast(t["line"], t["surface"])).toBeGreaterThanOrEqual(1.4);
+    expect(contrast(t["line"], t["surface-2"])).toBeGreaterThanOrEqual(1.5);
+    expect(backgrounds).toContain(
+      ':where(:root[data-bg="gray"]) a {\n  color: var(--primary-text);',
+    );
+    const linkColour = theme.match(/--primary-text: (#[0-9a-f]{6});/)![1];
+    for (const surface of ["bg", "surface", "surface-2", "surface-3"])
+      expect(contrast(linkColour, t[surface]), surface).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("black is true black and gray has no tint", () => {
     expect(tokens("black")["bg"]).toBe("#000000");
     expect(tokens("gray")["bg"]).toMatch(/^#([0-9a-f]{2})\1\1$/);
