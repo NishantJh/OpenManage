@@ -202,6 +202,21 @@ var speedTestHosts = []speedTestHost{
 	{Name: "Tele2", Down: "https://speedtest.tele2.net/100MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip", Files: []speedTestFile{{10 << 20, "https://speedtest.tele2.net/10MB.zip"}, {100 << 20, "https://speedtest.tele2.net/100MB.zip"}, {1 << 30, "https://speedtest.tele2.net/1GB.zip"}}},
 }
 
+// uploadURL is where the upload is measured: the chosen host, or, when it only serves
+// downloads, the first host that takes uploads. A slow or refused download server must not
+// lose the upload figure.
+func uploadURL(chosen speedTestHost, hosts []speedTestHost) string {
+	if chosen.Up != "" {
+		return chosen.Up
+	}
+	for _, h := range hosts {
+		if h.Up != "" {
+			return h.Up
+		}
+	}
+	return ""
+}
+
 // speedTestClient is the small surface the speed test needs, so tests use a fake.
 type speedTestClient interface {
 	Download(ctx context.Context, url string, limit int64) (int64, time.Duration, error)
@@ -259,17 +274,17 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		}
 		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC(), Skipped: strings.Join(skipped, "; ")}
 		res.DownMbps = mbps(n, d)
-		if h.Up != "" {
+		if up := uploadURL(h, hosts); up != "" {
 			var un int64
 			var ud time.Duration
 			var uerr error
 			if useTimed {
 				un, ud, uerr = timedTransfer(ctx, speedTestUpStreams, speedTestUpWindow, func(c context.Context, count *atomic.Int64) error {
-					return timed.UploadCount(c, h.Up, count)
+					return timed.UploadCount(c, up, count)
 				})
 			} else {
 				un, ud, uerr = parallelTransfer(streams, func() (int64, time.Duration, error) {
-					return client.Upload(ctx, h.Up, upBytes)
+					return client.Upload(ctx, up, upBytes)
 				})
 			}
 			if uerr == nil && un > 0 && ud > 0 {
