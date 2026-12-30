@@ -14,6 +14,8 @@ function partialState(): UsteerState {
   return {
     settings: {
       enabled: true,
+      ask_to_move: false,
+      band_steering: false,
       hard_kick: false,
       auto_tune: false,
       auto_tune_acked: false,
@@ -72,5 +74,41 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
     expect(container.textContent).toContain("Updates → Extra packages");
     fireEvent.click(getByRole("button", { name: "Open Extra packages" }));
     expect(window.location.pathname).toBe("/firmware/packages");
+  });
+});
+
+describe("WifiUsteerCard with nothing to apply", () => {
+  const button = (edit: Record<string, unknown>[]) => {
+    const state = partialState();
+    state.devices = edit.map((d, i) => ({ ...state.devices[0], device_id: `d${i}`, ...d }));
+    return render(
+      createElement(WifiUsteerCard, {
+        role: "admin",
+        onChanged: () => {},
+        initialState: state,
+      }),
+    );
+  };
+  const ready = { status: "ok", needs_setup: false, needs_11k: true };
+
+  it("greys the button and says why when every access point is set up", () => {
+    const { getByRole, getByText } = button([ready, ready]);
+    const apply = getByRole("button", { name: "Install & apply to APs" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    getByText("Every access point is already set up.");
+
+    // The 802.11k/v option still has work to do, so ticking it turns the button back on.
+    fireEvent.click(getByRole("checkbox", { name: /Also help phones/ }));
+    fireEvent.click(getByRole("checkbox", { name: /Wi-Fi restarts/ }));
+    expect(apply.disabled).toBe(false);
+  });
+
+  it("stays usable when one access point needs work or is not proven", () => {
+    for (const other of [{ needs_setup: true }, { needs_setup: undefined }]) {
+      const { getByRole } = button([ready, { ...ready, ...other }]);
+      const apply = getByRole("button", { name: "Install & apply to APs" }) as HTMLButtonElement;
+      expect(apply.disabled).toBe(false);
+      cleanup();
+    }
   });
 });

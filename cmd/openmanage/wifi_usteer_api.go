@@ -147,6 +147,7 @@ func (a *app) buildUsteerState(ctx context.Context) (usteerStateResponse, error)
 	if err != nil {
 		return usteerStateResponse{}, err
 	}
+	a.markUsteerWork(ctx, set, devices)
 	resp := usteerStateResponse{Settings: set, Devices: devices, History: history}
 	if set.Enabled {
 		now := time.Now()
@@ -164,6 +165,44 @@ func (a *app) buildUsteerState(ctx context.Context) (usteerStateResponse, error)
 		}
 	}
 	return resp, nil
+}
+
+// markUsteerWork sets NeedsSetup and Needs11k from stored facts only. Anything unknown (offline
+// device, no stored configuration, a read error) counts as work to do.
+func (a *app) markUsteerWork(ctx context.Context, set usteerSettings, devices []usteerDeviceSetup) {
+	ids := make([]string, len(devices))
+	for i := range devices {
+		devices[i].NeedsSetup, devices[i].Needs11k = true, true
+		ids[i] = devices[i].DeviceID
+	}
+	configs, status, _ := a.loadStateConfigs(ctx, ids)
+	if status != 0 {
+		return
+	}
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		return
+	}
+	steerOnly, err := a.usteerSteerOnly(ctx)
+	if err != nil {
+		return
+	}
+	vals := usteerConfigValues(set)
+	for i := range devices {
+		d := &devices[i]
+		sc, ok := configs[d.DeviceID]
+		if !ok {
+			continue
+		}
+		var reachable bool
+		if err := a.db.QueryRow(ctx, `SELECT status='online' FROM devices WHERE id=$1`, d.DeviceID).Scan(&reachable); err != nil || !reachable {
+			continue
+		}
+		items, _ := build11kWirelessItems(sc.Cfg, a.deviceWifiPackageInfo(ctx, d.DeviceID).Variant, excluded)
+		d.Needs11k = len(items) > 0
+		d.NeedsSetup = !d.Known || d.Status != "ok" || !d.UsteerRunning || !d.NrsyncdRunning ||
+			!usteerConfigMatches(sc.Cfg, vals, steerOnly)
+	}
 }
 
 func (a *app) getWifiUsteer(w http.ResponseWriter, r *http.Request) {
@@ -299,6 +338,17 @@ func (a *app) saveUsteerFailure(ctx context.Context, deviceID, detail string) {
 		VALUES($1,'failed',$2,NOW())
 		ON CONFLICT (device_id) DO UPDATE SET status='failed', detail=EXCLUDED.detail, checked_at=NOW()`,
 		deviceID, detail)
+}
+
+// noteUsteerUnread stops a device that could not be read from still showing "Ready". The next
+// good read brings "Ready" back (ingestUsteerState).
+func (a *app) noteUsteerUnread(ctx context.Context, deviceID string) {
+	if a.db == nil {
+		return
+	}
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_usteer_setup SET status='failed',
+		detail='Could not read this device on the last check.', checked_at=NOW()
+		WHERE device_id=$1 AND status='ok'`, deviceID)
 }
 
 // ingestUsteerState stores what a read-only probe found. A set-up device that stopped running

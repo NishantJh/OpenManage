@@ -393,6 +393,8 @@ let usteerDemoState: T.UsteerState = {
       config_applied: true,
       detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
       checked_at: ago(5),
+      needs_setup: false,
+      needs_11k: false,
     },
     {
       device_id: "d1",

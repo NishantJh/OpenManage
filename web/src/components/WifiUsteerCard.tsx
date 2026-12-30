@@ -151,6 +151,20 @@ export default function WifiUsteerCard({
       roamScanSNR.trim() !== String(state.settings.roam_scan_snr) ||
       roamTriggerSNR.trim() !== String(state.settings.roam_trigger_snr));
 
+  // Greyed only when the server has proof for every access point; a missing flag counts as work.
+  const nothingToApply =
+    state !== null &&
+    state.settings.enabled &&
+    !dirty &&
+    state.devices.every((d) => d.needs_setup === false && (!apply11k || d.needs_11k === false));
+  const idleReason = !nothingToApply
+    ? ""
+    : state.devices.length === 0
+      ? "No access points with Wi-Fi to set up."
+      : apply11k
+        ? "Every access point is already set up, with neighbour reports on."
+        : "Every access point is already set up.";
+
   async function callPost(key: string, path: string, body: unknown, msg: string, fallback: string) {
     setBusy(key);
     setError("");
@@ -548,7 +562,11 @@ export default function WifiUsteerCard({
                       busy={busy === "all"}
                       variant="primary"
                       disabled={
-                        busy !== "" || !state.settings.enabled || dirty || (apply11k && !ack11k)
+                        busy !== "" ||
+                        !state.settings.enabled ||
+                        dirty ||
+                        (apply11k && !ack11k) ||
+                        nothingToApply
                       }
                       onClick={() =>
                         callPost(
@@ -566,6 +584,7 @@ export default function WifiUsteerCard({
                       {busy === "all" ? "Applying to APs…" : "Install & apply to APs"}
                     </Button>
                   </div>
+                  {idleReason && <small className="muted">{idleReason}</small>}
                   <LongJobProgress kind="usteer_setup" active={busy === "all"} />
                 </>
               )}

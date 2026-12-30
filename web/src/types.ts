@@ -1411,6 +1411,9 @@ export type UsteerDeviceSetup = {
   status: "ok" | "partial" | "failed" | "pending";
   /** False until the device was read: the installed flags mean nothing then. */
   installed_known?: boolean;
+  /** False only when the last read proves "Install & apply" would change nothing. */
+  needs_setup?: boolean;
+  needs_11k?: boolean;
   usteer_installed: boolean;
   usteer_running: boolean;
   nrsyncd_installed: boolean;
