@@ -28,6 +28,7 @@ Most features are built and on. Some features are built but stay off until they 
 
 Each feature has its own page in [docs/features](docs/features/).
 
+- **DNS speed test:** times popular public DNS servers, your router, your internet provider's servers and your own servers over plain DNS, HTTPS, TLS and QUIC. Run it from Health. See [health](docs/features/health.md#dns-speed-test).
 - **Home:** network picture, connected devices, Internet health and speed, and what needs attention.
 - **Devices:** health, maintenance actions, alerts, and an audit log. See [devices](docs/features/devices.md).
 - **Wi-Fi & mesh:** roaming checks, channel advice, clients, and mesh. See [Wi-Fi](docs/features/wifi.md).
