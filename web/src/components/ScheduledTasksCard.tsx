@@ -628,7 +628,12 @@ function TaskModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button busy={busy} variant="primary" type="submit" disabled={busy || !ready}>
+          <Button
+            busy={busy}
+            variant="primary"
+            type="submit"
+            disabled={busy || !ready || (!isNew && JSON.stringify(f) === JSON.stringify(initial))}
+          >
             {busy ? "Saving…" : isNew ? "Add task" : "Save task"}
           </Button>
         </div>

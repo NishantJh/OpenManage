@@ -360,7 +360,14 @@ function AutoRuleCard({
               })),
           ]}
         />
-        <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
+        <Button
+          busy={busy}
+          variant="primary"
+          onClick={() => save()}
+          disabled={
+            busy || (enabled === rule.enabled && dest === (rule.notify_destination_id ?? ""))
+          }
+        >
           {busy ? "Saving…" : "Save setting"}
         </Button>
       </div>

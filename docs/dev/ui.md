@@ -51,6 +51,11 @@ No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If th
 5. **Accessibility.** No click handlers on `div` or `span`. 4.5:1 text, 3:1 large text and interactive borders. Visible `:focus-visible` on every interactive element. Modals trap and restore focus. Icon-only buttons have `aria-label`.
 6. **Workflow.** Outline the component tree, state and edge cases before coding a new view. Before a PR: `cd web && npx tsc -b && npm run build`. Grep for `console.log` and `TODO` in touched lines. If there is no test runner for the change, say so in the PR body and list the manual checks.
 
+## Greyed buttons
+
+- A **Save** button for stored values is off until something differs from what is stored. It stays on when saving does something anyway (confirms a guess, creates a new record).
+- An **Apply** button is off only on proof that nothing would change, and says why beside it.
+
 ## Waits
 
 Every check, refresh, read, scan, test, save, apply, install and page or tab load shows that it is working, and ends in a result, an error or a timeout.

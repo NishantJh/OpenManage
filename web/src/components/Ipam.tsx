@@ -159,6 +159,7 @@ export default function Ipam({
       ip: string;
       label: string;
       note: string;
+      was?: string[];
       isNew?: boolean;
     } | null>(null),
     [reserveAP, setReserveAP] = useState<{ ip: string; deviceId: string; name: string } | null>(
@@ -505,7 +506,14 @@ export default function Ipam({
       </div>
       {noteError && <Callout tone="error">{noteError}</Callout>}
       <div>
-        <Button onClick={() => saveNote()} disabled={noteBusy || (noteEdit.isNew && !noteEdit.ip)}>
+        <Button
+          onClick={() => saveNote()}
+          disabled={
+            noteBusy ||
+            (noteEdit.isNew && !noteEdit.ip) ||
+            (noteEdit.was?.[0] === noteEdit.label && noteEdit.was[1] === noteEdit.note)
+          }
+        >
           Save note
         </Button>{" "}
         <Button variant="secondary" onClick={() => setNoteEdit(null)} disabled={noteBusy}>
@@ -911,6 +919,7 @@ export default function Ipam({
                                           ip: a.ip,
                                           label: a.label ?? "",
                                           note: a.note ?? "",
+                                          was: [a.label ?? "", a.note ?? ""],
                                         });
                                       },
                                     },

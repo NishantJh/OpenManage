@@ -553,7 +553,9 @@ export default function WifiUsteerCard({
                     <Button
                       busy={busy === "save"}
                       variant="secondary"
-                      disabled={busy !== "" || hardKickNeedsAck || triggerInvalid || scanInvalid}
+                      disabled={
+                        busy !== "" || !dirty || hardKickNeedsAck || triggerInvalid || scanInvalid
+                      }
                       onClick={() => saveSettings()}
                     >
                       {busy === "save" ? "Saving…" : "Save steering settings"}

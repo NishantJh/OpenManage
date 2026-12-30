@@ -168,7 +168,12 @@ function PortNote({
           }
         }}
       />
-      <Button busy={busy} size="sm" onClick={() => save()} disabled={busy}>
+      <Button
+        busy={busy}
+        size="sm"
+        onClick={() => save()}
+        disabled={busy || text.trim() === (label ?? "")}
+      >
         {busy ? "Saving…" : "Save"}
       </Button>
       <Button
@@ -401,8 +406,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       setSwitchError(e instanceof Error ? e.message : "Could not remove the switch");
     }
   }
-  function editSwitch(s: NetworkSwitch) {
-    setSwitchForm({
+  function switchFields(s: NetworkSwitch) {
+    return {
       id: s.id,
       name: s.name,
       address: s.address,
@@ -412,7 +417,10 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       uplink_kind: s.uplink_kind || "auto",
       uplink_name: s.uplink_name || "",
       uplink_port: s.uplink_port || "",
-    });
+    };
+  }
+  function editSwitch(s: NetworkSwitch) {
+    setSwitchForm(switchFields(s));
   }
   // Update one port's note in place; a reload would ask every device again.
   function setPortLabel(deviceID: string, port: string, label: string) {
@@ -896,7 +904,14 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                 variant="primary"
                 icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />}
                 busy={switchBusy}
-                disabled={!switchForm.name.trim()}
+                disabled={
+                  !switchForm.name.trim() ||
+                  switches.some(
+                    (s) =>
+                      s.id === switchForm.id &&
+                      JSON.stringify(switchFields(s)) === JSON.stringify(switchForm),
+                  )
+                }
               >
                 {switchForm.id ? "Save switch" : "Add switch"}
               </Button>

@@ -125,6 +125,15 @@ export default function SharedWifiSettings({
           ? "Router"
           : "Access points"
         : (devices.find((d) => d.id === p.scope_ref)?.name ?? "One device");
+  const stored = profiles.some(
+    (p) =>
+      p.ssid === ssid.trim() &&
+      p.band === band &&
+      p.encryption === encryption &&
+      p.scope_kind === scopeBody(scope).scope_kind &&
+      p.scope_ref === scopeBody(scope).scope_ref &&
+      p.has_secret,
+  );
   async function call(fn: () => Promise<unknown>, fallback: string) {
     setBusy(true);
     setError("");
@@ -280,7 +289,12 @@ export default function SharedWifiSettings({
         <Button
           variant="primary"
           onClick={() => save()}
-          disabled={busy || ssid === "" || (needsPassphrase && passphrase.length < 8)}
+          disabled={
+            busy ||
+            ssid === "" ||
+            (needsPassphrase && passphrase.length < 8) ||
+            (stored && passphrase === "")
+          }
         >
           Save network
         </Button>

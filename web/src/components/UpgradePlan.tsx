@@ -215,7 +215,11 @@ export default function UpgradePlan({
       >
         <TextInput value={url} onChange={setUrl} ariaLabel="Build server address" />
       </Field>
-      <Button variant="secondary" onClick={() => saveURL()} disabled={busy}>
+      <Button
+        variant="secondary"
+        onClick={() => saveURL()}
+        disabled={busy || url.trim() === (settings?.build_server_url ?? "")}
+      >
         Save address
       </Button>
     </div>

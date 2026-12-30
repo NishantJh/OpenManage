@@ -33,6 +33,8 @@ export default function DeviceWiringCard({
     uplink_port: "",
     local_port: "",
   });
+  // What OpenManage holds now; null until it was read.
+  const [stored, setStored] = useState<Wiring | null>(null);
   const [ports, setPorts] = useState<string[]>([]),
     [switches, setSwitches] = useState<NetworkSwitch[]>([]),
     [otherPort, setOtherPort] = useState(false);
@@ -52,7 +54,10 @@ export default function DeviceWiringCard({
       "Could not load the wiring",
     )
       .then((w) => {
-        if (live) setWiring(w);
+        if (live) {
+          setWiring(w);
+          setStored(w);
+        }
       })
       .catch((e) => {
         if (live) setError(e instanceof Error ? e.message : "Could not load the wiring");
@@ -147,6 +152,7 @@ export default function DeviceWiringCard({
         "Could not save the wiring",
       );
       setWiring(saved);
+      setStored(saved);
       setMessage("Wiring saved. Usage and the network picture use it now.");
       onSaved?.();
     } catch (e) {
@@ -258,7 +264,12 @@ export default function DeviceWiringCard({
             )}
           </div>
           <div className="tools">
-            <Button busy={busy} size="sm" onClick={() => save()} disabled={busy}>
+            <Button
+              busy={busy}
+              size="sm"
+              onClick={() => save()}
+              disabled={busy || JSON.stringify(wiring) === JSON.stringify(stored)}
+            >
               {busy ? "Saving…" : "Save wiring"}
             </Button>
           </div>
