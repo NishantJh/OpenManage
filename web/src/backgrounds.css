@@ -4,10 +4,10 @@
   --bg: #e5e5e5;
   --bg-elevated: #ebebeb;
   --surface: #f3f3f3;
-  --surface-2: #ebebeb;
+  --surface-2: #fafafa;
   --surface-3: #e5e5e5;
-  --line: #dbdbdb;
-  --line-soft: #e2e2e2;
+  --line: #cccccc;
+  --line-soft: #d6d6d6;
   --text: #0f0f0f;
   --text-soft: #353535;
   --muted: #646464;
@@ -16,7 +16,7 @@
   --art-body2: #dbdbdb;
   --art-line: #bcbcbc;
   --text-2: #353535;
-  --line-strong: #cbcbcb;
+  --line-strong: #b8b8b8;
   --slate: #484848;
   --slate-soft: #e1e1e1;
   --attention-soft: #eaeaea;
@@ -352,6 +352,10 @@
 
 :root[data-bg] body {
   background: var(--bg);
+}
+
+:where(:root[data-bg="gray"]) a {
+  color: var(--primary-text);
 }
 
 .ui-swatch-dot[data-swatch="white"] {
